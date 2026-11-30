@@ -98,7 +98,8 @@ window.__ModuleLoader__.load({
     const FONT_FAMILY = 'WorkBuddy Sans'
     const FONT_STYLE_ID = 'dsh-workbuddy-theme-font-face'
     const FONT_BASE = '/dsh-workbuddy-theme/font'
-    const FONT_DESC = '本机已装则直接用；未装时询问后从网络下载 HarmonyOS Sans SC（约 3 MB，仅一次），不随插件更新重复下载。遵循 HarmonyOS Sans 字体许可协议。'
+    const FONT_DESC = '开启后界面中文整站换成 HarmonyOS Sans SC：本机已装直接用；未装时询问后下载（约 3 MB，仅一次），不随插件更新重复下载。代码仍用等宽栈，遵循 HarmonyOS Sans 字体许可协议。'
+    const FONT_OFF_DESC = '关闭时界面用系统中文栈（PingFang SC → 微软雅黑），代码用等宽栈。'
     const FONT = { listeners: new Set() }
 
     function bundledFontEnabled() {
@@ -2066,19 +2067,102 @@ html[data-dsh-wb] [data-code-block-banner] button:hover {
 html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   font-size: 12px;
   line-height: 20px;
   color: var(--dsw-alias-label-tertiary);
   white-space: nowrap;
 }
-html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-icon {
+html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-part {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-icon,
+html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-usage-icon {
   width: 14px;
   height: 14px;
   flex: none;
   background-color: currentColor;
+}
+html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-icon {
   -webkit-mask: var(--dsh-wb-brand-icon) center / 14px 14px no-repeat;
   mask: var(--dsh-wb-brand-icon) center / 14px 14px no-repeat;
+}
+html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-usage-icon {
+  -webkit-mask: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMDAwIiBzdHJva2Utd2lkdGg9IjEuOCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48ZWxsaXBzZSBjeD0iMTIiIGN5PSI1IiByeD0iOSIgcnk9IjMiLz48cGF0aCBkPSJNMyA1djE0YTkgMyAwIDAgMCAxOCAwVjUiLz48cGF0aCBkPSJNMyAxMmE5IDMgMCAwIDAgMTggMCIvPjwvc3ZnPg==") center / 14px 14px no-repeat;
+  mask: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMDAwIiBzdHJva2Utd2lkdGg9IjEuOCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48ZWxsaXBzZSBjeD0iMTIiIGN5PSI1IiByeD0iOSIgcnk9IjMiLz48cGF0aCBkPSJNMyA1djE0YTkgMyAwIDAgMCAxOCAwVjUiLz48cGF0aCBkPSJNMyAxMmE5IDMgMCAwIDAgMTggMCIvPjwvc3ZnPg==") center / 14px 14px no-repeat;
+}
+/* 悬停卡片：挂在 body 上的 fixed 浮层，避免被对话滚动容器裁切 */
+.dsh-wb-turnmodel-card {
+  position: fixed;
+  z-index: 9999;
+  width: 236px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--dsw-alias-bg-layer-1, #fff);
+  box-shadow: 0 8px 28px rgba(0,0,0,.14), 0 0 0 1px var(--dsw-alias-border-l1, rgba(0,0,0,.06));
+  color: var(--dsw-alias-label-primary);
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: left;
+  pointer-events: none;
+}
+.dsh-wb-turnmodel-card::after {
+  content: "";
+  position: absolute;
+  left: var(--wb-card-arrow-x, 14px);
+  top: 100%;
+  width: 8px;
+  height: 8px;
+  transform: translate(-50%, -4px) rotate(45deg);
+  background: inherit;
+  box-shadow: 1px 1px 0 var(--dsw-alias-border-l1, rgba(0,0,0,.06));
+}
+.dsh-wb-turnmodel-card.is-below::after {
+  top: auto;
+  bottom: 100%;
+  transform: translate(-50%, 4px) rotate(45deg);
+}
+html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-icon {
+  display: inline-block;
+  color: var(--dsw-alias-label-secondary);
+}
+.dsh-wb-turnmodel-card .dsh-wb-turnmodel-card-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+.dsh-wb-turnmodel-card .dsh-wb-turnmodel-card-total {
+  margin-left: auto;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.dsh-wb-turnmodel-card .dsh-wb-turnmodel-card-rule {
+  height: 1px;
+  margin: 9px 0 8px;
+  background: var(--dsw-alias-border-l1, rgba(0,0,0,.08));
+}
+.dsh-wb-turnmodel-card .dsh-wb-turnmodel-card-rows {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 16px;
+  row-gap: 5px;
+}
+.dsh-wb-turnmodel-card .dsh-wb-turnmodel-card-key {
+  color: var(--dsw-alias-label-tertiary);
+}
+.dsh-wb-turnmodel-card .dsh-wb-turnmodel-card-value {
+  text-align: right;
+  color: var(--dsw-alias-label-secondary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.dsh-wb-turnmodel-card .dsh-wb-turnmodel-card-value.is-route {
+  font-family: var(--dsw-font-family-code, "SF Mono", Consolas, monospace);
+  font-size: 11.5px;
 }
 `
 
@@ -2343,11 +2427,41 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-icon {
     }
     const turnModelListeners = new Set()
 
+    /** 与宿主 tail 用量药丸同一套紧凑格式：517 / 12.2K / 517K / 1.2M。 */
+    function formatCompactTokens(value) {
+      const scaled = (candidate) => candidate >= 100 ? String(Math.round(candidate)) : String(Math.round(candidate * 10) / 10)
+      if (value < 1000) return String(value)
+      if (value < 1000000) return scaled(value / 1000) + 'K'
+      return scaled(value / 1000000) + 'M'
+    }
+    function formatExactTokens(value) {
+      return String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+    }
+    /** 轮耗时：<1s 显示毫秒，<60s 一位小数，再长显示 m/s。 */
+    function formatTurnDuration(ms) {
+      if (!Number.isFinite(ms) || ms < 0) return ''
+      if (ms < 1000) return Math.max(1, Math.round(ms)) + 'ms'
+      const seconds = ms / 1000
+      if (seconds < 60) return (seconds >= 10 ? String(Math.round(seconds)) : String(Math.round(seconds * 10) / 10)) + 's'
+      const minutes = Math.floor(seconds / 60)
+      const rest = Math.round(seconds % 60)
+      return minutes + 'm ' + (rest < 10 ? '0' + rest : String(rest)) + 's'
+    }
+
     function makeTurnModel(React) {
       return function WorkBuddyTurnModel({ turn }) {
         const anchorRef = React.useRef(null)
-        const [routes, setRoutesState] = React.useState(null)
+        const [usage, setUsageState] = React.useState(null)
         const [enabledTick, setEnabledTick] = React.useState(0)
+        // 本轮模型调用步数：TurnLocation.steps 一步一次模型调用；
+        // 重试发生在步内，宿主未向每轮尾部暴露，卡片只报步数。
+        const stepCount = turn !== null && turn !== undefined && Array.isArray(turn.steps) ? turn.steps.length : 0
+        // 轮耗时 = turn/start → turn/end 的墙钟时间，含工具调用等待。
+        const turnStart = turn !== null && turn !== undefined && turn.start !== undefined ? turn.start.time : undefined
+        const turnEnd = turn !== null && turn !== undefined && turn.end !== undefined ? turn.end.time : undefined
+        const turnDuration = Number.isFinite(turnStart) && Number.isFinite(turnEnd) && turnEnd >= turnStart
+          ? turnEnd - turnStart
+          : null
 
         React.useEffect(() => {
           const listener = () => setEnabledTick((value) => value + 1)
@@ -2362,8 +2476,8 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-icon {
           const source = data.source('turn-tail')
           const read = () => {
             const value = source.getSnapshot()
-            const next = value === undefined ? undefined : value.tokenUsage && value.tokenUsage.routes
-            setRoutesState(next !== undefined && next.length > 0 ? next : null)
+            const next = value === undefined ? undefined : value.tokenUsage
+            setUsageState(next !== undefined && next !== null ? next : null)
           }
           read()
           return source.subscribe(read)
@@ -2377,43 +2491,174 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-icon {
 
           let span = null
           let observer = null
+          let card = null
+          let hoverTimer = null
+          let viewportOff = null
+
+          function hideCard() {
+            if (hoverTimer !== null) { clearTimeout(hoverTimer); hoverTimer = null }
+            if (card !== null) { card.remove(); card = null }
+            if (viewportOff !== null) {
+              window.removeEventListener('scroll', viewportOff, true)
+              window.removeEventListener('resize', viewportOff)
+              viewportOff = null
+            }
+          }
+
+          /** 悬停卡片，内容与宿主「本轮用量」面板同构；缺哪桶就不显示哪行。 */
+          function buildCard() {
+            const el = document.createElement('div')
+            el.className = 'dsh-wb-turnmodel-card'
+            el.setAttribute('role', 'tooltip')
+            const title = document.createElement('div')
+            title.className = 'dsh-wb-turnmodel-card-title'
+            const icon = document.createElement('span')
+            icon.className = 'dsh-wb-turnmodel-usage-icon'
+            icon.setAttribute('aria-hidden', 'true')
+            const label = document.createElement('span')
+            label.textContent = '本轮用量'
+            const total = document.createElement('span')
+            total.className = 'dsh-wb-turnmodel-card-total'
+            total.textContent = Number.isSafeInteger(usage.totalTokens) ? formatExactTokens(usage.totalTokens) : '—'
+            title.append(icon, label, total)
+            const rule = document.createElement('div')
+            rule.className = 'dsh-wb-turnmodel-card-rule'
+            const rows = document.createElement('div')
+            rows.className = 'dsh-wb-turnmodel-card-rows'
+            const add = (key, value, isRoute) => {
+              const keyEl = document.createElement('span')
+              keyEl.className = 'dsh-wb-turnmodel-card-key'
+              keyEl.textContent = key
+              const valueEl = document.createElement('span')
+              valueEl.className = 'dsh-wb-turnmodel-card-value' + (isRoute ? ' is-route' : '')
+              valueEl.textContent = value
+              rows.append(keyEl, valueEl)
+            }
+            const routes = usage.routes
+            if (routes !== undefined && routes.length > 0) {
+              add('模型', routes.map((route) => route.provider + '/' + route.model).join(', '), true)
+            }
+            if (stepCount > 0) add('调用次数', stepCount + ' 次')
+            if (turnDuration !== null) add('本轮耗时', formatTurnDuration(turnDuration))
+            if (Number.isSafeInteger(usage.cacheReadTokens)
+              && Number.isSafeInteger(usage.totalTokens) && Number.isSafeInteger(usage.outputTokens)) {
+              const prompt = usage.totalTokens - usage.outputTokens
+              if (prompt > 0) add('缓存命中', Math.round(usage.cacheReadTokens * 1000 / prompt) / 10 + '%')
+            }
+            if (Number.isSafeInteger(usage.uncachedInputTokens)) add('未缓存输入', formatExactTokens(usage.uncachedInputTokens))
+            if (Number.isSafeInteger(usage.cacheReadTokens)) add('缓存读取', formatExactTokens(usage.cacheReadTokens))
+            if (Number.isSafeInteger(usage.cacheWriteTokens)) add('缓存写入', formatExactTokens(usage.cacheWriteTokens))
+            if (Number.isSafeInteger(usage.outputTokens)) {
+              let output = formatExactTokens(usage.outputTokens)
+              if (Number.isSafeInteger(usage.reasoningTokens)) {
+                output += '（含推理 ' + formatExactTokens(usage.reasoningTokens) + '）'
+              }
+              add('输出', output)
+            }
+            el.append(title, rule, rows)
+            return el
+          }
+
+          function positionCard() {
+            if (span === null || card === null) return
+            const rect = span.getBoundingClientRect()
+            const width = card.offsetWidth
+            const height = card.offsetHeight
+            const margin = 8
+            const left = Math.min(Math.max(margin, rect.left), Math.max(margin, window.innerWidth - width - margin))
+            let top = rect.top - height - 10
+            let below = false
+            if (top < margin) { top = rect.bottom + 10; below = true }
+            card.style.left = left + 'px'
+            card.style.top = top + 'px'
+            card.classList.toggle('is-below', below)
+            card.style.setProperty('--wb-card-arrow-x', Math.min(Math.max(rect.left + 10 - left, 14), width - 14) + 'px')
+          }
+
+          function showCard() {
+            hoverTimer = null
+            if (span === null || !span.isConnected) return
+            const rootEl = document.documentElement
+            if (rootEl.getAttribute('data-dsh-wb-turnmodel') !== 'on' || !rootEl.hasAttribute('data-dsh-wb')) return
+            if (usage === null || card !== null) return
+            card = buildCard()
+            document.body.append(card)
+            positionCard()
+            const off = () => hideCard()
+            viewportOff = off
+            window.addEventListener('scroll', off, true)
+            window.addEventListener('resize', off)
+          }
 
           const paint = () => {
-            if (span === null || routes === null) return
-            const key = routes.map((route) => route.provider + '/' + route.model).join('|')
+            if (span === null || usage === null) return
+            const routes = usage.routes
+            const hasRoutes = routes !== undefined && routes.length > 0
+            const hasTokens = Number.isSafeInteger(usage.totalTokens)
+            if (!hasRoutes && !hasTokens) return
+            const key = [
+              hasRoutes ? routes.map((route) => route.provider + '/' + route.model).join('|') : '',
+              hasTokens ? usage.totalTokens : '',
+            ].join('#')
             if (span.wbKey === key) return
             span.wbKey = key
             span.textContent = ''
-            if (routes.length === 1) {
-              const icon = document.createElement('span')
-              icon.className = 'dsh-wb-turnmodel-icon'
-              icon.setAttribute('data-model-id', routes[0].model)
-              icon.setAttribute('data-provider-id', routes[0].provider)
-              span.append(icon)
+            if (hasRoutes) {
+              const modelPart = document.createElement('span')
+              modelPart.className = 'dsh-wb-turnmodel-part'
+              if (routes.length === 1) {
+                const icon = document.createElement('span')
+                icon.className = 'dsh-wb-turnmodel-icon'
+                icon.setAttribute('data-model-id', routes[0].model)
+                icon.setAttribute('data-provider-id', routes[0].provider)
+                modelPart.append(icon)
+              }
+              const name = document.createElement('span')
+              name.textContent = routes.map((route) => prettyModelName(route.model)).join(' + ')
+              modelPart.append(name)
+              span.append(modelPart)
             }
-            const text = document.createElement('span')
-            text.textContent = routes.map((route) => prettyModelName(route.model)).join(' + ')
-            span.append(text)
-            span.title = routes.map((route) => route.provider + '/' + route.model).join('\n')
+            if (hasTokens) {
+              const usagePart = document.createElement('span')
+              usagePart.className = 'dsh-wb-turnmodel-part'
+              const icon = document.createElement('span')
+              icon.className = 'dsh-wb-turnmodel-usage-icon'
+              icon.setAttribute('aria-hidden', 'true')
+              const count = document.createElement('span')
+              count.textContent = formatCompactTokens(usage.totalTokens) + ' tok'
+              usagePart.append(icon, count)
+              span.append(usagePart)
+            }
           }
 
           const ensure = () => {
             const rootEl = document.documentElement
             const active = rootEl.getAttribute('data-dsh-wb-turnmodel') === 'on'
               && rootEl.hasAttribute('data-dsh-wb')
-            if (!active || routes === null) {
-              if (span !== null) { span.remove(); span = null }
+            const hasContent = usage !== null
+              && ((usage.routes !== undefined && usage.routes.length > 0) || Number.isSafeInteger(usage.totalTokens))
+            if (!active || !hasContent) {
+              if (span !== null) { hideCard(); span.remove(); span = null }
               return
             }
             const actions = root.querySelector('[data-clock="end"]')
             const endInfo = actions === null ? null : actions.lastElementChild
             if (endInfo === null) return
             let clock = endInfo.lastElementChild
-            if (clock === span) clock = clock.previousElementSibling
+            while (clock !== null && (clock === span || clock.classList.contains('dsh-wb-turnmodel'))) {
+              clock = clock.previousElementSibling
+            }
             if (clock === null) return
             if (span === null) {
               span = document.createElement('span')
               span.className = 'dsh-wb-turnmodel'
+              span.addEventListener('mouseenter', () => {
+                if (hoverTimer !== null) clearTimeout(hoverTimer)
+                hoverTimer = setTimeout(showCard, 120)
+              })
+              span.addEventListener('mouseleave', hideCard)
+              span.addEventListener('focusin', () => { hideCard(); showCard() })
+              span.addEventListener('focusout', hideCard)
             }
             if (span.parentNode !== endInfo || span.previousSibling !== clock) clock.after(span)
             paint()
@@ -2425,11 +2670,12 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-icon {
             observer.observe(root, { childList: true, subtree: true })
           }
           return () => {
+            hideCard()
             if (observer !== null) observer.disconnect()
             if (span !== null) span.remove()
             span = null
           }
-        }, [turn, routes, enabledTick])
+        }, [turn, usage, enabledTick])
 
         return React.createElement('span', {
           ref: anchorRef,
@@ -2900,7 +3146,7 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-icon {
               ? fontStatus
               : on
                 ? FONT_DESC
-                : '需先启用 WorkBuddy 主题。' + FONT_DESC,
+                : '需先启用 WorkBuddy 主题。' + FONT_OFF_DESC,
             control: h(Segmented, {
               value: bundledFont ? 'on' : 'off',
               options: [
@@ -3100,7 +3346,7 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-icon {
           }),
           h(Row, {
             label: '每轮显示模型',
-            desc: '每轮回复底部的时间后面加一行模型名（品牌图标 + 名称，悬停看 provider/model）；数据取本轮实际计费路由，重试或子代理换了模型会并列。最新一轮常驻，更早轮次随动作行悬停出现。',
+            desc: '每轮回复底部的时间后面加一行「模型名 · 本轮 token 消耗」，悬停弹出本轮用量卡片（模型路由、缓存命中、输入/输出/缓存明细）；数据取本轮实际计费路由，重试或子代理换了模型会并列。最新一轮常驻，更早轮次随动作行悬停出现。',
             control: h(Segmented, {
               value: turnModel ? 'on' : 'off',
               options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
@@ -3194,7 +3440,6 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-icon {
             ),
           }),
           h(Row, { label: '配色', desc: '由 --dsw-static-* 静态色阶整体重排，明暗两态各自成对。', control: h('span', { className: 'dsh-wb-row-label' }, '浅色 / 跟随系统') }),
-          h(Row, { label: '字体', desc: '界面用系统中文栈（PingFang SC → 微软雅黑），代码用等宽栈。' }),
           h(Row, { label: '对话栏宽度', desc: '默认 848px；窗口宽于 1681px 时 1008px；仍可用宽度手柄拖拽覆盖。' }),
           h(Row, { label: '已知取舍', desc: '中性 14 档明暗同值；深色是「跟随」而非逐档复刻。' }),
           h(Row, {

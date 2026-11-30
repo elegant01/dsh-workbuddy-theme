@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>每轮用量卡片 · hover</title>
+<style>
+  :root {
+    --label-primary: #1f2329;
+    --label-secondary: #646a73;
+    --label-tertiary: #8f959e;
+    --bg: #f5f6f7;
+    --surface: #ffffff;
+    --bubble: #f2f3f5;
+    --panel: #ffffff;
+    --line: rgba(0,0,0,.08);
+    --font-ui: "HarmonyOS Sans SC", "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--label-primary); font-family: var(--font-ui); }
+  body { padding: 36px 0 44px; }
+  .page-title { width: 920px; margin: 0 auto 8px; font-size: 18px; font-weight: 600; }
+  .page-sub { width: 920px; margin: 0 auto 24px; font-size: 13px; color: var(--label-secondary); line-height: 1.6; }
+  .panel { width: 920px; margin: 0 auto; background: var(--surface); border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,.05), 0 0 0 1px rgba(0,0,0,.04); }
+  .chat { width: 848px; margin: 0 auto; padding: 26px 0 24px; }
+  .user-row { display: flex; justify-content: flex-end; margin-bottom: 24px; }
+  .bubble { max-width: 460px; background: var(--bubble); border-radius: 12px; padding: 9px 14px; font-size: 15px; line-height: 1.65; }
+  .assistant-text { font-size: 15px; line-height: 1.75; }
+  .assistant-text p { margin: 0 0 12px; }
+  .assistant-text p:last-child { margin-bottom: 0; }
+  code { font-family: "SF Mono", Consolas, monospace; font-size: 13px; background: rgba(0,0,0,.045); border-radius: 4px; padding: 1px 5px; }
+
+  .tail { display: flex; flex-direction: column; gap: 16px; margin-top: 18px; }
+  .actions { display: flex; align-items: center; gap: 8px; height: 28px; }
+  .icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 6px; border-radius: 6px; color: var(--label-tertiary); }
+  .icon-btn svg { width: 17px; height: 17px; }
+  .end-info { display: inline-flex; align-items: center; gap: 8px; margin-left: 8px; color: var(--label-tertiary); }
+  .clock { font-size: 12px; }
+
+  .model-label { position: relative; display: inline-flex; align-items: center; gap: 8px; font-size: 12px; line-height: 20px; color: var(--label-tertiary); white-space: nowrap; cursor: default; }
+  .model-label .part { display: inline-flex; align-items: center; gap: 6px; }
+  .model-label svg { display: block; width: 14px; height: 14px; flex: none; }
+
+  /* 悬浮卡片：演示用 CSS hover 打开，截图时加 .demo-open 强制显示 */
+  .usage-card {
+    position: absolute;
+    left: 0;
+    bottom: calc(100% + 10px);
+    display: none;
+    width: 236px;
+    padding: 12px;
+    border-radius: 12px;
+    background: var(--panel);
+    box-shadow: 0 8px 28px rgba(0,0,0,.14), 0 0 0 1px rgba(0,0,0,.06);
+    color: var(--label-primary);
+    text-align: left;
+    z-index: 5;
+  }
+  .model-label:hover .usage-card,
+  body.demo-open .usage-card { display: block; }
+  .usage-card::after {
+    content: "";
+    position: absolute;
+    left: 14px;
+    top: 100%;
+    width: 8px;
+    height: 8px;
+    transform: translateY(-4px) rotate(45deg);
+    background: var(--panel);
+    box-shadow: 1px 1px 0 rgba(0,0,0,.06);
+  }
+  .card-title { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; }
+  .card-title svg { width: 14px; height: 14px; color: var(--label-secondary); }
+  .card-title .total { margin-left: auto; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .card-rule { height: 1px; background: var(--line); margin: 9px 0 8px; }
+  .card-rows { display: grid; grid-template-columns: auto 1fr; column-gap: 16px; row-gap: 5px; margin: 0; font-size: 12px; line-height: 1.5; }
+  .card-rows dt { color: var(--label-tertiary); font-weight: 400; }
+  .card-rows dd { margin: 0; text-align: right; color: var(--label-secondary); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .card-rows .route { font-family: "SF Mono", Consolas, monospace; font-size: 11.5px; }
+
+  .measure { padding: 10px 24px 14px; border-top: 1px dashed rgba(0,0,0,.07); font-size: 12px; color: var(--label-tertiary); }
+  .measure b { color: var(--label-secondary); font-weight: 500; }
+</style>
+</head>
+<body class="demo-open">
+  <div class="page-title">每轮用量卡片 · hover 展开</div>
+  <div class="page-sub">鼠标移上「模型 · 用量」时弹出卡片，内容与宿主「本轮用量」面板同构；离开即消失。下面是强制展开的样式稿，原文件可实际 hover。</div>
+
+  <section class="panel">
+    <div class="chat">
+      <div class="user-row"><div class="bubble">帮我看下这个接口的报错</div></div>
+      <div class="assistant-text">
+        <p>这个报错是请求头里少了 <code>X-Workspace-Id</code>，服务端按 422 拒掉了。补上工作区 id 之后重试就能过。</p>
+        <p>如果同一秒里并发太多，还会偶发 429，需要客户端加一层退避。</p>
+      </div>
+      <div class="tail">
+        <div class="actions">
+          <span class="icon-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></span>
+          <span class="icon-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="18" r="2.6"/><circle cx="18" cy="6" r="2.6"/><path d="M6 15.4V3"/><path d="M18 8.6a9 9 0 0 1-9 9"/></svg></span>
+          <span class="end-info">
+            <span class="clock">19:26</span>
+            <span class="model-label">
+              <span class="part"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path fill="currentColor" transform="matrix(1 0 0 1 0.598475 0.59801)" d="M2.9052 9.8444L5.8178 8.2086L5.8659 8.068L5.8178 7.9903L5.6772 7.9903L5.1886 7.9607L3.5232 7.9163L2.0799 7.857L0.6809 7.7831L0.3293 7.709L0 7.276L0.0333 7.0576L0.3293 6.8578L0.7513 6.8948L1.6876 6.9577L3.0939 7.0539L4.1117 7.1132L5.6216 7.2723L5.8623 7.2723L5.8956 7.176L5.8141 7.1169L5.7513 7.0576L4.2968 6.0732L2.7238 5.0296L1.8986 4.43L1.4507 4.1265L1.2249 3.8416L1.1288 3.2198L1.5322 2.772L2.0762 2.809L2.2131 2.8459L2.7646 3.2679L3.9415 4.1783L5.4773 5.3108L5.7031 5.4995L5.7919 5.4366L5.803 5.3922L5.7031 5.222L4.8667 3.712L3.9748 2.1761L3.5787 1.5396L3.4752 1.1583C3.4359 1.011 3.4147 0.8593 3.4122 0.7068L3.8749 0.0814L4.1302 0L4.7445 0.0814L5.0036 0.3072L5.3849 1.1805L6.0029 2.5573L6.9615 4.4263L7.2426 4.9814L7.3944 5.4959L7.45 5.655L7.5462 5.655L7.5462 5.5661L7.6239 4.5114L7.7682 3.2198L7.9088 1.5544L7.957 1.0844L8.1901 0.5218L8.6527 0.2183L9.0117 0.3922L9.3078 0.8141L9.2671 1.0881L9.0894 2.2317L8.7453 4.0229L8.5195 5.222L8.6491 5.222L8.8008 5.0703L9.4077 4.2635L10.4255 2.9903L10.877 2.4833L11.4026 1.9244L11.7393 1.658L12.3759 1.658L12.8459 2.3538L12.6349 3.0717L11.9799 3.9044L11.4359 4.6077L10.6549 5.6587L10.1664 6.4988L10.2108 6.5654L10.3256 6.5543L12.0872 6.1805L13.0383 6.0066L14.1745 5.8104L14.689 6.051L14.7445 6.2953L14.5409 6.7949L13.327 7.0947L11.9022 7.3796L9.7816 7.883L9.7556 7.9015L9.7852 7.9385L10.74 8.0273L11.1472 8.0495L12.1464 8.0495L14.008 8.1864L14.4965 8.5084L14.7889 8.9007L14.7408 9.2005L13.9895 9.5817L12.9792 9.3411L10.6179 8.7786L9.8074 8.575L9.6964 8.575L9.6964 8.6416L10.37 9.3004L11.606 10.4181L13.153 11.8578L13.2308 12.213L13.0309 12.4943L12.82 12.4647L11.4581 11.4432L10.9325 10.9807L9.7445 9.9814L9.6668 9.9814L9.6668 10.085L9.9406 10.4846L11.3877 12.6572L11.4617 13.3233L11.3582 13.5417L10.9843 13.6712L10.5735 13.5972L9.726 12.4092L8.8526 11.0695L8.1494 9.8704L8.0643 9.9184L7.6498 14.3966L7.4536 14.626L7.0021 14.8L6.6284 14.515L6.4285 14.0524L6.6284 13.142L6.8689 11.9539L7.065 11.0102L7.2426 9.8371L7.3463 9.4485L7.3389 9.4225L7.2538 9.4336L6.3693 10.6476L5.0221 12.4647L3.9562 13.6046L3.7009 13.7045L3.2605 13.475L3.3012 13.068L3.5492 12.7052L5.0221 10.8326L5.9103 9.6705L6.484 9.0006L6.484 8.9044L6.447 8.9044L2.5351 11.447L1.8393 11.5358L1.5396 11.2545L1.5766 10.7919L1.7172 10.6401L2.8941 9.8296L2.8904 9.8296L2.9052 9.8444Z"/></svg><span>Claude Opus 5</span></span>
+              <span class="part"><span class="usage-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/></svg></span><span>18.7K tok</span></span>
+              <span class="usage-card" role="tooltip">
+                <span class="card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/></svg><span>本轮用量</span><span class="total">18,659</span></span>
+                <span class="card-rule"></span>
+                <dl class="card-rows">
+                  <dt>模型</dt><dd class="route">xapi/claude-opus-5</dd>
+                  <dt>调用次数</dt><dd>4 次</dd>
+                  <dt>本轮耗时</dt><dd>42s</dd>
+                  <dt>缓存命中</dt><dd>8.9%</dd>
+                  <dt>未缓存输入</dt><dd>16,888</dd>
+                  <dt>缓存读取</dt><dd>1,644</dd>
+                  <dt>输出</dt><dd>127</dd>
+                </dl>
+              </span>
+            </span>
+          </span>
+        </div>
+      </div>
+    </div>
+    <div class="measure"><b>卡片宽 236px</b> · 圆角 12px · 标题行右侧是本轮总 token · 明细按「模型 / 调用次数 / 本轮耗时 / 缓存命中 / 未缓存输入 / 缓存读取 / 缓存写入 / 输出」按有无数据逐行显示 · 颜色走主题令牌，暗色自动跟随</div>
+  </section>
+</body>
+</html>

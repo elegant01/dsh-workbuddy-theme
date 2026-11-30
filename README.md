@@ -4,7 +4,7 @@
 
 只做浅色。不改 DOM、不拦事件；默认不发请求（仅开启可选字体时宿主端下载一次字体），移除 `<style>` 节点即完全还原。
 
-> 本地开发改动（未发布）：新增可选的 HarmonyOS Sans SC 字体，**不随 npm 包分发**（包体积不变）。
+> **可选字体**：HarmonyOS Sans SC **不随 npm 包分发**（包体积不变）。
 > 设置页「HarmonyOS Sans SC 字体」默认关闭；本机已装则经 `local()` 直接使用，未装时询问后
 > 从 [AtomGit 资产仓库](https://atomgit.com/elegant001/dsh-workbuddy-theme-assets)（国内首选，
 > 走 GitCode API 直链）→ jsDelivr → GitHub raw 依次尝试下载一次到
@@ -98,15 +98,21 @@ cordis.patch.yml  dsh.bundle 清单，声明插件 id 与包名
 字体与正文排版也走令牌（`--dsh-font-family-text-default` / `--dsw-font-markdown-base`），
 不是锁类名，所以标题、代码、表格的字体栈会一起跟着变。
 
-**第三件：四个宿主槽位上的小部件**（`slots.inject` + `slots.register`，走宿主声明的正门）：
+**第三件：七个宿主槽位上的小部件**（`slots.inject` + `slots.register`，走宿主声明的正门）：
 
 | 槽位 | 内容 |
 | --- | --- |
-| `settings.section`（order 18） | 设置左侧导航新增一页「WorkBuddy 外观」，含启用开关、**外观皮肤**（系统默认 + 五套 WorkBuddy 皮肤）、**交互色三档**（薄荷绿/靛蓝/琥珀）、**字号密度三档**、已知取舍、**适配状态**与**控件预览**（复选框/单选/开关/色板/文字层级一页看全） |
+| `settings.section`（order 18） | 设置左侧导航新增一页「WorkBuddy 外观」，含启用开关、**外观皮肤**（系统默认 + 五套 WorkBuddy 皮肤）、**交互色三档**（薄荷绿/靛蓝/琥珀）、**字号密度三档**、**HarmonyOS Sans SC 字体**、**每轮显示模型**、宠物联动、代码高亮 / 列表动效 / 图标开关、已知取舍、**适配状态**与**控件预览**（复选框/单选/开关/色板/文字层级一页看全） |
 | `settings.general.item`（order 9.5） | 「通用」页里紧挨「外观」上面的一行主题开关 |
 | `sidebar.session.row.trailing` | 会话行时间戳旁一个 6px 低对比圆点 |
 | `conversation.session.header.utilities` | 会话标题栏右上角的 WorkBuddy 小胶囊；宿主升级改了类名时变成琥珀色「适配失效」告警 |
 | `conversation.input.dock` | 输入卡上方一条工作区快捷条 |
+| `conversation.input.right` | 发送钮左侧的增强提示词魔法棒；增强中可取消，完成后变撤销箭头，手改草稿即失效 |
+| `conversation.chat.turnTail` | 每轮底部时间后的「模型 · token」标签，悬停弹出本轮用量卡片（路由 / 步数 / 耗时 / 缓存明细） |
+
+每轮标签的数据取本轮尾部 `turn-tail` 的实际计费路由（`tokenUsage.routes`），
+重试或子代理换了模型会并列；卡片缺哪个桶就不显示哪行。最新一轮常驻，
+更早轮次随动作行悬停出现；卡片空间不够时向下翻转、贴视口边缘自动收位。
 
 **适配哨兵**：侧栏类名（`.wtg9ga_*`）探测 10 秒不命中即判定宿主漂移——结构层自动停用、
 配色不受影响，同时会话头胶囊与设置页「适配状态」行变黄提示更新插件，
