@@ -20,8 +20,9 @@ const FONT_FILE = 'harmonyos-sc-regular.woff2'
 const FONT_MIN_BYTES = 64 * 1024
 const FONT_MAX_BYTES = 24 * 1024 * 1024
 const FONT_FETCH_TIMEOUT_MS = 20_000
-/* 仓库里存一份供 jsDelivr 取；顺序尝试，全部失败才报错。 */
+/* 首选国内 AtomGit（GitCode 内核，raw 预览被禁用、走 API 直链），境外源依次兜底。 */
 const FONT_SOURCES = [
+  `https://api.gitcode.com/api/v5/repos/elegant001/dsh-workbuddy-theme-assets/raw/${FONT_FILE}?ref=main`,
   `https://cdn.jsdelivr.net/gh/elegant01/dsh-workbuddy-theme@main/assets/${FONT_FILE}`,
   `https://fastly.jsdelivr.net/gh/elegant01/dsh-workbuddy-theme@main/assets/${FONT_FILE}`,
   `https://raw.githubusercontent.com/elegant01/dsh-workbuddy-theme/main/assets/${FONT_FILE}`,

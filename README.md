@@ -6,7 +6,8 @@
 
 > 本地开发改动（未发布）：新增可选的 HarmonyOS Sans SC 字体，**不随 npm 包分发**（包体积不变）。
 > 设置页「HarmonyOS Sans SC 字体」默认关闭；本机已装则经 `local()` 直接使用，未装时询问后
-> 从仓库/CDN（jsDelivr → GitHub raw 依次尝试）下载一次到
+> 从 [AtomGit 资产仓库](https://atomgit.com/elegant001/dsh-workbuddy-theme-assets)（国内首选，
+> 走 GitCode API 直链）→ jsDelivr → GitHub raw 依次尝试下载一次到
 > `~/.dsh/profiles/<profile>/data/dsh-workbuddy-theme/fonts/`，之后由
 > `/dsh-workbuddy-theme/font/file` 从本机回传，不随插件更新重复下载。
 > 取消或下载失败时开关自动回到关闭，并在设置行里显示原因，不会每次启动重复询问。
