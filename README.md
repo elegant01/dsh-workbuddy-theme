@@ -11,6 +11,7 @@
 > `~/.dsh/profiles/<profile>/data/dsh-workbuddy-theme/fonts/`，之后由
 > `/dsh-workbuddy-theme/font/file` 从本机回传，不随插件更新重复下载。
 > 取消或下载失败时开关自动回到关闭，并在设置行里显示原因，不会每次启动重复询问。
+> 开启后还会用 FontFaceSet 确认页面真的加载到字体；没加载上会回退开关并提示，避免「开关亮着但字体没生效」。
 > 字体属于第三方资产，遵循 HarmonyOS Sans Fonts License Agreement（全文在 `assets/LICENSE_Fonts.txt`）；
 > 插件代码本体仍为 MIT。
 

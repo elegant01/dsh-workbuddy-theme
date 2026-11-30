@@ -120,6 +120,7 @@ window.__ModuleLoader__.load({
       if (reason === 'declined') return '已取消，字体未下载'
       if (reason === 'unavailable') return '字体服务不可用，重启 DSH 后再试'
       if (reason === 'download_failed') return '字体下载失败，请检查网络后重试'
+      if (reason === 'not_loaded') return '字体已下载但页面加载失败，已回退默认字体'
       return '字体下载失败，请稍后重试'
     }
 
@@ -172,7 +173,8 @@ window.__ModuleLoader__.load({
       if (hasSystemFont()) return { ok: true }
       let state
       try {
-        state = await fetch(FONT_BASE + '/state').then((r) => r.json())
+        // 宿主路由若一直不响应，不能把开关挂在「检查中」——超时按服务不可用处理。
+        state = await fetch(FONT_BASE + '/state', { signal: AbortSignal.timeout(8000) }).then((r) => r.json())
       } catch {
         return { ok: false, reason: 'unavailable' }
       }
@@ -188,6 +190,7 @@ window.__ModuleLoader__.load({
             method: 'POST',
             headers: { 'content-type': 'application/json' },
             body: '{}',
+            signal: AbortSignal.timeout(30_000),
           }).then((r) => r.json())
         } catch {
           return { ok: false, reason: 'unavailable' }
@@ -195,6 +198,25 @@ window.__ModuleLoader__.load({
         if (result?.ok !== true) return { ok: false, reason: result?.error?.code ?? 'copy_failed' }
       }
       return { ok: true }
+    }
+
+    /** 等浏览器真正把 @font-face 加载完：文件下载成功不等于页面能用。
+     *  8 秒超时后仍 check 不到就按失败处理，避免开关亮着而字体静默回退。 */
+    async function verifyFontFace() {
+      if (typeof document.fonts?.load !== 'function' || typeof document.fonts?.check !== 'function') {
+        return { ok: true }
+      }
+      try {
+        await Promise.race([
+          document.fonts.load('16px "' + FONT_FAMILY + '"'),
+          new Promise((resolve) => setTimeout(resolve, 8000)),
+        ])
+        return document.fonts.check('16px "' + FONT_FAMILY + '"')
+          ? { ok: true }
+          : { ok: false, reason: 'not_loaded' }
+      } catch {
+        return { ok: false, reason: 'not_loaded' }
+      }
     }
 
     /* 自己补偿的语义令牌。
@@ -2036,6 +2058,28 @@ html[data-dsh-wb] [data-code-block-banner] button:hover {
   background-color: var(--dsw-alias-interactive-bg-hover);
   color: var(--dsw-alias-label-primary);
 }
+
+/* ============ 36. 每轮底部的模型标签 ============
+   挂在每轮尾部动作行的时间后面（data-clock="end" 的 endInfo 末尾）。
+   数据取宿主 turn-tail 的 tokenUsage.routes；图标复用第 33 段品牌 mask。
+   动作行对更早轮次本就悬停才显形，标签跟着一起显隐。 */
+html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 20px;
+  color: var(--dsw-alias-label-tertiary);
+  white-space: nowrap;
+}
+html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-icon {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  background-color: currentColor;
+  -webkit-mask: var(--dsh-wb-brand-icon) center / 14px 14px no-repeat;
+  mask: var(--dsh-wb-brand-icon) center / 14px 14px no-repeat;
+}
 `
 
     function installWidgetStyle() {
@@ -2265,6 +2309,133 @@ html[data-dsh-wb] [data-code-block-banner] button:hover {
         },
           React.createElement('span', { className: 'dsh-wb-stat-value' }, drift ? 'WorkBuddy · 适配失效' : 'WorkBuddy'),
         )
+      }
+    }
+
+    /** 每轮底部动作行时间后的模型标签（conversation.chat.turnTail）。
+     *  owner props 带 TurnLocation，turn.data.source('turn-tail') 里的
+     *  tokenUsage.routes 就是本轮实际计费的 provider/model。
+     *  宿主 action 行用 data-clock="end" 标注，endInfo 的末子节点是时间；
+     *  标签用原生节点插在时间后面，MutationObserver 负责在宿主重渲染后补回。 */
+    const MODEL_BRANDS = {
+      deepseek: 'DeepSeek', gpt: 'GPT', glm: 'GLM', qwen: 'Qwen', kimi: 'Kimi',
+      gemini: 'Gemini', claude: 'Claude', llama: 'Llama', mistral: 'Mistral',
+      hunyuan: 'Hunyuan', minimax: 'MiniMax', groq: 'Groq', sonar: 'Sonar',
+    }
+    function prettyModelName(id) {
+      const parts = String(id).split(/[-_./]/).filter(Boolean).map((part) => {
+        const known = MODEL_BRANDS[part.toLowerCase()]
+        if (known !== undefined) return known
+        if (/^\d/.test(part)) return part
+        return part.charAt(0).toUpperCase() + part.slice(1)
+      })
+      const merged = []
+      for (const part of parts) {
+        const prev = merged[merged.length - 1]
+        // claude-sonnet-4-5 / gpt-4-1：相邻的纯数字段还原成 4.5 这类版本号
+        if (prev !== undefined && /^\d+(\.\d+)*$/.test(prev) && /^\d+$/.test(part)) {
+          merged[merged.length - 1] = prev + '.' + part
+          continue
+        }
+        merged.push(part)
+      }
+      return merged.join(' ')
+    }
+    const turnModelListeners = new Set()
+
+    function makeTurnModel(React) {
+      return function WorkBuddyTurnModel({ turn }) {
+        const anchorRef = React.useRef(null)
+        const [routes, setRoutesState] = React.useState(null)
+        const [enabledTick, setEnabledTick] = React.useState(0)
+
+        React.useEffect(() => {
+          const listener = () => setEnabledTick((value) => value + 1)
+          turnModelListeners.add(listener)
+          return () => { turnModelListeners.delete(listener) }
+        }, [])
+
+        React.useEffect(() => {
+          if (turn === null || turn === undefined) return undefined
+          const data = turn.data
+          if (data === null || data === undefined || typeof data.source !== 'function') return undefined
+          const source = data.source('turn-tail')
+          const read = () => {
+            const value = source.getSnapshot()
+            const next = value === undefined ? undefined : value.tokenUsage && value.tokenUsage.routes
+            setRoutesState(next !== undefined && next.length > 0 ? next : null)
+          }
+          read()
+          return source.subscribe(read)
+        }, [turn])
+
+        React.useEffect(() => {
+          const anchor = anchorRef.current
+          if (anchor === null) return undefined
+          const root = anchor.closest('[data-turn-tail]')
+          if (root === null) return undefined
+
+          let span = null
+          let observer = null
+
+          const paint = () => {
+            if (span === null || routes === null) return
+            const key = routes.map((route) => route.provider + '/' + route.model).join('|')
+            if (span.wbKey === key) return
+            span.wbKey = key
+            span.textContent = ''
+            if (routes.length === 1) {
+              const icon = document.createElement('span')
+              icon.className = 'dsh-wb-turnmodel-icon'
+              icon.setAttribute('data-model-id', routes[0].model)
+              icon.setAttribute('data-provider-id', routes[0].provider)
+              span.append(icon)
+            }
+            const text = document.createElement('span')
+            text.textContent = routes.map((route) => prettyModelName(route.model)).join(' + ')
+            span.append(text)
+            span.title = routes.map((route) => route.provider + '/' + route.model).join('\n')
+          }
+
+          const ensure = () => {
+            const rootEl = document.documentElement
+            const active = rootEl.getAttribute('data-dsh-wb-turnmodel') === 'on'
+              && rootEl.hasAttribute('data-dsh-wb')
+            if (!active || routes === null) {
+              if (span !== null) { span.remove(); span = null }
+              return
+            }
+            const actions = root.querySelector('[data-clock="end"]')
+            const endInfo = actions === null ? null : actions.lastElementChild
+            if (endInfo === null) return
+            let clock = endInfo.lastElementChild
+            if (clock === span) clock = clock.previousElementSibling
+            if (clock === null) return
+            if (span === null) {
+              span = document.createElement('span')
+              span.className = 'dsh-wb-turnmodel'
+            }
+            if (span.parentNode !== endInfo || span.previousSibling !== clock) clock.after(span)
+            paint()
+          }
+
+          ensure()
+          if (typeof MutationObserver === 'function') {
+            observer = new MutationObserver(() => { ensure() })
+            observer.observe(root, { childList: true, subtree: true })
+          }
+          return () => {
+            if (observer !== null) observer.disconnect()
+            if (span !== null) span.remove()
+            span = null
+          }
+        }, [turn, routes, enabledTick])
+
+        return React.createElement('span', {
+          ref: anchorRef,
+          hidden: true,
+          'aria-hidden': 'true',
+        })
       }
     }
 
@@ -2654,6 +2825,7 @@ html[data-dsh-wb] [data-code-block-banner] button:hover {
         const [codehl, setCodehl] = React.useState(codehlEnabled)
         const [motion, setMotion] = React.useState(motionEnabled)
         const [icons, setIcons] = React.useState(iconsEnabled)
+        const [turnModel, setTurnModel] = React.useState(turnModelEnabled)
         const [enhanceOn, setEnhanceOn] = React.useState(enhanceEnabled)
         const [enhanceModel, setEnhanceModelState] = React.useState(enhanceModelChoice)
         const [catalog, setCatalog] = React.useState(null)
@@ -2756,8 +2928,19 @@ html[data-dsh-wb] [data-code-block-banner] button:hover {
                     return
                   }
                   installFontFace()
-                  setFontStatus('')
                   REAPPLY.call()
+                  verifyFontFace().then((check) => {
+                    if (!bundledFontEnabled()) return
+                    if (!check.ok) {
+                      console.info('[dsh-workbuddy-theme] 字体加载失败：', check.reason, document.fonts?.status)
+                      writeBundledFont(false)
+                      setFontStatus(fontFailureText(check.reason))
+                      removeFontFace()
+                      REAPPLY.call()
+                      return
+                    }
+                    setFontStatus('字体已生效')
+                  })
                 })
               },
             }),
@@ -2916,6 +3099,19 @@ html[data-dsh-wb] [data-code-block-banner] button:hover {
             }),
           }),
           h(Row, {
+            label: '每轮显示模型',
+            desc: '每轮回复底部的时间后面加一行模型名（品牌图标 + 名称，悬停看 provider/model）；数据取本轮实际计费路由，重试或子代理换了模型会并列。最新一轮常驻，更早轮次随动作行悬停出现。',
+            control: h(Segmented, {
+              value: turnModel ? 'on' : 'off',
+              options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
+              onChange: (id) => {
+                const next = id === 'on'
+                writeTurnModel(next)
+                setTurnModel(next)
+              },
+            }),
+          }),
+          h(Row, {
             label: '增强提示词',
             desc: '输入框发送钮左侧加魔法棒：点一下把草稿扩写成更完整的提示词，完成后可撤销，手改即失效；每次点击消耗所选模型额度。',
             control: h(Segmented, {
@@ -2989,6 +3185,7 @@ html[data-dsh-wb] [data-code-block-banner] button:hover {
                   setCodehl(codehlEnabled())
                   setMotion(motionEnabled())
                   setIcons(iconsEnabled())
+                  setTurnModel(turnModelEnabled())
                   setEnhanceOn(enhanceEnabled())
                   setEnhanceModelState(enhanceModelChoice())
                   setExportStatus('已恢复默认设置')
@@ -3052,6 +3249,7 @@ html[data-dsh-wb] [data-code-block-banner] button:hover {
         attach('conversation.session.header.utilities', { id: 'workbuddy-stat', order: 10 }, makeUtility(React))
         attach('conversation.input.dock', { id: 'workbuddy-actions', order: 30 }, makeDock(React))
         attach('conversation.input.right', { id: 'workbuddy-enhance', order: 10 }, makeEnhanceButton(React))
+        attach('conversation.chat.turnTail', { id: 'workbuddy-turnmodel', order: 10 }, makeTurnModel(React))
       }
 
       // 整页设置：order 18 排在 agent-presets(20) 之前、plugins(15) 之后
@@ -3213,6 +3411,23 @@ html[data-dsh-wb] [data-code-block-banner] button:hover {
     }
     function applyIconsGate() {
       document.documentElement.setAttribute('data-dsh-wb-icons', isEnabled() && iconsEnabled() ? 'on' : 'off')
+    }
+
+    /** 每轮底部模型标签：默认开。数据取宿主 turn-tail 的 routes（provider/model），
+     *  标签插在尾部动作行的时间后面；关掉时组件不落任何节点。 */
+    const TURNMODEL_KEY = 'dsh-workbuddy-theme:turnmodel'
+    function turnModelEnabled() {
+      try { return localStorage.getItem(TURNMODEL_KEY) !== '0' } catch { return true }
+    }
+    function writeTurnModel(on) {
+      try { localStorage.setItem(TURNMODEL_KEY, on ? '1' : '0') } catch { /* 隐私模式写不了，忽略 */ }
+      applyTurnModelGate()
+      for (const fn of turnModelListeners) {
+        try { fn() } catch { /* 单个订阅方出错不影响其他 */ }
+      }
+    }
+    function applyTurnModelGate() {
+      document.documentElement.setAttribute('data-dsh-wb-turnmodel', isEnabled() && turnModelEnabled() ? 'on' : 'off')
     }
 
     /** 增强提示词：默认开。按钮挂 conversation.input.right（发送钮左侧），
@@ -3425,10 +3640,6 @@ html[data-dsh-wb] [data-code-block-banner] button:hover {
       const tokens = {}
       for (const [name, pair] of Object.entries(STATIC_TOKENS)) tokens[name] = { light: pair.light, dark: pair.dark }
       for (const [name, pair] of Object.entries(FONT_TOKENS)) tokens[name] = { light: pair.light, dark: pair.dark }
-      if (bundledFontEnabled()) {
-        const stack = '"' + FONT_FAMILY + '", ' + UI_FONT
-        tokens['--dsw-font-family'] = { light: stack, dark: stack }
-      }
       for (const [name, pair] of Object.entries(SEMANTIC_TOKENS)) tokens[name] = { light: pair.light, dark: pair.dark }
       for (const [name, pair] of Object.entries(ACCENTS[accentChoice()])) tokens[name] = { light: pair.light, dark: pair.dark }
       const skin = currentSkin()
@@ -3436,6 +3647,12 @@ html[data-dsh-wb] [data-code-block-banner] button:hover {
         for (const [name, pair] of Object.entries(skin.accent)) tokens[name] = { light: pair.light, dark: pair.dark }
         tokens['--wb-bubble-fill'] = { light: skin.bubble.light, dark: skin.bubble.dark }
         tokens['--wb-border'] = { light: skin.border.light, dark: skin.border.dark }
+      }
+      /* 必须放在 SEMANTIC_TOKENS 之后：那里有一份 --dsw-font-family 兜底，
+         先写字体栈会被它覆盖回 UI_FONT，开关亮着也不生效。 */
+      if (bundledFontEnabled()) {
+        const stack = '"' + FONT_FAMILY + '", ' + UI_FONT
+        tokens['--dsw-font-family'] = { light: stack, dark: stack }
       }
       return tokens
     }
@@ -3494,6 +3711,7 @@ html[data-dsh-wb] [data-code-block-banner] button:hover {
           applyMotionGate()
           applyIconsGate()
           applyEnhanceGate()
+          applyTurnModelGate()
         })
       }
 
@@ -3518,6 +3736,13 @@ html[data-dsh-wb] [data-code-block-banner] button:hover {
           if (!isEnabled() || !bundledFontEnabled()) return
           if (result.ok) {
             installFontFace()
+            verifyFontFace().then((check) => {
+              if (!isEnabled() || !bundledFontEnabled() || check.ok) return
+              console.info('[dsh-workbuddy-theme] 字体加载失败：', check.reason, document.fonts?.status)
+              writeBundledFont(false, fontFailureText(check.reason))
+              removeFontFace()
+              REAPPLY.call()
+            })
             return
           }
           if (result.reason === 'unavailable' && attempt < 1) {
@@ -3546,6 +3771,7 @@ html[data-dsh-wb] [data-code-block-banner] button:hover {
       applyMotionGate()
       applyIconsGate()
       applyEnhanceGate()
+      applyTurnModelGate()
       applyTheme()
       track(installPetHooks())
 
