@@ -296,7 +296,12 @@ export function apply(ctx) {
     return
   }
   if (!webServer) return
-  webServer.register({
+  /* 路由注册必须跟插件生命周期回收：热重载会再次 apply，旧路由不注销就会
+     「webserver: duplicate prefix route」。用 ctx.effect 托管，退化时手动返回注销函数。 */
+  const registerRoutes = () => {
+    const disposers = []
+    const add = (route) => { disposers.push(webServer.register(route)) }
+    add({
     kind: 'prefix',
     path: FONT_BASE,
     handler: (req, res) => {
@@ -356,7 +361,7 @@ export function apply(ctx) {
       })
     },
   })
-  webServer.register({
+  add({
     kind: 'prefix',
     path: BASE,
     handler: (req, res) => {
@@ -389,7 +394,7 @@ export function apply(ctx) {
   })
   // 增强提示词走独立前缀：webServer 的 prefix 路由只认注册的那一段路径，
   // 挂在 /pet 前缀下的话 /enhance/* 会落到宿主兜底（POST 直接 405）。
-  webServer.register({
+  add({
     kind: 'prefix',
     path: ENHANCE_BASE,
     handler: (req, res) => {
@@ -431,4 +436,17 @@ export function apply(ctx) {
       })
     },
   })
+    return () => {
+      for (const dispose of disposers) {
+        try { dispose?.() } catch { /* 已注销 */ }
+      }
+    }
+  }
+  if (typeof ctx.effect === 'function') {
+    try {
+      ctx.effect(registerRoutes, 'dsh-workbuddy-theme: http routes')
+      return
+    } catch { /* 宿主版本不支持 effect，退回直接注册 */ }
+  }
+  return registerRoutes()
 }
