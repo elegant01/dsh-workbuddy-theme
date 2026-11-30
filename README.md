@@ -2,7 +2,16 @@
 
 把 **腾讯 WorkBuddy 桌面端的视觉**（配色 / 字体排版 / 会话布局）搬到 DSH Web GUI 的主题插件。
 
-只做浅色。不改 DOM、不拦事件、不发请求，移除 `<style>` 节点即完全还原。
+只做浅色。不改 DOM、不拦事件；默认不发请求（仅开启可选字体时宿主端下载一次字体），移除 `<style>` 节点即完全还原。
+
+> 本地开发改动（未发布）：新增可选的 HarmonyOS Sans SC 字体，**不随 npm 包分发**（包体积不变）。
+> 设置页「HarmonyOS Sans SC 字体」默认关闭；本机已装则经 `local()` 直接使用，未装时询问后
+> 从仓库/CDN（jsDelivr → GitHub raw 依次尝试）下载一次到
+> `~/.dsh/profiles/<profile>/data/dsh-workbuddy-theme/fonts/`，之后由
+> `/dsh-workbuddy-theme/font/file` 从本机回传，不随插件更新重复下载。
+> 取消或下载失败时开关自动回到关闭，并在设置行里显示原因，不会每次启动重复询问。
+> 字体属于第三方资产，遵循 HarmonyOS Sans Fonts License Agreement（全文在 `assets/LICENSE_Fonts.txt`）；
+> 插件代码本体仍为 MIT。
 
 ![主题概览](docs/screenshots/theme.png)
 
@@ -156,7 +165,7 @@ WorkBuddy 的 CacheStorage 缓存，解出皮肤 ZIP 里的 `skin.css`，把 `--
 - `--dsw-static-neutral-*` 一族共 14 档明暗两值相同 —— WorkBuddy 的灰阶只设计了浅色。
   只用浅色时无影响；若将来认真做深色，这一族需要重新给暗色档位。
 - 开关存在 `localStorage`（`dsh-workbuddy-theme:enabled`），默认开启，不用宿主的 configForms ——
-  那需要宿主侧声明 schema，而本插件宿主端是故意空的。
+  那需要宿主侧声明 schema。字体开关同理（`dsh-workbuddy-theme:bundled-font`，默认关闭）。
 - 开关与复选框的勾色由浏览器按填充色亮度自动挑（`accent-color` 只定填充）。填充是品牌薄荷绿，
   中间亮度，勾是黑色。改用 `appearance: none` 自绘白勾试过，但宿主的复选框不止一种 DOM 结构，
   漏掉的那些会变成空框、连勾选态都看不出来，所以宁可保留黑勾。

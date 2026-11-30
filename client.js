@@ -92,6 +92,111 @@ window.__ModuleLoader__.load({
       '--ds-font-family-code': { light: CODE_FONT, dark: CODE_FONT },
     }
 
+    /* ---- 按需字体：本机有 HarmonyOS Sans SC 就直接用；没有则经用户确认后
+       从仓库/CDN 下载到 profile 私有目录，由宿主 /dsh-workbuddy-theme/font/file 路由提供。 ---- */
+    const FONT_KEY = 'dsh-workbuddy-theme:bundled-font'
+    const FONT_FAMILY = 'WorkBuddy Sans'
+    const FONT_STYLE_ID = 'dsh-workbuddy-theme-font-face'
+    const FONT_BASE = '/dsh-workbuddy-theme/font'
+    const FONT_DESC = '本机已装则直接用；未装时询问后从网络下载 HarmonyOS Sans SC（约 3 MB，仅一次），不随插件更新重复下载。遵循 HarmonyOS Sans 字体许可协议。'
+    const FONT = { listeners: new Set() }
+
+    function bundledFontEnabled() {
+      try { return localStorage.getItem(FONT_KEY) === '1' } catch { return false }
+    }
+
+    /** 写开关并广播。message 有值时由设置页那行显示 —— 失败原因不能只进 console。 */
+    function writeBundledFont(next, message) {
+      try {
+        if (next) localStorage.setItem(FONT_KEY, '1')
+        else localStorage.removeItem(FONT_KEY)
+      } catch { /* 隐私模式写不了，忽略 */ }
+      for (const fn of FONT.listeners) {
+        try { fn(next, message) } catch { /* 单个订阅者失败不影响别的 */ }
+      }
+    }
+
+    function fontFailureText(reason) {
+      if (reason === 'declined') return '已取消，字体未下载'
+      if (reason === 'unavailable') return '字体服务不可用，重启 DSH 后再试'
+      if (reason === 'download_failed') return '字体下载失败，请检查网络后重试'
+      return '字体下载失败，请稍后重试'
+    }
+
+    /** 系统是否已装 HarmonyOS Sans SC。measureText 是静默的，不触发权限弹窗。 */
+    function hasSystemFont() {
+      try {
+        const canvas = document.createElement('canvas')
+        const ctx = canvas.getContext('2d')
+        if (ctx === null) return false
+        const probe = 'WorkBuddy 字体检测 FontCheck 1234'
+        ctx.font = '64px "HarmonyOS Sans SC", monospace'
+        const withFont = ctx.measureText(probe).width
+        ctx.font = '64px monospace'
+        const fallback = ctx.measureText(probe).width
+        return Math.abs(withFont - fallback) > 0.5
+      } catch {
+        return false
+      }
+    }
+
+    /** 注入 @font-face：local() 优先，本机有就不发请求；否则走宿主路由。
+     *  只装一份，清理函数走 track，插件卸载时一并撤掉。 */
+    let fontFaceDisposer = null
+    function installFontFace() {
+      if (fontFaceDisposer !== null) return
+      let el = document.getElementById(FONT_STYLE_ID)
+      if (el === null) {
+        el = document.createElement('style')
+        el.id = FONT_STYLE_ID
+        document.head.appendChild(el)
+      }
+      el.textContent = '@font-face{font-family:"' + FONT_FAMILY
+        + '";src:local("HarmonyOS Sans SC"),url("' + FONT_BASE + '/file") format("woff2");'
+        + 'font-style:normal;font-weight:400 900;font-display:swap}'
+      const disposer = () => {
+        el.remove()
+        if (fontFaceDisposer === disposer) fontFaceDisposer = null
+      }
+      fontFaceDisposer = disposer
+      track(disposer)
+    }
+
+    function removeFontFace() {
+      if (fontFaceDisposer !== null) fontFaceDisposer()
+      else document.getElementById(FONT_STYLE_ID)?.remove()
+    }
+
+    /** 确认并下载。返回 { ok: true } 或 { ok: false, reason }。 */
+    async function ensureFont() {
+      if (hasSystemFont()) return { ok: true }
+      let state
+      try {
+        state = await fetch(FONT_BASE + '/state').then((r) => r.json())
+      } catch {
+        return { ok: false, reason: 'unavailable' }
+      }
+      if (typeof state?.present !== 'boolean') return { ok: false, reason: 'unavailable' }
+      if (state.present === false) {
+        const ok = window.confirm(
+          'WorkBuddy 主题需要 HarmonyOS Sans SC（约 3 MB），本机未检测到。\n将从网络下载到本机（仅一次），确认吗？'
+        )
+        if (!ok) return { ok: false, reason: 'declined' }
+        let result
+        try {
+          result = await fetch(FONT_BASE + '/download', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: '{}',
+          }).then((r) => r.json())
+        } catch {
+          return { ok: false, reason: 'unavailable' }
+        }
+        if (result?.ok !== true) return { ok: false, reason: result?.error?.code ?? 'copy_failed' }
+      }
+      return { ok: true }
+    }
+
     /* 自己补偿的语义令牌。
        DSH 的 --dsw-specific-bubble 在浅色指向 deepseek-50、深色指向 neutral-bluish-850，
        两态不是同一种中性色；WorkBuddy 的用户气泡两侧都是中性灰，所以在插件里额外
@@ -2538,6 +2643,8 @@ html[data-dsh-wb] [data-code-block-banner] button:hover {
 
       return function WorkBuddySection() {
         const [on, setOn] = React.useState(isEnabled)
+        const [bundledFont, setBundledFont] = React.useState(bundledFontEnabled)
+        const [fontStatus, setFontStatus] = React.useState('')
         const [accent, setAccent] = React.useState(accentChoice)
         const [density, setDensity] = React.useState(densityChoice)
         const [skin, setSkin] = React.useState(skinChoice)
@@ -2559,6 +2666,14 @@ html[data-dsh-wb] [data-code-block-banner] button:hover {
         React.useEffect(() => {
           DRIFT.listeners.add(setDriftState)
           return () => DRIFT.listeners.delete(setDriftState)
+        }, [])
+        React.useEffect(() => {
+          const fn = (enabled, message) => {
+            setBundledFont(enabled)
+            if (typeof message === 'string') setFontStatus(message)
+          }
+          FONT.listeners.add(fn)
+          return () => { FONT.listeners.delete(fn) }
         }, [])
         React.useEffect(() => {
           let live = true
@@ -2604,6 +2719,46 @@ html[data-dsh-wb] [data-code-block-banner] button:hover {
                   console.warn('[dsh-workbuddy-theme] 切换主题失败：', error)
                 }
                 setOn(next)
+              },
+            }),
+          }),
+          h(Row, {
+            label: 'HarmonyOS Sans SC 字体',
+            desc: fontStatus !== ''
+              ? fontStatus
+              : on
+                ? FONT_DESC
+                : '需先启用 WorkBuddy 主题。' + FONT_DESC,
+            control: h(Segmented, {
+              value: bundledFont ? 'on' : 'off',
+              options: [
+                { id: 'on', label: '开', disabled: !on },
+                { id: 'off', label: '关' },
+              ],
+              onChange: (id) => {
+                const next = id === 'on'
+                if (!next) {
+                  writeBundledFont(false)
+                  setFontStatus('')
+                  removeFontFace()
+                  REAPPLY.call()
+                  return
+                }
+                writeBundledFont(true)
+                setFontStatus('正在检查本机字体…')
+                ensureFont().then((result) => {
+                  // 期间用户可能又关掉了；以落盘状态为准，别把样式装回来。
+                  if (!bundledFontEnabled()) { setFontStatus(''); return }
+                  if (!result.ok) {
+                    writeBundledFont(false)
+                    setFontStatus(fontFailureText(result.reason))
+                    REAPPLY.call()
+                    return
+                  }
+                  installFontFace()
+                  setFontStatus('')
+                  REAPPLY.call()
+                })
               },
             }),
           }),
@@ -2824,6 +2979,9 @@ html[data-dsh-wb] [data-code-block-banner] button:hover {
                   } catch { /* 隐私模式写不了，忽略 */ }
                   try { ON_SWITCH.call(true) } catch { /* 宿主拒绝时保持现状 */ }
                   setOn(true)
+                  setBundledFont(bundledFontEnabled())
+                  setFontStatus('')
+                  removeFontFace()
                   setAccent(accentChoice())
                   setDensity(densityChoice())
                   setSkin(skinChoice())
@@ -3267,6 +3425,10 @@ html[data-dsh-wb] [data-code-block-banner] button:hover {
       const tokens = {}
       for (const [name, pair] of Object.entries(STATIC_TOKENS)) tokens[name] = { light: pair.light, dark: pair.dark }
       for (const [name, pair] of Object.entries(FONT_TOKENS)) tokens[name] = { light: pair.light, dark: pair.dark }
+      if (bundledFontEnabled()) {
+        const stack = '"' + FONT_FAMILY + '", ' + UI_FONT
+        tokens['--dsw-font-family'] = { light: stack, dark: stack }
+      }
       for (const [name, pair] of Object.entries(SEMANTIC_TOKENS)) tokens[name] = { light: pair.light, dark: pair.dark }
       for (const [name, pair] of Object.entries(ACCENTS[accentChoice()])) tokens[name] = { light: pair.light, dark: pair.dark }
       const skin = currentSkin()
@@ -3348,12 +3510,32 @@ html[data-dsh-wb] [data-code-block-banner] button:hover {
         })
       }
 
+      // 字体开关可能在主题关闭期间一直开着：每次开主题都要补装 @font-face，
+      // 否则令牌里的 "WorkBuddy Sans" 会落空，必须重启才生效。
+      // 宿主路由刚启动时可能还没挂上，unavailable 先重试一次再判定失败。
+      const checkFontAfterApply = (attempt) => {
+        ensureFont().then((result) => {
+          if (!isEnabled() || !bundledFontEnabled()) return
+          if (result.ok) {
+            installFontFace()
+            return
+          }
+          if (result.reason === 'unavailable' && attempt < 1) {
+            const timer = setTimeout(() => checkFontAfterApply(attempt + 1), 3000)
+            track(() => clearTimeout(timer))
+            return
+          }
+          writeBundledFont(false, fontFailureText(result.reason))
+          REAPPLY.call()
+        })
+      }
       const applyTheme = () => {
         if (!isEnabled()) return
         handles.tokens = theme.overrideTokens(SOURCE, buildTokens())
         handles.structure = installStructure()
         handles.skin = installSkinStyle()
         document.documentElement.setAttribute('data-dsh-wb-density', densityChoice())
+        if (bundledFontEnabled()) checkFontAfterApply(0)
       }
 
       track(() => handles.structure())

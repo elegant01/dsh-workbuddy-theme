@@ -40,7 +40,7 @@ async function main() {
   await new Promise((resolve, reject) => { ws.onopen = resolve; ws.onerror = reject })
 
   const evalJson = async (expression) => {
-    const out = await send('Runtime.evaluate', { expression, returnByValue: true })
+    const out = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })
     if (out.exceptionDetails) throw new Error(out.exceptionDetails.text || 'evaluate 异常')
     return JSON.parse(out.result.value)
   }
@@ -89,6 +89,30 @@ async function main() {
     record('skip', '会话头胶囊', '当前不在会话页，胶囊未渲染')
   } else {
     record(!(layers.wbAttr && sentinel.warn), '适配哨兵不误报', layers.wbAttr && sentinel.warn ? '结构层已生效但胶囊仍是告警态' : '')
+  }
+
+  // 4. 字体：路由可达；开关状态与 @font-face / 字体栈一致（取消或失败会回滚为关）
+  const font = await evalJson(`(async () => {
+    const state = await fetch('/dsh-workbuddy-theme/font/state').then((r) => r.json()).catch(() => null)
+    const file = await fetch('/dsh-workbuddy-theme/font/file').then((r) => ({ status: r.status, type: r.headers.get('content-type') })).catch(() => null)
+    let enabled = false
+    try { enabled = localStorage.getItem('dsh-workbuddy-theme:bundled-font') === '1' } catch { /* 隐私模式 */ }
+    return JSON.stringify({
+      state,
+      file,
+      enabled,
+      themed: ${layers.tokens ? 'true' : 'false'},
+      face: !!document.getElementById('dsh-workbuddy-theme-font-face'),
+      token: (document.body?.getAttribute('style') ?? '').includes('WorkBuddy Sans'),
+    })
+  })()`)
+  record(font.state !== null && typeof font.state.present === 'boolean', '字体状态路由可达', font.state === null ? '/dsh-workbuddy-theme/font/state 不可达，宿主需整启' : '')
+  record(font.file !== null && (font.file.status === 200 || font.file.status === 404), '字体文件路由可达', font.file === null ? '/font/file 不可达' : `status=${font.file.status} type=${font.file.type ?? 'JSON'}`)
+  record(font.enabled === font.face, '字体开关与 @font-face 一致', font.enabled === font.face ? '' : `开关=${font.enabled ? '开' : '关'}，@font-face=${font.face ? '在' : '不在'}`)
+  if (font.themed) {
+    record(font.enabled === font.token, '字体开关与字体栈一致', font.enabled === font.token ? '' : `开关=${font.enabled ? '开' : '关'}，字体栈=${font.token ? '含 WorkBuddy Sans' : '不含'}`)
+  } else {
+    record('skip', '字体开关与字体栈一致', '主题未开启，字体栈令牌不生效')
   }
 
   ws.close()

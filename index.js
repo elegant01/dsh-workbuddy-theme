@@ -5,13 +5,88 @@
 // 宿主端做两件事：
 //   1. 把 Codex 原生宠物目录（~/.codex/pets）暴露给客户端；
 //   2. 增强提示词接口：借 ctx.llm 调一次辅助模型（同标题生成那条通道），
-//      prompt 约束照 WorkBuddy 的增强功能等价重写（语言一致、只出增强文本）。
-import { readdir, readFile } from 'node:fs/promises'
+//      prompt 约束照 WorkBuddy 的增强功能等价重写（语言一致、只出增强文本）；
+//   3. 可选字体：客户端开启时，把仓库/CDN 上的 HarmonyOS Sans SC 拉一次到 profile 私有目录。
+import { mkdir, readdir, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
 export const name = 'dsh-workbuddy-theme'
 export const inject = ['webServer']
+
+/* ---- 按需字体：不随 npm 包分发，首次开启时由宿主端下载到 profile 私有目录 ---- */
+const FONT_BASE = '/dsh-workbuddy-theme/font'
+const FONT_FILE = 'harmonyos-sc-regular.woff2'
+const FONT_MIN_BYTES = 64 * 1024
+const FONT_MAX_BYTES = 24 * 1024 * 1024
+const FONT_FETCH_TIMEOUT_MS = 20_000
+/* 仓库里存一份供 jsDelivr 取；顺序尝试，全部失败才报错。 */
+const FONT_SOURCES = [
+  `https://cdn.jsdelivr.net/gh/elegant01/dsh-workbuddy-theme@main/assets/${FONT_FILE}`,
+  `https://fastly.jsdelivr.net/gh/elegant01/dsh-workbuddy-theme@main/assets/${FONT_FILE}`,
+  `https://raw.githubusercontent.com/elegant01/dsh-workbuddy-theme/main/assets/${FONT_FILE}`,
+]
+
+function fontDir(ctx) {
+  let root
+  try { root = ctx.get?.('profileContext')?.dir } catch { /* profileContext 未注入 */ }
+  if (!root) root = join(homedir(), '.dsh', 'profiles', 'desktop')
+  return join(root, 'data', 'dsh-workbuddy-theme', 'fonts')
+}
+
+async function fontState(ctx) {
+  const path = join(fontDir(ctx), FONT_FILE)
+  try {
+    const info = await stat(path)
+    return { present: info.isFile() && info.size >= FONT_MIN_BYTES, bytes: info.isFile() ? info.size : 0 }
+  } catch {
+    return { present: false, bytes: 0 }
+  }
+}
+
+/** 从仓库/CDN 拉字体到 profile 私有目录。只在用户开启且本机未装时调用。 */
+async function downloadFont(ctx) {
+  let bytes = null
+  let lastError = null
+  for (const url of FONT_SOURCES) {
+    try {
+      const response = await fetch(url, { signal: AbortSignal.timeout(FONT_FETCH_TIMEOUT_MS) })
+      if (!response.ok) {
+        lastError = `HTTP ${response.status}`
+        continue
+      }
+      const buf = Buffer.from(await response.arrayBuffer())
+      if (buf.length < FONT_MIN_BYTES || buf.length > FONT_MAX_BYTES) {
+        lastError = `unexpected size ${buf.length}`
+        continue
+      }
+      if (buf.subarray(0, 4).toString('latin1') !== 'wOF2') {
+        lastError = 'not a woff2 file'
+        continue
+      }
+      bytes = buf
+      break
+    } catch (error) {
+      lastError = String(error?.message ?? error)
+    }
+  }
+  if (bytes === null) {
+    throw Object.assign(new Error(`font download failed: ${lastError ?? 'no source'}`), { code: 'download_failed' })
+  }
+  const dir = fontDir(ctx)
+  await mkdir(dir, { recursive: true })
+  const target = join(dir, FONT_FILE)
+  // 唯一临时名：两个窗口同时点「开」时不会互相覆盖。
+  const tmp = `${target}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`
+  try {
+    await writeFile(tmp, bytes)
+    await rename(tmp, target)
+  } catch (error) {
+    await unlink(tmp).catch(() => {})
+    throw error
+  }
+  return { bytes: bytes.length }
+}
 
 const BASE = '/dsh-workbuddy-theme/pet'
 const CLEAN_ID = /^[a-zA-Z0-9][a-zA-Z0-9 _-]{0,63}$/
@@ -220,6 +295,66 @@ export function apply(ctx) {
     return
   }
   if (!webServer) return
+  webServer.register({
+    kind: 'prefix',
+    path: FONT_BASE,
+    handler: (req, res) => {
+      void (async () => {
+        const url = new URL(req.url ?? '/', 'http://localhost')
+        const path = url.pathname
+        if (req.method === 'GET' && path === `${FONT_BASE}/state`) {
+          sendJson(res, 200, await fontState(ctx))
+          return
+        }
+        if (req.method === 'GET' && path === `${FONT_BASE}/file`) {
+          const pathname = join(fontDir(ctx), FONT_FILE)
+          let info
+          try {
+            info = await stat(pathname)
+            if (!info.isFile()) throw new Error('not a file')
+          } catch {
+            sendJson(res, 404, { error: 'font not downloaded' })
+            return
+          }
+          // size+mtime 当 ETag：插件更新换字体后下一次加载就能拿到新文件，平时只回 304。
+          const etag = `"${info.size.toString(16)}-${Math.trunc(info.mtimeMs).toString(16)}"`
+          if (req.headers['if-none-match'] === etag) {
+            res.writeHead(304, { etag, 'cache-control': 'no-cache' })
+            res.end()
+            return
+          }
+          let bytes
+          try {
+            bytes = await readFile(pathname)
+          } catch {
+            sendJson(res, 404, { error: 'font not downloaded' })
+            return
+          }
+          res.writeHead(200, {
+            'content-type': 'font/woff2',
+            'cache-control': 'no-cache',
+            'x-content-type-options': 'nosniff',
+            etag,
+          })
+          res.end(bytes)
+          return
+        }
+        if (req.method === 'POST' && path === `${FONT_BASE}/download`) {
+          try {
+            const result = await downloadFont(ctx)
+            sendJson(res, 200, { ok: true, ...result })
+          } catch (error) {
+            sendJson(res, 400, { ok: false, error: { code: error?.code ?? 'download_error', message: String(error?.message ?? error) } })
+          }
+          return
+        }
+        sendJson(res, 404, { error: 'not found' })
+      })().catch(() => {
+        if (!res.headersSent) sendJson(res, 500, { error: 'font route failed' })
+        else res.end()
+      })
+    },
+  })
   webServer.register({
     kind: 'prefix',
     path: BASE,
