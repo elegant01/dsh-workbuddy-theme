@@ -2054,6 +2054,62 @@ html[data-dsh-wb] [data-row-key^="session:"]:has([data-state="warning"]) .dsh-wb
   border: .5px solid rgb(128 128 128 / 30%);
 }
 
+/* 预览控件必须「点得动、看得见」——不依赖宿主 hash 类名。
+   宿主换 hash 时 ._switch_* / ._thumb_* 会失效，若不兜底，
+   开关会塌成没有尺寸的原生按钮，点了也看不出变化。
+   这里给预览区里的开关/滑块补一套自足尺寸与外观。 */
+.dsh-wb-preview [role="switch"] {
+  box-sizing: border-box;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  width: 36px;
+  height: 20px;
+  padding: 2px;
+  margin: 0;
+  border: 0;
+  border-radius: 999px;
+  background-color: var(--dsw-alias-border-l3, #d9d9d9);
+  cursor: pointer;
+  transition: background-color .15s ease;
+}
+.dsh-wb-preview [role="switch"][aria-checked="true"] {
+  background-color: var(--wb-control-on);
+}
+.dsh-wb-preview [role="switch"] > span {
+  display: block;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background-color: #fff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 18%);
+  transition: transform .15s ease;
+}
+.dsh-wb-preview [role="switch"][aria-checked="true"] > span {
+  transform: translateX(16px);
+}
+.dsh-wb-preview [role="switch"]:focus-visible {
+  outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: 2px;
+}
+
+/* 预览区的复选框/单选框：不受控时也要有稳定尺寸，别被 appearance:none 压塌。 */
+.dsh-wb-preview input[type="checkbox"],
+.dsh-wb-preview input[type="radio"] {
+  width: 16px;
+  height: 16px;
+  min-width: 16px;
+  min-height: 16px;
+  flex: none;
+  cursor: pointer;
+}
+
+/* 预览标签与色块齐平，避免用户以为只能看不能点。 */
+.dsh-wb-preview input[type="checkbox"],
+.dsh-wb-preview input[type="radio"],
+.dsh-wb-preview [role="switch"] { pointer-events: auto; }
+
 /* ============ 32. 宠物联动 ============
    宠物图由本插件宿主端直接从 ~/.codex/pets 读出，主题只负责摆位：
    新会话（composerHero 布局）把宠物摆在输入卡右上角，脚踩边框。 */
@@ -3113,18 +3169,60 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
         )
       }
 
+      /** 宿主开关的类名是 CSS Module hash（2.0.24 实测 _switch_1ik0f_5 / _thumb_1ik0f_33）。
+       *  这里按「模块 hash + 结构后缀」拼，宿主换 hash 时样式退回原生，按钮仍可点。 */
+      const SWITCH_MOD = '1ik0f'
+      function switchClass() { return '_switch_' + SWITCH_MOD + '_5' }
+      function thumbClass() { return '_thumb_' + SWITCH_MOD + '_33' }
+
+      /** 复选框预览：两个受控框，点击即切换，用来验证自绘白勾是否生效。 */
+      function CheckPreview() {
+        const [a, setA] = React.useState(true)
+        const [b, setB] = React.useState(false)
+        return [
+          h('input', { key: 'a', type: 'checkbox', checked: a, onChange: () => { setA(!a) }, 'aria-label': '复选框预览（已选）' }),
+          h('input', { key: 'b', type: 'checkbox', checked: b, onChange: () => { setB(!b) }, 'aria-label': '复选框预览（未选）' }),
+        ]
+      }
+
+      /** 单选框预览：两只互相排斥 —— 点第二只会把第一只取消，行为与真实单选一致。 */
+      function RadioPreview() {
+        const [v, setV] = React.useState('a')
+        return [
+          h('input', { key: 'a', type: 'radio', name: 'dsh-wb-preview-radio', checked: v === 'a', onChange: () => { setV('a') }, 'aria-label': '单选框预览 A' }),
+          h('input', { key: 'b', type: 'radio', name: 'dsh-wb-preview-radio', checked: v === 'b', onChange: () => { setV('b') }, 'aria-label': '单选框预览 B' }),
+        ]
+      }
+
+      /** 开关预览：一只开一只关，各自独立可点。 */
+      function SwitchPreview() {
+        const [on, setOn] = React.useState(true)
+        const [off, setOff] = React.useState(false)
+        return [
+          h(SwitchReplica, { key: 'on', on: on, onToggle: () => { setOn(!on) } }),
+          h(SwitchReplica, { key: 'off', on: off, onToggle: () => { setOff(!off) } }),
+        ]
+      }
+
       /** 预览用的开关复刻件：复用宿主开关的类名以拿到同样的轨道/滑块尺寸，
        *  但它是真能点的 —— 点击切换自身状态，用来验证主题对开关的影响。
        *  className 走「模块 hash + 结构后缀」双段（不吃死 hash），
        *  宿主换 hash 时最多样式回退，不会连按钮一起失效。 */
       function SwitchReplica(props) {
+        const controlled = typeof props.onToggle === 'function'
+        const [self, setSelf] = React.useState(props.on === true)
+        const on = controlled ? props.on === true : self
         return h('button', {
           type: 'button',
           role: 'switch',
-          'aria-checked': props.on ? 'true' : 'false',
-          className: '_switch_1ik0f_5',
-          tabIndex: -1,
-        }, h('span', { className: '_thumb_1ik0f_33' }))
+          'aria-checked': on ? 'true' : 'false',
+          'aria-label': '开关预览',
+          className: switchClass(),
+          onClick: () => {
+            if (controlled) props.onToggle()
+            else setSelf(!self)
+          },
+        }, h('span', { className: thumbClass() }))
       }
 
       function Swatch(props) {
@@ -3962,18 +4060,9 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
           h('div', { className: 'dsh-wb-panel-title', style: { marginTop: 14 } }, '控件预览'),
           h('div', { className: 'dsh-wb-panel-hint' }, '主题当前实际生效的效果；哪一项看着不对，就是那一处坏了。'),
           h('div', { className: 'dsh-wb-preview' },
-            h(PreviewItem, { label: '复选框' },
-              h('input', { type: 'checkbox', defaultChecked: true }),
-              h('input', { type: 'checkbox' }),
-            ),
-            h(PreviewItem, { label: '单选框' },
-              h('input', { type: 'radio', defaultChecked: true }),
-              h('input', { type: 'radio' }),
-            ),
-            h(PreviewItem, { label: '开关' },
-              h(SwitchReplica, { on: true }),
-              h(SwitchReplica, { on: false }),
-            ),
+            h(PreviewItem, { label: '复选框' }, h(CheckPreview, null)),
+            h(PreviewItem, { label: '单选框' }, h(RadioPreview, null)),
+            h(PreviewItem, { label: '开关' }, h(SwitchPreview, null)),
             h(PreviewItem, { label: '交互色' }, h(Swatch, { fill: 'var(--wb-control-on)' })),
             h(PreviewItem, { label: '用户气泡' }, h(Swatch, { fill: 'var(--wb-bubble-fill)' })),
             h(PreviewItem, { label: '文字层级' },
