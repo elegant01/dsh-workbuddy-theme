@@ -3362,7 +3362,29 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
         }
       }
 
+      /** 当前是否深色主题。
+       *  皮肤只写了一层浅色 surface（SKIN_PRESETS 里没有 dark 档，见 installSkinStyle），
+       *  深色下选中皮肤视觉上不会有任何变化 —— 必须让用户看见这条限制，
+       *  否则点一下只换个勾、颜色纹丝不动，会被当成「点击无效」。
+       *  宿主的深色标记是 body[data-ds-dark-theme]，用 MutationObserver 跟随切换。 */
+      function useDarkTheme() {
+        const read = () => typeof document !== 'undefined'
+          && document.body !== null
+          && document.body !== undefined
+          && document.body.hasAttribute('data-ds-dark-theme')
+        const [dark, setDark] = React.useState(read)
+        React.useEffect(() => {
+          if (typeof document === 'undefined' || !document.body) return undefined
+          const observer = new MutationObserver(() => { setDark(read()) })
+          observer.observe(document.body, { attributes: true, attributeFilter: ['data-ds-dark-theme'] })
+          setDark(read())
+          return () => { observer.disconnect() }
+        }, [])
+        return dark
+      }
+
       return function WorkBuddySection() {
+        const dark = useDarkTheme()
         const [on, setOn] = React.useState(isEnabled)
         const [bundledFont, setBundledFont] = React.useState(bundledFontEnabled)
         const [fontStatus, setFontStatus] = React.useState('')
@@ -3521,7 +3543,10 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
           h('div', { className: 'dsh-wb-row dsh-wb-row-stack' },
             h('div', { className: 'dsh-wb-row-main' },
               h('div', { className: 'dsh-wb-row-label' }, '外观皮肤'),
-              h('div', { className: 'dsh-wb-row-desc' }, '默认系统外观（WorkBuddy 薄荷绿）；选中皮肤后接管背景、侧栏、气泡、边框与主色，交互色三档随之禁用，仅作用于浅色主题。'),
+              h('div', { className: 'dsh-wb-row-desc' },
+                dark
+                  ? '默认系统外观（WorkBuddy 薄荷绿）；选中皮肤后接管背景、侧栏、气泡、边框与主色，交互色三档随之禁用。⚠ 当前是深色主题：皮肤只定义了浅色配色，深色下选中不会改变界面颜色，请切到浅色主题查看效果。'
+                  : '默认系统外观（WorkBuddy 薄荷绿）；选中皮肤后接管背景、侧栏、气泡、边框与主色，交互色三档随之禁用，仅作用于浅色主题。'),
             ),
             h('div', { className: 'dsh-wb-skins', role: 'radiogroup', 'aria-label': '外观皮肤' },
               h(SkinCard, {
