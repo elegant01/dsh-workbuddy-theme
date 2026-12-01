@@ -1666,6 +1666,21 @@ html[data-dsh-wb-motion="on"] :is([data-tool][data-state="running"], [data-tool]
   outline: none;
 }
 .dsh-wb-import-box:focus { border-color: var(--dsw-alias-brand-primary); }
+/* 启动文案：单行输入 */
+.dsh-wb-text-input {
+  width: 200px;
+  box-sizing: border-box;
+  padding: 4px 10px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 8px;
+  background-color: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 13px;
+  line-height: 20px;
+  outline: none;
+}
+.dsh-wb-text-input:focus { border-color: var(--dsw-alias-brand-primary); }
 /* 增强提示词钮：输入卡工具栏（发送钮左侧），ghost 圆钮 */
 .dsh-wb-enhance {
   display: inline-flex;
@@ -3124,6 +3139,14 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
         const [codehl, setCodehl] = React.useState(codehlEnabled)
         const [motion, setMotion] = React.useState(motionEnabled)
         const [icons, setIcons] = React.useState(iconsEnabled)
+        const [bootSplash, setBootSplash] = React.useState(bootSplashEnabled)
+        const [bootSvg, setBootSvg] = React.useState(customBootSvg)
+        const [bootSvgText, setBootSvgText] = React.useState('')
+        const [bootSvgOpen, setBootSvgOpen] = React.useState(false)
+        const [bootSvgStatus, setBootSvgStatus] = React.useState('')
+        const [bootText, setBootText] = React.useState(bootTextValue)
+        const [bootTextDraft, setBootTextDraft] = React.useState(bootTextValue)
+        const [bootTextStatus, setBootTextStatus] = React.useState('')
         const [turnModel, setTurnModel] = React.useState(turnModelEnabled)
         const [enhanceOn, setEnhanceOn] = React.useState(enhanceEnabled)
         const [enhanceModel, setEnhanceModelState] = React.useState(enhanceModelChoice)
@@ -3177,6 +3200,14 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
             console.warn('[dsh-workbuddy-theme] 切换皮肤失败：', error)
           }
           setSkin(id)
+        }
+        function saveBootText() {
+          const next = bootTextDraft.trim()
+          if (next.length > BOOT_TEXT_LIMIT) { setBootTextStatus('保存失败：最多 40 个字符'); return }
+          if (!writeBootText(next)) { setBootTextStatus('保存失败：本机存储不可写'); return }
+          setBootText(next)
+          setBootTextDraft(next)
+          setBootTextStatus(next === '' ? '已恢复默认文案（正在加载…）' : '已保存，下次启动生效')
         }
         return h('div', { className: 'dsh-wb-panel' },
           h('div', { className: 'dsh-wb-panel-title' }, 'WorkBuddy 外观'),
@@ -3407,6 +3438,126 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
             }),
           }),
           h(Row, {
+            label: '启动动画',
+            desc: 'DSH 启动加载时用整页 SVG 动画（品牌光场 + 星芒涟漪）替代宿主加载页；关掉回退宿主原始加载页。下次启动生效。',
+            control: h(Segmented, {
+              value: bootSplash ? 'on' : 'off',
+              options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
+              onChange: (id) => {
+                const next = id === 'on'
+                writeBootSplash(next)
+                setBootSplash(next)
+              },
+            }),
+          }),
+          h(Row, {
+            label: '自定义启动动画',
+            desc: bootSvgOpen
+              ? '粘贴一个完整 SVG（≤300KB）整页覆盖内置动画。宽高会强制铺满，没写 viewBox 时按 width/height 或内容自动适配。只保留图形与样式：脚本、事件属性、外链资源会被剔除。'
+              : bootSvgStatus !== ''
+                ? bootSvgStatus
+                : bootSvg !== ''
+                  ? '已使用自定义 SVG（约 ' + Math.max(1, Math.round(bootSvg.length / 1024)) + 'KB），内置的加载提示会一并被替换。下次启动生效。'
+                  : '粘贴自己的 SVG 整页覆盖内置动画；留空则用内置的光场星芒。可用 var(--wb-boot-accent)、var(--wb-boot-canvas) 等启动页变量跟随皮肤与深浅色。下次启动生效。',
+            control: bootSvgOpen
+              ? h('div', { className: 'dsh-wb-reset-actions' },
+                h('button', {
+                  type: 'button',
+                  className: 'dsh-wb-btn',
+                  onClick: () => { setBootSvgOpen(false); setBootSvgStatus('') },
+                }, '收起'),
+              )
+              : h('div', { className: 'dsh-wb-reset-actions' },
+                h('button', {
+                  type: 'button',
+                  className: 'dsh-wb-btn',
+                  onClick: () => {
+                    setBootSvgText(bootSvg)
+                    setBootSvgOpen(true)
+                    setBootSvgStatus('')
+                  },
+                }, bootSvg !== '' ? '更换 SVG' : '自定义 SVG'),
+                bootSvg !== ''
+                  ? h('button', {
+                    type: 'button',
+                    className: 'dsh-wb-btn',
+                    onClick: () => {
+                      writeCustomBootSvg('')
+                      setBootSvg('')
+                      setBootSvgStatus('已恢复内置动画，下次启动生效')
+                    },
+                  }, '恢复内置')
+                  : null,
+              ),
+          }),
+          bootSvgOpen ? h('div', { className: 'dsh-wb-row dsh-wb-row-stack' },
+            h('div', { className: 'dsh-wb-row-main' },
+              h('div', { className: 'dsh-wb-row-label' }, 'SVG 源码'),
+              h('div', { className: 'dsh-wb-row-desc' }, bootSvgStatus !== ''
+                ? bootSvgStatus
+                : '粘贴完整 <svg>…</svg>' + (bootSvgText !== '' ? '；当前 ' + bootSvgText.length + ' 字符（上限 300KB）' : '。')),
+            ),
+            h('textarea', {
+              className: 'dsh-wb-import-box',
+              rows: 8,
+              spellCheck: false,
+              placeholder: '<svg viewBox="0 0 1440 900" xmlns="http://www.w3.org/2000/svg">…</svg>',
+              value: bootSvgText,
+              onChange: (event) => setBootSvgText(event.target.value),
+            }),
+            h('div', { className: 'dsh-wb-reset-actions' },
+              h('button', {
+                type: 'button',
+                className: 'dsh-wb-btn',
+                onClick: () => {
+                  const raw = bootSvgText.trim()
+                  const check = validateBootSvg(raw)
+                  if (!check.ok) { setBootSvgStatus('保存失败：' + check.message); return }
+                  if (!writeCustomBootSvg(raw)) { setBootSvgStatus('保存失败：本机存储不可写'); return }
+                  setBootSvg(raw)
+                  setBootSvgOpen(false)
+                  setBootSvgStatus('已保存，下次启动生效')
+                },
+              }, '保存'),
+              h('button', {
+                type: 'button',
+                className: 'dsh-wb-btn',
+                onClick: () => {
+                  setBootSvgOpen(false)
+                  setBootSvgText(bootSvg)
+                  setBootSvgStatus('')
+                },
+              }, '取消'),
+            ),
+          ) : null,
+          h(Row, {
+            label: '启动文案',
+            desc: bootTextStatus !== ''
+              ? bootTextStatus
+              : bootText !== ''
+                ? '当前自定义文案：「' + bootText + '」。自定义 SVG 时显示在动画下方；下次启动生效。'
+                : '替换启动页的「正在加载…」；留空用内置提示。自定义 SVG 时显示在动画下方。下次启动生效。',
+            control: h('div', { className: 'dsh-wb-reset-actions' },
+              h('input', {
+                type: 'text',
+                className: 'dsh-wb-text-input',
+                maxLength: BOOT_TEXT_LIMIT,
+                placeholder: '正在加载…',
+                value: bootTextDraft,
+                onChange: (event) => {
+                  setBootTextDraft(event.target.value)
+                  if (bootTextStatus !== '') setBootTextStatus('')
+                },
+                onKeyDown: (event) => { if (event.key === 'Enter') saveBootText() },
+              }),
+              h('button', {
+                type: 'button',
+                className: 'dsh-wb-btn',
+                onClick: saveBootText,
+              }, '保存'),
+            ),
+          }),
+          h(Row, {
             label: '每轮显示模型',
             desc: '每轮回复底部的时间后面加一行「模型名 · 本轮 token 消耗」，悬停弹出本轮用量卡片（模型路由、缓存命中、输入/输出/缓存明细）；数据取本轮实际计费路由，重试或子代理换了模型会并列。最新一轮常驻，更早轮次随动作行悬停出现。',
             control: h(Segmented, {
@@ -3519,6 +3670,14 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
                   setCodehl(codehlEnabled())
                   setMotion(motionEnabled())
                   setIcons(iconsEnabled())
+                  setBootSplash(bootSplashEnabled())
+                  setBootSvg(customBootSvg())
+                  setBootSvgOpen(false)
+                  setBootSvgText('')
+                  setBootSvgStatus('')
+                  setBootText(bootTextValue())
+                  setBootTextDraft(bootTextValue())
+                  setBootTextStatus('')
                   setTurnModel(turnModelEnabled())
                   setEnhanceOn(enhanceEnabled())
                   setEnhanceModelState(enhanceModelChoice())
@@ -3533,7 +3692,7 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
           importOpen ? h('div', { className: 'dsh-wb-row dsh-wb-row-stack' },
             h('div', { className: 'dsh-wb-row-main' },
               h('div', { className: 'dsh-wb-row-label' }, '导入配置'),
-              h('div', { className: 'dsh-wb-row-desc' }, '粘贴「导出配置」复制出的 JSON；只恢复白名单键（主题开关、字体、交互色、密度、皮肤、宠物、各功能开关、增强模型与风格），未知或非法值忽略。'),
+              h('div', { className: 'dsh-wb-row-desc' }, '粘贴「导出配置」复制出的 JSON；只恢复白名单键（主题开关、字体、交互色、密度、皮肤、宠物、各功能开关、自定义启动 SVG、增强模型与风格），未知或非法值忽略。'),
             ),
             h('textarea', {
               className: 'dsh-wb-import-box',
@@ -3558,14 +3717,16 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
                   }
                   const IMPORT_KEYS = [
                     'enabled', 'bundled-font', 'accent', 'density', 'skin', 'pet', 'pet-id',
-                    'codehl', 'motion', 'icons', 'turnmodel', 'enhance', 'enhance-model', 'enhance-style',
+                    'codehl', 'motion', 'icons', 'boot-splash', 'boot-svg', 'boot-text', 'turnmodel', 'enhance', 'enhance-model', 'enhance-style',
                   ]
                   let applied = 0
                   try {
                     for (const key of IMPORT_KEYS) {
                       if (!Object.prototype.hasOwnProperty.call(parsed, key)) continue
                       const value = parsed[key]
-                      if (typeof value !== 'string' || value.length > 200) continue
+                      const limit = key === 'boot-svg' ? BOOT_SVG_LIMIT : 200
+                      if (typeof value !== 'string' || value.length > limit) continue
+                      if (key === 'boot-svg' && (value === '' || !validateBootSvg(value).ok)) continue
                       localStorage.setItem('dsh-workbuddy-theme:' + key, value)
                       applied += 1
                     }
@@ -3595,6 +3756,14 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
                   setCodehl(codehlEnabled())
                   setMotion(motionEnabled())
                   setIcons(iconsEnabled())
+                  setBootSplash(bootSplashEnabled())
+                  setBootSvg(customBootSvg())
+                  setBootSvgOpen(false)
+                  setBootSvgText('')
+                  setBootSvgStatus('')
+                  setBootText(bootTextValue())
+                  setBootTextDraft(bootTextValue())
+                  setBootTextStatus('')
                   setTurnModel(turnModelEnabled())
                   setEnhanceOn(enhanceEnabled())
                   setEnhanceModelState(enhanceModelChoice())
@@ -3833,6 +4002,55 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
     }
     function applyMotionGate() {
       document.documentElement.setAttribute('data-dsh-wb-motion', isEnabled() && motionEnabled() ? 'on' : 'off')
+    }
+
+    /** 启动动画：默认开。整页 SVG 盖住宿主 boot 屏；主题注入在页面加载前读这个键，
+     *  当前会话改了不会立刻出现，下次启动生效。 */
+    const BOOT_SPLASH_KEY = 'dsh-workbuddy-theme:boot-splash'
+    function bootSplashEnabled() {
+      try { return localStorage.getItem(BOOT_SPLASH_KEY) !== '0' } catch { return true }
+    }
+    function writeBootSplash(on) {
+      try { localStorage.setItem(BOOT_SPLASH_KEY, on ? '1' : '0') } catch { /* 隐私模式写不了，忽略 */ }
+    }
+
+    /** 自定义启动 SVG：整段 SVG 源码存本机，启动注入脚本读它替换内置动画。
+     *  上限与宿主端一致（300KB 字符）；空值表示用内置动画。 */
+    const BOOT_SVG_KEY = 'dsh-workbuddy-theme:boot-svg'
+    const BOOT_SVG_LIMIT = 300 * 1024
+    function customBootSvg() {
+      try { return localStorage.getItem(BOOT_SVG_KEY) || '' } catch { return '' }
+    }
+    function writeCustomBootSvg(text) {
+      try {
+        if (text === '') localStorage.removeItem(BOOT_SVG_KEY)
+        else localStorage.setItem(BOOT_SVG_KEY, text)
+        return true
+      } catch { return false }
+    }
+    function validateBootSvg(text) {
+      if (text.trim() === '') return { ok: false, message: '内容为空' }
+      if (text.length > BOOT_SVG_LIMIT) return { ok: false, message: '超过 300KB' }
+      let doc
+      try { doc = new DOMParser().parseFromString(text, 'image/svg+xml') } catch { return { ok: false, message: '不是有效 XML' } }
+      if (doc.getElementsByTagName('parsererror').length > 0) return { ok: false, message: '不是有效 SVG' }
+      const root = doc.documentElement
+      if (!root || String(root.nodeName).toLowerCase() !== 'svg') return { ok: false, message: '根元素必须是 <svg>' }
+      return { ok: true, message: '' }
+    }
+
+    /** 启动文案：替换「正在加载…」/「Loading…」；空值用内置中英提示。 */
+    const BOOT_TEXT_KEY = 'dsh-workbuddy-theme:boot-text'
+    const BOOT_TEXT_LIMIT = 40
+    function bootTextValue() {
+      try { return localStorage.getItem(BOOT_TEXT_KEY) || '' } catch { return '' }
+    }
+    function writeBootText(text) {
+      try {
+        if (text === '') localStorage.removeItem(BOOT_TEXT_KEY)
+        else localStorage.setItem(BOOT_TEXT_KEY, text)
+        return true
+      } catch { return false }
     }
 
     /** WorkBuddy lucide 图标（工具行/发送/新建会话）：默认开；主题总开关关闭时一并撤掉。 */

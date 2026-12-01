@@ -102,7 +102,7 @@ cordis.patch.yml  dsh.bundle 清单，声明插件 id 与包名
 
 | 槽位 | 内容 |
 | --- | --- |
-| `settings.section`（order 18） | 设置左侧导航新增一页「WorkBuddy 外观」，含启用开关、**外观皮肤**（系统默认 + 五套 WorkBuddy 皮肤）、**交互色三档**（薄荷绿/靛蓝/琥珀）、**字号密度三档**、**HarmonyOS Sans SC 字体**、**每轮显示模型**、宠物联动、代码高亮 / 列表动效 / 图标开关、已知取舍、**适配状态**与**控件预览**（复选框/单选/开关/色板/文字层级一页看全） |
+| `settings.section`（order 18） | 设置左侧导航新增一页「WorkBuddy 外观」，含启用开关、**外观皮肤**（系统默认 + 五套 WorkBuddy 皮肤）、**交互色三档**（薄荷绿/靛蓝/琥珀）、**字号密度三档**、**HarmonyOS Sans SC 字体**、**启动动画 / 自定义启动 SVG**、**每轮显示模型**、宠物联动、代码高亮 / 列表动效 / 图标开关、已知取舍、**适配状态**与**控件预览**（复选框/单选/开关/色板/文字层级一页看全） |
 | `settings.general.item`（order 9.5） | 「通用」页里紧挨「外观」上面的一行主题开关 |
 | `sidebar.session.row.trailing` | 会话行时间戳旁一个 6px 低对比圆点 |
 | `conversation.session.header.utilities` | 会话标题栏右上角的 WorkBuddy 小胶囊；宿主升级改了类名时变成琥珀色「适配失效」告警 |
@@ -131,6 +131,14 @@ cordis.patch.yml  dsh.bundle 清单，声明插件 id 与包名
 皮肤只作用于浅色，深色仍跟随系统。
 皮肤色块放在一层 scoped `<style>`（`body:not([data-ds-dark-theme])`）里，
 换肤/关主题/切回「系统」时整层回收，不留残留。
+
+**启动动画**：DSH 启动加载页在客户端插件加载之前就渲染，主题走宿主 `webserver/index-inject`
+提前注入样式与整页 SVG（品牌光场 + 星芒涟漪）；只在宿主转圈存在时覆盖，加载失败自动让位。
+配色跟随皮肤 / 交互色 / 深浅色。设置页「启动动画」开关默认开，关掉回退宿主原始加载页。
+「自定义启动动画」可粘贴完整 SVG（≤300KB）整页替换，清空恢复内置；宽高强制铺满，
+没写 `viewBox` 时按 `width/height` 或内容包围盒自动适配；启动时清洗
+（去掉脚本、`foreignObject`、`on*` 事件与外链资源），支持 `var(--wb-boot-accent)` 等启动页变量。
+「启动文案」替换「正在加载… / Loading…」（≤40 字），自定义 SVG 时显示在动画下方。两项都下次启动生效。
 
 **宠物联动**：宿主端直接读 Codex 原生宠物目录 `~/.codex/pets`，把每只宠物的
 `pet.json` 与精灵表暴露成 `/dsh-workbuddy-theme/pet/state`、`/asset/<id>`。

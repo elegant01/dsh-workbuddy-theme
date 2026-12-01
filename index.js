@@ -127,6 +127,228 @@ const ENHANCE_STYLES = {
   brainstorm: 'STYLE — open exploration: phrase the enhanced prompt to invite the agent to propose multiple alternative approaches before converging; still return only the prompt text — do not answer it and do not list ideas yourself.',
 }
 
+/* ---- 启动加载页 ----
+   宿主在客户端插件加载之前就渲染了 boot 屏（[data-dsh-boot]），主题的令牌/结构样式
+   那时还挂不上，只能走宿主的 index-inject 注入表提前铺色。两层：
+   1) 兜底：把 boot 卡片的令牌换成主题色（开关关掉「启动动画」时就是这一层）；
+   2) 启动动画：整页 SVG（光场 + 星芒 + 涟漪 + 尘点）盖住宿主加载页，
+      只在宿主转圈存在时显示；加载失败没有转圈，自动让位给宿主自己的报错界面。
+   颜色与 client.js 的 SKIN_PRESETS / STATIC_TOKENS 一致：无皮肤用交互色档，
+   选了皮肤用皮肤画布与主色（皮肤只做浅色）；深色整体回落宿主暗色 + 薄荷绿。 */
+const BOOT_STYLE = `
+html[data-dsh-wb-boot]{
+  --wb-boot-canvas:#ffffff;
+  --wb-boot-label:#1a1a1a;
+  --wb-boot-label-weak:#5c5c5c;
+  --wb-boot-ring:#e6e6e6;
+  --wb-boot-accent:#00c29a;
+  --wb-boot-accent-2:#5E67FA;
+  --wb-boot-blob-a:.08;
+  --wb-boot-blob-b:.06;
+  --wb-boot-blob-c:.04;
+}
+html[data-dsh-wb-boot][data-dsh-wb-boot-accent="indigo"]{--wb-boot-accent:#4f6ef7}
+html[data-dsh-wb-boot][data-dsh-wb-boot-accent="amber"]{--wb-boot-accent:#d97706;--wb-boot-accent-2:#d97706}
+html[data-dsh-wb-boot][data-dsh-wb-boot-skin="purple"]{--wb-boot-canvas:#F7FAFF;--wb-boot-label:#05082ee6;--wb-boot-label-weak:#05082e80;--wb-boot-ring:#e0eafe;--wb-boot-accent:#5E67FA;--wb-boot-accent-2:#5E67FA}
+html[data-dsh-wb-boot][data-dsh-wb-boot-skin="qqblue"]{--wb-boot-canvas:#f7fcff;--wb-boot-label:#06263ce6;--wb-boot-label-weak:#06263c80;--wb-boot-ring:#e0f2fe;--wb-boot-accent:#0099ff;--wb-boot-accent-2:#0099ff}
+html[data-dsh-wb-boot][data-dsh-wb-boot-skin="blue-video-fallback"]{--wb-boot-canvas:#f5f9ff;--wb-boot-label:#001f4fe6;--wb-boot-label-weak:#001f4f80;--wb-boot-ring:#dce8ff;--wb-boot-accent:#3a66ac;--wb-boot-accent-2:#3a66ac}
+html[data-dsh-wb-boot][data-dsh-wb-boot-skin="green"]{--wb-boot-canvas:#f6f8f5;--wb-boot-label:#12261ae6;--wb-boot-label-weak:#12261a80;--wb-boot-ring:#dce7dd;--wb-boot-accent:#3c8c4e}
+html[data-dsh-wb-boot][data-dsh-wb-boot-skin="mint"]{--wb-boot-canvas:#F8FDFF;--wb-boot-label:#00232ce6;--wb-boot-label-weak:#00232c80;--wb-boot-ring:#d5eef4;--wb-boot-accent:#194253;--wb-boot-accent-2:#194253}
+html[data-dsh-wb-boot]:has(body[data-ds-dark-theme]){
+  --wb-boot-canvas:#141518;
+  --wb-boot-label:#ffffffeb;
+  --wb-boot-label-weak:#ffffff73;
+  --wb-boot-ring:#2a2c31;
+  --wb-boot-accent:#2dd4b0;
+  --wb-boot-accent-2:#5E67FA;
+  --wb-boot-blob-a:.08;
+  --wb-boot-blob-b:.07;
+  --wb-boot-blob-c:.06;
+}
+html[data-dsh-wb-boot]:has(body[data-ds-dark-theme])[data-dsh-wb-boot-accent="indigo"]{--wb-boot-accent:#8b9dfc}
+html[data-dsh-wb-boot]:has(body[data-ds-dark-theme])[data-dsh-wb-boot-accent="amber"]{--wb-boot-accent:#f0a04b}
+/* 兜底层：boot 卡片令牌跟主题走。令牌写在卡片上，卡片移除后不污染正常界面。 */
+html[data-dsh-wb-boot] [data-dsh-boot]{
+  --dsw-alias-bg-base:var(--wb-boot-canvas);
+  --dsw-alias-label-primary:var(--wb-boot-label);
+  --dsw-alias-label-tertiary:var(--wb-boot-label-weak);
+  --dsw-alias-border-l2:var(--wb-boot-ring);
+  --dsw-alias-brand-primary:var(--wb-boot-accent);
+}
+html[data-dsh-wb-boot] [data-dsh-boot] > div > div:first-child{
+  font-size:13px;
+  line-height:20px;
+  letter-spacing:.16em;
+}
+html[data-dsh-wb-boot] [data-dsh-boot-spinner]{
+  width:18px;
+  height:18px;
+  box-shadow:0 0 0 5px color-mix(in srgb, var(--dsw-alias-brand-primary) 9%, transparent);
+}
+/* 宿主这行提示写死英文、不跟中文界面；中文环境换成同义短句（失败态没有转圈，不受影响）。 */
+html[data-dsh-wb-boot][data-dsh-wb-boot-lang="zh"] [data-dsh-boot]:has([data-dsh-boot-spinner]) > div > div:last-child{font-size:0}
+html[data-dsh-wb-boot][data-dsh-wb-boot-lang="zh"] [data-dsh-boot]:has([data-dsh-boot-spinner]) > div > div:last-child::after{content:'正在加载…';font-size:11px;line-height:16px}
+/* 启动动画（整页 SVG）：开关打开且宿主还在转圈时覆盖加载页。 */
+.wb-boot-splash{display:none;position:fixed;inset:0;z-index:2147483000;pointer-events:none;background:var(--wb-boot-canvas)}
+html[data-dsh-wb-boot][data-dsh-wb-boot-splash] body:has([data-dsh-boot-spinner]) .wb-boot-splash{display:block}
+.wb-boot-splash-art{width:100%;height:100%}
+.wb-boot-splash-art > svg{display:block;width:100%;height:100%}
+.wb-boot-splash .wb-boot-hint{display:none;position:absolute;left:0;right:0;top:57.6%;text-align:center;font-size:14px;line-height:20px;color:var(--wb-boot-label-weak);letter-spacing:.02em}
+.wb-boot-splash.wb-boot-splash-custom .wb-boot-hint{display:block}
+.wb-boot-splash .ws-hint{font-size:14px;fill:var(--wb-boot-label-weak);letter-spacing:.02em}
+.wb-boot-splash .ws-mark-a{stop-color:color-mix(in srgb, var(--wb-boot-accent) 62%, #ffffff)}
+.wb-boot-splash .ws-mark-b{stop-color:var(--wb-boot-accent)}
+html[data-dsh-wb-boot-lang="zh"] .wb-boot-splash .ws-hint-en{display:none}
+html:not([data-dsh-wb-boot-lang="zh"]) .wb-boot-splash .ws-hint-zh{display:none}
+.wb-boot-splash .ws-blob{transform-box:fill-box;transform-origin:center;will-change:transform}
+.wb-boot-splash .ws-b1{animation:wbSplashD1 24s ease-in-out infinite}
+.wb-boot-splash .ws-b2{animation:wbSplashD2 28s ease-in-out infinite}
+.wb-boot-splash .ws-b3{animation:wbSplashD3 20s ease-in-out infinite}
+@keyframes wbSplashD1{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(64px,42px) scale(1.07)}}
+@keyframes wbSplashD2{0%,100%{transform:translate(0,0) scale(1.03)}50%{transform:translate(-72px,-50px) scale(.97)}}
+@keyframes wbSplashD3{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(-40px,54px) scale(1.1)}}
+.wb-boot-splash .ws-star{transform-box:fill-box;transform-origin:center;animation:wbSplashBreathe 1.9s ease-in-out infinite,wbSplashDrift 22s linear infinite;filter:drop-shadow(0 0 14px color-mix(in srgb, var(--wb-boot-accent) 38%, transparent))}
+@keyframes wbSplashBreathe{0%,100%{transform:scale(.94)}50%{transform:scale(1.05)}}
+@keyframes wbSplashDrift{to{transform:rotate(360deg)}}
+.wb-boot-splash .ws-ripple{fill:none;stroke:color-mix(in srgb, var(--wb-boot-accent) 55%, transparent);stroke-width:1.2;transform-box:fill-box;transform-origin:center;opacity:0;animation:wbSplashRipple 3.4s ease-out infinite}
+.wb-boot-splash .ws-r2{animation-delay:1.13s}
+.wb-boot-splash .ws-r3{animation-delay:2.26s}
+@keyframes wbSplashRipple{0%{transform:scale(.5);opacity:.32}65%{opacity:.05}100%{transform:scale(3.1);opacity:0}}
+.wb-boot-splash .ws-dust circle{fill:var(--wb-boot-accent);opacity:.12;will-change:transform,opacity;animation:wbSplashFloat 18s ease-in-out infinite}
+.wb-boot-splash .ws-dust circle:nth-child(2n){animation-duration:24s;animation-delay:-6s}
+.wb-boot-splash .ws-dust circle:nth-child(3n){animation-duration:30s;animation-delay:-13s}
+@keyframes wbSplashFloat{0%,100%{transform:translate(0,0);opacity:.08}50%{transform:translate(18px,-26px);opacity:.22}}
+@media (prefers-reduced-motion: reduce){
+  .wb-boot-splash *{animation:none !important}
+}
+`
+
+/* 整页启动动画的 DOM：内联 SVG，配色全走上面的变量，深浅/皮肤自动跟随。 */
+const BOOT_SPLASH_HTML = `<div class="wb-boot-splash" aria-hidden="true">
+<div class="wb-boot-splash-art">
+<svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" focusable="false">
+  <defs>
+    <filter id="wbBootSoft" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="70"/></filter>
+    <filter id="wbBootSoft2" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="55"/></filter>
+    <linearGradient id="wbBootMark" x1="10" y1="8" x2="54" y2="56" gradientUnits="userSpaceOnUse">
+      <stop class="ws-mark-a"/><stop offset="1" class="ws-mark-b"/>
+    </linearGradient>
+  </defs>
+  <rect width="1440" height="900" fill="var(--wb-boot-canvas)"/>
+  <g class="ws-blob ws-b1"><circle cx="250" cy="200" r="380" fill="var(--wb-boot-accent)" fill-opacity="var(--wb-boot-blob-a)" filter="url(#wbBootSoft)"/></g>
+  <g class="ws-blob ws-b2"><circle cx="1240" cy="800" r="420" fill="var(--wb-boot-accent)" fill-opacity="var(--wb-boot-blob-b)" filter="url(#wbBootSoft)"/></g>
+  <g class="ws-blob ws-b3"><circle cx="1090" cy="90" r="300" fill="var(--wb-boot-accent-2)" fill-opacity="var(--wb-boot-blob-c)" filter="url(#wbBootSoft2)"/></g>
+  <g class="ws-dust">
+    <circle cx="210" cy="640" r="2.4"/><circle cx="380" cy="180" r="1.8"/>
+    <circle cx="560" cy="760" r="2"/><circle cx="860" cy="140" r="2.6"/>
+    <circle cx="1040" cy="700" r="1.8"/><circle cx="1210" cy="330" r="2.2"/>
+    <circle cx="1330" cy="620" r="1.6"/><circle cx="650" cy="300" r="1.5"/>
+    <circle cx="300" cy="420" r="1.6"/><circle cx="1120" cy="520" r="2"/>
+  </g>
+  <g transform="translate(720 425)">
+    <circle class="ws-ripple" r="52"/><circle class="ws-ripple ws-r2" r="52"/><circle class="ws-ripple ws-r3" r="52"/>
+  </g>
+  <g transform="translate(720 425)">
+    <svg class="ws-star" x="-36" y="-36" width="72" height="72" viewBox="0 0 64 64">
+      <path fill="url(#wbBootMark)" d="M32 4c1.9 14.3 11.7 24.1 26 26-14.3 1.9-24.1 11.7-26 26-1.9-14.3-11.7-24.1-26-26 14.3-1.9 24.1-11.7 26-26Z"/>
+    </svg>
+  </g>
+  <text class="ws-hint ws-hint-zh" x="720" y="518" text-anchor="middle">正在加载…</text>
+  <text class="ws-hint ws-hint-en" x="720" y="518" text-anchor="middle">Loading…</text>
+</svg>
+</div>
+<div class="wb-boot-hint"></div>
+</div>`
+
+/* 只把用户的选择（开/关、启动动画、皮肤、交互色档、中文界面）写成 html 属性，配色全在 CSS 里；
+   boot 屏出现时客户端插件还没机会跑，这里读 localStorage 是这一屏唯一的用户状态来源。 */
+const BOOT_SCRIPT = `(function(){try{
+var k='dsh-workbuddy-theme:';
+if(localStorage.getItem(k+'enabled')==='0')return;
+var r=document.documentElement;
+r.setAttribute('data-dsh-wb-boot','');
+if(localStorage.getItem(k+'boot-splash')!=='0')r.setAttribute('data-dsh-wb-boot-splash','');
+var skin=localStorage.getItem(k+'skin');
+if(skin==='purple'||skin==='qqblue'||skin==='blue-video-fallback'||skin==='green'||skin==='mint')r.setAttribute('data-dsh-wb-boot-skin',skin);
+else{
+var accent=localStorage.getItem(k+'accent');
+if(accent==='indigo'||accent==='amber')r.setAttribute('data-dsh-wb-boot-accent',accent);
+}
+if(/^zh/i.test(navigator.language||''))r.setAttribute('data-dsh-wb-boot-lang','zh');
+}catch(e){}})()`
+
+/* 自定义启动 SVG：设置页把用户贴的 SVG 存进 localStorage，这段脚本在启动动画容器之后
+   执行（body 注入按表顺序），清洗后替换内置动画。只留图形与样式：去掉脚本类元素、
+   on* 事件、外链 href/src 与 style 里的 @import/远程 url，避免把任意网页代码带进应用域。 */
+const BOOT_CUSTOM_SCRIPT = `(function(){try{
+var text=localStorage.getItem('dsh-workbuddy-theme:boot-text');
+if(text){
+text=String(text).slice(0,80);
+var hint=document.querySelector('.wb-boot-splash .wb-boot-hint');
+if(hint)hint.textContent=text;
+var hints=document.querySelectorAll('.wb-boot-splash .ws-hint');
+for(var i=0;i<hints.length;i++)hints[i].textContent=text;
+}
+var raw=localStorage.getItem('dsh-workbuddy-theme:boot-svg');
+if(!raw||raw.length>307200)return;
+var doc=new DOMParser().parseFromString(raw,'image/svg+xml');
+if(doc.getElementsByTagName('parsererror').length)return;
+var root=doc.documentElement;
+if(!root||String(root.nodeName).toLowerCase()!=='svg')return;
+var bad={script:1,foreignobject:1,iframe:1,object:1,embed:1,audio:1,video:1};
+function scrub(el){
+var tag=String(el.nodeName).toLowerCase();
+if(bad[tag]){if(el.parentNode)el.parentNode.removeChild(el);return}
+var attrs=el.attributes||[];
+for(var i=attrs.length-1;i>=0;i--){
+var name=String(attrs[i].name).toLowerCase();
+var val=String(attrs[i].value||'');
+if(name.slice(0,2)==='on'){el.removeAttribute(attrs[i].name);continue}
+if(name==='href'||name==='xlink:href'||name==='src'){
+var v=val.trim().toLowerCase();
+if(v.charAt(0)!=='#'&&v.slice(0,5)!=='data:')el.removeAttribute(attrs[i].name);
+continue;
+}
+if(name==='style'&&/@import|expression\\(|javascript:|url\\(\\s*['"]?(https?|javascript)/i.test(val))el.removeAttribute(attrs[i].name);
+}
+}
+var all=root.getElementsByTagName('*');
+var list=[];
+for(var i=0;i<all.length;i++)list.push(all[i]);
+scrub(root);
+for(var i=0;i<list.length;i++)scrub(list[i]);
+var styles=root.getElementsByTagName('style');
+for(var i=styles.length-1;i>=0;i--){
+var t=styles[i];
+if(/@import|javascript:|url\\(\\s*['"]?https?:/i.test(t.textContent||'')){if(t.parentNode)t.parentNode.removeChild(t)}
+}
+var art=document.querySelector('.wb-boot-splash .wb-boot-splash-art');
+if(!art)return;
+var node=document.importNode(root,true);
+var num=/^\\s*([0-9.]+)(px)?\\s*$/i;
+var mw=num.exec(node.getAttribute('width')||'');
+var mh=num.exec(node.getAttribute('height')||'');
+node.setAttribute('width','100%');
+node.setAttribute('height','100%');
+art.textContent='';
+art.appendChild(node);
+var splash=art.parentNode;
+if(splash&&splash.classList)splash.classList.add('wb-boot-splash-custom');
+if(!node.getAttribute('viewBox')){
+if(mw&&mh&&parseFloat(mw[1])>0&&parseFloat(mh[1])>0)node.setAttribute('viewBox','0 0 '+parseFloat(mw[1])+' '+parseFloat(mh[1]));
+else{
+var fit=function(tries){
+if(node.getAttribute('viewBox'))return;
+var box=null;
+try{box=node.getBBox()}catch(e){}
+if(box&&box.width>0&&box.height>0){node.setAttribute('viewBox',box.x+' '+box.y+' '+box.width+' '+box.height);return}
+if(tries>0)setTimeout(function(){fit(tries-1)},150);
+};
+fit(20);
+}
+}
+}catch(e){}})()`
+
 function stripWrappingQuotes(text) {
   return text.trim().replace(/^["'“”‘’]|["'“”‘’]$/g, '')
 }
@@ -452,11 +674,30 @@ export function apply(ctx) {
       }
     }
   }
+  /* boot 屏上色的注入行：桌面端在宿主 ready 时收集、浏览器端在每次 index 渲染时收集。 */
+  const registerBootSkin = () => {
+    if (typeof ctx.on !== 'function') return () => {}
+    return ctx.on('webserver/index-inject', (table) => {
+      if (!Array.isArray(table)) return
+      table.push({ kind: 'style', text: BOOT_STYLE })
+      table.push({ kind: 'html', placement: 'body', html: BOOT_SPLASH_HTML })
+      table.push({ kind: 'script', placement: 'body', text: BOOT_CUSTOM_SCRIPT })
+      table.push({ kind: 'script', placement: 'head', text: BOOT_SCRIPT })
+    })
+  }
+  const install = () => {
+    const disposers = [registerRoutes(), registerBootSkin()]
+    return () => {
+      for (const dispose of disposers) {
+        try { dispose?.() } catch { /* 已注销 */ }
+      }
+    }
+  }
   if (typeof ctx.effect === 'function') {
     try {
-      ctx.effect(registerRoutes, 'dsh-workbuddy-theme: http routes')
+      ctx.effect(install, 'dsh-workbuddy-theme: http routes and boot skin')
       return
     } catch { /* 宿主版本不支持 effect，退回直接注册 */ }
   }
-  return registerRoutes()
+  return install()
 }
