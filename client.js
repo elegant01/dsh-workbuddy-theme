@@ -1369,14 +1369,15 @@ html[data-dsh-wb-motion="on"] :is([data-tool][data-state="running"], [data-tool]
 
 /* ============ 19. 对话框 ============
    宿主对话框是 --dsw-radius-panel = 28px，WorkBuddy 的弹窗是 16px。
-   来源：._dialog_14mp3_33 / ._confirmation_cjd8z_1
+   锚点用 data-shortcut-modal（宿主 Dialog 组件发布的属性，所有快捷弹窗都有；
+   旧类名 ._dialog_14mp3_33 已随 0.2.2-rc.5 改名漂移为 _dialog_1ytzq_33，弃用）。
    只改圆角，不改宽高、padding 与阴影（那些宿主调得比 WorkBuddy 细）。 */
-[data-dsh-wb] ._dialog_14mp3_33 {
+[data-dsh-wb] [data-shortcut-modal] {
   border-radius: 16px;
 }
 
 /* 对话框标题 16px/500 宿主已经是了，保持不动；这里让关闭按钮更贴合圆角 */
-[data-dsh-wb] ._close_14mp3_87 {
+[data-dsh-wb] [data-shortcut-modal] [class*="_close_"] {
   border-radius: 6px;
 }
 
@@ -1461,6 +1462,78 @@ html[data-dsh-wb-motion="on"] :is([data-tool][data-state="running"], [data-tool]
    WorkBuddy 展开体 320px 封顶；宿主 .hKdVjq_bodyScroll 是 260px。
    取 320px，并保证它跟着光标/字号一起缩放不出格。 */
 [data-dsh-wb] [class*="hKdVjq_bodyScroll"] { max-height: 320px; }
+
+/* ============ 26. 边角浮层统一（仅浅色；暗色沿用宿主）============
+   滚动条：宿主所有滚动容器从 --dsw-alias-scrollbar-* 取色，重绑四个别名即可全局生效，
+   不自绘滚动条（scrollbar-width 非 auto 会废掉 webkit 规则）。
+   菜单：右键 / 模型下拉 / 账号菜单共用 MenuSurface（role=menu）+ menuitem 角色，
+   用 ARIA 属性锚点，不依赖构建哈希类名。
+   toast：类名带构建哈希（_toast_af3m1_6），用 class* 前缀匹配——宿主升级若改名，
+   退化表现只是 toast 回到宿主深色药丸，不破坏布局。 */
+html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) {
+  --dsw-alias-scrollbar-bg-l1: rgba(0, 0, 0, .12) !important;
+  --dsw-alias-scrollbar-bg-l2: rgba(0, 0, 0, .15) !important;
+  --dsw-alias-scrollbar-hover-l1: rgba(0, 0, 0, .22) !important;
+  --dsw-alias-scrollbar-hover-l2: rgba(0, 0, 0, .26) !important;
+}
+html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [role="menu"] {
+  background: #ffffff;
+  border-radius: 12px;
+  border-color: rgba(0, 0, 0, .06);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .14), 0 0 0 1px rgba(0, 0, 0, .03);
+  padding: 6px;
+}
+html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [role="menu"] :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]) {
+  border-radius: 8px;
+  padding: 5px 9px;
+  font-size: 12.5px;
+}
+/* 模型下拉的选中行：品牌绿 10% 底替代宿主的灰选中。 */
+html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [role="menu"] [role="menuitemradio"][aria-checked="true"] {
+  background: rgba(0, 194, 154, .10);
+}
+/* 分组标题（模型菜单的 sticky heading）去宿主灰底。 */
+html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [role="menu"] [class*="_heading_"] {
+  background: transparent;
+}
+html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [role="menu"] [role="separator"] {
+  background: rgba(0, 0, 0, .06);
+}
+/* toast 白卡：容器换底换字，动作链接换品牌绿；语义图标色沿用宿主（琥珀/成功绿）。 */
+html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [class*="_toast_"] {
+  background: #ffffff;
+  color: rgba(0, 0, 0, .92);
+  border-radius: 12px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .16), 0 0 0 1px rgba(0, 0, 0, .05);
+  padding: 11px 14px;
+  font-size: 13.5px;
+}
+html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [class*="_toast_"] [class*="_action_"] {
+  color: #00c29a;
+}
+
+/* 设置弹窗（Dialog 实例，data-shortcut-modal="settings"）：
+   阴影换 WorkBuddy 软影；左导航铺 gray-1 底 + 右分隔线、行高 34 圆角 8、hover 5% 黑。
+   选中态宿主无稳定标记，aria-current/aria-selected 有则补 6% 黑，没有就保持宿主高亮。 */
+html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [data-shortcut-modal="settings"] {
+  box-shadow: 0 24px 60px rgba(0, 0, 0, .18), 0 0 0 1px rgba(0, 0, 0, .05);
+}
+html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [data-shortcut-modal="settings"] nav {
+  background: var(--dsw-static-neutral-bluish-50);
+  border-right: 1px solid var(--dsw-alias-border-l2);
+}
+html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [data-shortcut-modal="settings"] nav button {
+  min-height: 34px;
+  border-radius: 8px;
+}
+@media (hover: hover) {
+  html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [data-shortcut-modal="settings"] nav button:hover {
+    background: rgba(0, 0, 0, .05);
+  }
+}
+html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [data-shortcut-modal="settings"] nav button:is([aria-current="true"], [aria-current="page"], [aria-selected="true"]) {
+  background: rgba(0, 0, 0, .06);
+}
 
 `
 
@@ -2230,6 +2303,39 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
   white-space: normal;
   overflow-wrap: anywhere;
 }
+/* ============ 37. 设置页分组 ============
+   组标题 + 「高级」折叠组。折叠用 CSS 显隐（行组件保持挂载，避免重挂时闪动），
+   展开状态存 localStorage（dsh-workbuddy-theme:advanced）。 */
+.dsh-wb-group-title {
+  margin: 18px 0 2px;
+  padding: 2px 2px 6px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .08em;
+  color: var(--dsw-alias-label-tertiary);
+  border-bottom: .5px solid var(--dsw-alias-border-l2);
+}
+.dsh-wb-adv-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  margin: 16px 0 2px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+  text-align: left;
+}
+.dsh-wb-adv-toggle:hover { color: var(--dsw-alias-label-primary); }
+.dsh-wb-adv-arrow { display: inline-block; transition: transform .15s ease; font-size: 11px; }
+.dsh-wb-adv-toggle.is-open .dsh-wb-adv-arrow { transform: rotate(90deg); }
+.dsh-wb-advanced { display: none; }
+.dsh-wb-advanced.is-open { display: block; }
 `
 
     function installWidgetStyle() {
@@ -3137,6 +3243,8 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
         const [pets, setPets] = React.useState([])
         const [petOn, setPetOn] = React.useState(petEnabled)
         const [codehl, setCodehl] = React.useState(codehlEnabled)
+        const [surface, setSurface] = React.useState(surfaceEnabled)
+        const [advanced, setAdvanced] = React.useState(advancedOpen)
         const [motion, setMotion] = React.useState(motionEnabled)
         const [icons, setIcons] = React.useState(iconsEnabled)
         const [bootSplash, setBootSplash] = React.useState(bootSplashEnabled)
@@ -3209,6 +3317,7 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
           setBootTextDraft(next)
           setBootTextStatus(next === '' ? '已恢复默认文案（正在加载…）' : '已保存，下次启动生效')
         }
+        const groupTitle = (text) => h('div', { className: 'dsh-wb-group-title' }, text)
         return h('div', { className: 'dsh-wb-panel' },
           h('div', { className: 'dsh-wb-panel-title' }, 'WorkBuddy 外观'),
           h('div', { className: 'dsh-wb-panel-hint' }, '复刻自 WorkBuddy 的设计令牌：中性灰底 + 薄荷绿交互色，正文 14/22，对话栏 848px。'),
@@ -3229,6 +3338,7 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
               },
             }),
           }),
+          groupTitle('视觉'),
           h(Row, {
             label: 'HarmonyOS Sans SC 字体',
             desc: fontStatus !== ''
@@ -3315,49 +3425,6 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
               })),
             ),
           ),
-          pet === null ? null : h('div', { className: 'dsh-wb-row dsh-wb-row-stack' },
-            h('div', { className: 'dsh-wb-row-main' },
-              h('div', { className: 'dsh-wb-row-label' }, '宠物联动'),
-              h('div', { className: 'dsh-wb-row-desc' },
-                !petOn
-                  ? '已关闭：新会话不显示宠物。'
-                  : '来源 ~/.codex/pets；选中的宠物在新会话中站在输入卡右上角。',
-              ),
-            ),
-            h('div', { className: 'dsh-wb-pet-bar' },
-              pets.length > 1
-                ? h('div', { className: 'dsh-wb-pet-list', role: 'radiogroup', 'aria-label': '选择宠物' },
-                  pets.map((item) => {
-                    const on = pet.id === item.id
-                    return h('button', {
-                      key: item.id,
-                      type: 'button',
-                      role: 'radio',
-                      'aria-checked': on ? 'true' : 'false',
-                      className: 'dsh-wb-pet-option' + (on ? ' is-on' : ''),
-                      title: item.name || item.id,
-                      onClick: () => pickPet(item.id),
-                    },
-                      h('span', { className: 'dsh-wb-pet-thumb', style: petFrameStyle(item, 30) }),
-                      h('span', { className: 'dsh-wb-pet-name' }, item.name || item.id),
-                    )
-                  }),
-                )
-                : h('span', { className: 'dsh-wb-pet-chip' },
-                  h('span', { className: 'dsh-wb-pet-thumb', style: petFrameStyle(pet, 30) }),
-                  h('span', { className: 'dsh-wb-pet-name' }, pet.name),
-                ),
-              h(Segmented, {
-                value: petOn ? 'on' : 'off',
-                options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
-                onChange: (id) => {
-                  const next = id === 'on'
-                  writePetEnabled(next)
-                  setPetOn(next)
-                },
-              }),
-            ),
-          ),
           h(Row, {
             label: '交互色',
             desc: skin === ''
@@ -3437,6 +3504,20 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
               },
             }),
           }),
+          h(Row, {
+            label: '浮层皮肤',
+            desc: '右键菜单、模型下拉、账号菜单、toast 与滚动条统一成 WorkBuddy 浅色浮层：白卡、圆角 12、软阴影、hover 5% 黑；暗色一律沿用宿主。',
+            control: h(Segmented, {
+              value: surface ? 'on' : 'off',
+              options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
+              onChange: (id) => {
+                const next = id === 'on'
+                writeSurface(next)
+                setSurface(next)
+              },
+            }),
+          }),
+          groupTitle('启动'),
           h(Row, {
             label: '启动动画',
             desc: 'DSH 启动加载时用整页 SVG 动画（品牌光场 + 星芒涟漪）替代宿主加载页；关掉回退宿主原始加载页。下次启动生效。',
@@ -3557,6 +3638,7 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
               }, '保存'),
             ),
           }),
+          groupTitle('会话'),
           h(Row, {
             label: '每轮显示模型',
             desc: '每轮回复底部的时间后面加一行「模型名 · 本轮 token 消耗」，悬停弹出本轮用量卡片（模型路由、缓存命中、输入/输出/缓存明细）；数据取本轮实际计费路由，重试或子代理换了模型会并列。最新一轮常驻，更早轮次随动作行悬停出现。',
@@ -3618,6 +3700,63 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
               },
             }),
           }),
+          pet === null ? null : h('div', { className: 'dsh-wb-row dsh-wb-row-stack' },
+            h('div', { className: 'dsh-wb-row-main' },
+              h('div', { className: 'dsh-wb-row-label' }, '宠物联动'),
+              h('div', { className: 'dsh-wb-row-desc' },
+                !petOn
+                  ? '已关闭：新会话不显示宠物。'
+                  : '来源 ~/.codex/pets；选中的宠物在新会话中站在输入卡右上角。',
+              ),
+            ),
+            h('div', { className: 'dsh-wb-pet-bar' },
+              pets.length > 1
+                ? h('div', { className: 'dsh-wb-pet-list', role: 'radiogroup', 'aria-label': '选择宠物' },
+                  pets.map((item) => {
+                    const on = pet.id === item.id
+                    return h('button', {
+                      key: item.id,
+                      type: 'button',
+                      role: 'radio',
+                      'aria-checked': on ? 'true' : 'false',
+                      className: 'dsh-wb-pet-option' + (on ? ' is-on' : ''),
+                      title: item.name || item.id,
+                      onClick: () => pickPet(item.id),
+                    },
+                      h('span', { className: 'dsh-wb-pet-thumb', style: petFrameStyle(item, 30) }),
+                      h('span', { className: 'dsh-wb-pet-name' }, item.name || item.id),
+                    )
+                  }),
+                )
+                : h('span', { className: 'dsh-wb-pet-chip' },
+                  h('span', { className: 'dsh-wb-pet-thumb', style: petFrameStyle(pet, 30) }),
+                  h('span', { className: 'dsh-wb-pet-name' }, pet.name),
+                ),
+              h(Segmented, {
+                value: petOn ? 'on' : 'off',
+                options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
+                onChange: (id) => {
+                  const next = id === 'on'
+                  writePetEnabled(next)
+                  setPetOn(next)
+                },
+              }),
+            ),
+          ),
+          h('button', {
+            type: 'button',
+            className: 'dsh-wb-adv-toggle' + (advanced ? ' is-open' : ''),
+            'aria-expanded': advanced ? 'true' : 'false',
+            onClick: () => {
+              const next = !advanced
+              writeAdvancedOpen(next)
+              setAdvanced(next)
+            },
+          },
+            h('span', { className: 'dsh-wb-adv-arrow', 'aria-hidden': 'true' }, '▸'),
+            '高级（配置导入导出、适配状态、控件预览）',
+          ),
+          h('div', { className: 'dsh-wb-advanced' + (advanced ? ' is-open' : '') },
           h(Row, {
             label: '恢复默认 / 导出',
             desc: exportStatus !== ''
@@ -3670,6 +3809,7 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
                   setCodehl(codehlEnabled())
                   setMotion(motionEnabled())
                   setIcons(iconsEnabled())
+                  setSurface(true)
                   setBootSplash(bootSplashEnabled())
                   setBootSvg(customBootSvg())
                   setBootSvgOpen(false)
@@ -3717,7 +3857,7 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
                   }
                   const IMPORT_KEYS = [
                     'enabled', 'bundled-font', 'accent', 'density', 'skin', 'pet', 'pet-id',
-                    'codehl', 'motion', 'icons', 'boot-splash', 'boot-svg', 'boot-text', 'turnmodel', 'enhance', 'enhance-model', 'enhance-style',
+                    'codehl', 'motion', 'icons', 'surface', 'boot-splash', 'boot-svg', 'boot-text', 'turnmodel', 'enhance', 'enhance-model', 'enhance-style',
                   ]
                   let applied = 0
                   try {
@@ -3738,6 +3878,7 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
                   try {
                     applyPetGate()
                     applyCodehlGate()
+                    applySurfaceGate()
                     applyMotionGate()
                     applyIconsGate()
                     applyTurnModelGate()
@@ -3756,6 +3897,7 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
                   setCodehl(codehlEnabled())
                   setMotion(motionEnabled())
                   setIcons(iconsEnabled())
+                  setSurface(surfaceEnabled())
                   setBootSplash(bootSplashEnabled())
                   setBootSvg(customBootSvg())
                   setBootSvgOpen(false)
@@ -3813,6 +3955,7 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
               h('span', { style: { color: 'var(--dsw-alias-label-secondary)' } }, '二'),
               h('span', { style: { color: 'var(--dsw-alias-label-tertiary)' } }, '三'),
             ),
+          ),
           ),
         )
       }
@@ -3989,6 +4132,32 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
     }
     function applyCodehlGate() {
       document.documentElement.setAttribute('data-dsh-wb-codehl', isEnabled() && codehlEnabled() ? 'on' : 'off')
+    }
+
+    /** 边角浮层统一：滚动条 / 菜单 / toast 的 WorkBuddy 浅色化，默认开；
+     *  暗色一律不碰（沿用宿主）。主题总开关关闭时一并撤掉。 */
+    const SURFACE_KEY = 'dsh-workbuddy-theme:surface'
+    function surfaceEnabled() {
+      try { return localStorage.getItem(SURFACE_KEY) !== '0' } catch { return true }
+    }
+    function writeSurface(on) {
+      try { localStorage.setItem(SURFACE_KEY, on ? '1' : '0') } catch { /* 隐私模式写不了，忽略 */ }
+      applySurfaceGate()
+    }
+    function applySurfaceGate() {
+      document.documentElement.setAttribute('data-dsh-wb-surface', isEnabled() && surfaceEnabled() ? 'on' : 'off')
+    }
+
+    /** 设置页「高级」组的折叠记忆：默认收起，展开状态存本机。 */
+    const ADVANCED_KEY = 'dsh-workbuddy-theme:advanced'
+    function advancedOpen() {
+      try { return localStorage.getItem(ADVANCED_KEY) === '1' } catch { return false }
+    }
+    function writeAdvancedOpen(on) {
+      try {
+        if (on) localStorage.setItem(ADVANCED_KEY, '1')
+        else localStorage.removeItem(ADVANCED_KEY)
+      } catch { /* 隐私模式写不了，忽略 */ }
     }
 
     /** 列表/按钮动效：默认开；主题总开关关闭时一并撤掉（量自 WorkBuddy --wb-motion-*）。 */
@@ -4375,6 +4544,7 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
           applyTheme()
           applyPetGate()
           applyCodehlGate()
+          applySurfaceGate()
           applyMotionGate()
           applyIconsGate()
           applyEnhanceGate()
@@ -4435,6 +4605,7 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
       track(() => handles.skin())
       applyPetGate()
       applyCodehlGate()
+      applySurfaceGate()
       applyMotionGate()
       applyIconsGate()
       applyEnhanceGate()
