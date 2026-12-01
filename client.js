@@ -1055,6 +1055,34 @@ html[data-dsh-wb-motion="on"] [class*="GRgSLq_primary"] {
 html[data-dsh-wb-motion="on"] [class*="GRgSLq_primary"]:active:not(:disabled) {
   filter: brightness(.92);
 }
+/* 工具行执行中：running / preparing 时行内一条品牌色系柔光缓慢扫过。
+   宿主自己渲染的状态文案保留不动，只叠加点缀；受动效开关与系统减弱动效双重门控。 */
+html[data-dsh-wb-motion="on"] :is([data-tool][data-state="running"], [data-tool][data-state="preparing"]) {
+  position: relative;
+}
+html[data-dsh-wb-motion="on"] :is([data-tool][data-state="running"], [data-tool][data-state="preparing"])::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 8px;
+  pointer-events: none;
+  background: linear-gradient(100deg,
+    transparent 30%,
+    color-mix(in srgb, var(--dsw-alias-brand-primary, #0e9f6e) 12%, transparent) 50%,
+    transparent 70%);
+  background-size: 240% 100%;
+  animation: dsh-wb-tool-sheen 1.8s ease-in-out infinite;
+}
+@keyframes dsh-wb-tool-sheen {
+  from { background-position: 130% 0; }
+  to { background-position: -40% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-dsh-wb-motion="on"] :is([data-tool][data-state="running"], [data-tool][data-state="preparing"])::after {
+    animation: none;
+    background: none;
+  }
+}
 
 /* ============ 9. 引用块 ============
    WorkBuddy 用 3px 品牌色淡线（不是灰），文字降一档。 */
@@ -1622,6 +1650,22 @@ html[data-dsh-wb-motion="on"] [class*="GRgSLq_primary"]:active:not(:disabled) {
 }
 .dsh-wb-btn:hover { background-color: var(--dsw-alias-interactive-bg-hover); }
 .dsh-wb-btn.is-danger { color: #e03131; }
+/* 导入配置：粘贴导出的 JSON */
+.dsh-wb-import-box {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 8px;
+  background-color: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-primary);
+  font-family: var(--dsw-font-family-code, Consolas, monospace);
+  font-size: 12px;
+  line-height: 18px;
+  resize: vertical;
+  outline: none;
+}
+.dsh-wb-import-box:focus { border-color: var(--dsw-alias-brand-primary); }
 /* 增强提示词钮：输入卡工具栏（发送钮左侧），ghost 圆钮 */
 .dsh-wb-enhance {
   display: inline-flex;
@@ -2099,6 +2143,7 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-usage-icon {
   position: fixed;
   z-index: 9999;
   width: 236px;
+  box-sizing: border-box; /* 挂在 body 上，不在宿主的 *{box-sizing} 作用域内 */
   padding: 12px;
   border-radius: 12px;
   background: var(--dsw-alias-bg-layer-1, #fff);
@@ -2148,14 +2193,16 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
 }
 .dsh-wb-turnmodel-card .dsh-wb-turnmodel-card-rows {
   display: grid;
-  grid-template-columns: auto 1fr;
+  grid-template-columns: auto minmax(0, 1fr);
   column-gap: 16px;
   row-gap: 5px;
 }
 .dsh-wb-turnmodel-card .dsh-wb-turnmodel-card-key {
   color: var(--dsw-alias-label-tertiary);
+  white-space: nowrap;
 }
 .dsh-wb-turnmodel-card .dsh-wb-turnmodel-card-value {
+  min-width: 0;
   text-align: right;
   color: var(--dsw-alias-label-secondary);
   font-variant-numeric: tabular-nums;
@@ -2164,6 +2211,9 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
 .dsh-wb-turnmodel-card .dsh-wb-turnmodel-card-value.is-route {
   font-family: var(--dsw-font-family-code, "SF Mono", Consolas, monospace);
   font-size: 11.5px;
+  /* 长路由不许把标签列挤成竖排：允许在 / . - 处换行 */
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 `
 
@@ -2797,7 +2847,7 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
           fetch(ENHANCE_API + '/run', {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ text, ...enhanceRoute() }),
+            body: JSON.stringify({ text, style: enhanceStyleChoice(), ...enhanceRoute() }),
             signal: controller.signal,
           })
             .then((response) => response.json().catch(() => null).then((json) => ({ response, json })))
@@ -2942,6 +2992,8 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
           'aria-checked': props.selected ? 'true' : 'false',
           style: props.vars,
           onClick: props.onSelect,
+          onMouseEnter: props.onHover,
+          onMouseLeave: props.onLeave,
         },
           h('div', { className: 'dsh-wb-skin-thumb' },
             h('div', { className: 'dsh-wb-skin-win' },
@@ -3075,6 +3127,9 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
         const [turnModel, setTurnModel] = React.useState(turnModelEnabled)
         const [enhanceOn, setEnhanceOn] = React.useState(enhanceEnabled)
         const [enhanceModel, setEnhanceModelState] = React.useState(enhanceModelChoice)
+        const [enhanceStyle, setEnhanceStyleState] = React.useState(enhanceStyleChoice)
+        const [importOpen, setImportOpen] = React.useState(false)
+        const [importText, setImportText] = React.useState('')
         const [catalog, setCatalog] = React.useState(null)
         const [exportStatus, setExportStatus] = React.useState('')
         React.useEffect(() => {
@@ -3113,6 +3168,8 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
           refreshPets()
         }
         function pickSkin(id) {
+          skinPreviewId = null
+          if (skinPreviewTimer !== null) { clearTimeout(skinPreviewTimer); skinPreviewTimer = null }
           writeSkin(id)
           try {
             REAPPLY.call()
@@ -3212,6 +3269,8 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
                   '--bk-accent': (ACCENTS[accent] ?? ACCENTS.mint)['--wb-control-on'].light,
                 },
                 onSelect: () => pickSkin(''),
+                onHover: () => previewSkin(''),
+                onLeave: () => endSkinPreview(),
               }),
               SKIN_PRESETS.map((preset) => h(SkinCard, {
                 key: preset.id,
@@ -3220,6 +3279,8 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
                 selected: skin === preset.id,
                 vars: skinPreviewVars(preset),
                 onSelect: () => pickSkin(preset.id),
+                onHover: () => previewSkin(preset.id),
+                onLeave: () => endSkinPreview(),
               })),
             ),
           ),
@@ -3389,6 +3450,24 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
             }),
           }),
           h(Row, {
+            label: '增强风格',
+            desc: '只改变增强结果的写法，不改变铁律（不回答请求、语言一致、只输出提示词）：精简更短；严谨规格按「目标 / 范围与约束 / 预期输出」分节；头脑风暴引导多方案探索后再收敛。',
+            control: h(Segmented, {
+              value: enhanceStyle === '' ? 'default' : enhanceStyle,
+              options: [
+                { id: 'default', label: '默认' },
+                { id: 'concise', label: '精简' },
+                { id: 'spec', label: '严谨规格' },
+                { id: 'brainstorm', label: '头脑风暴' },
+              ],
+              onChange: (id) => {
+                const next = id === 'default' ? '' : id
+                writeEnhanceStyle(next)
+                setEnhanceStyleState(next)
+              },
+            }),
+          }),
+          h(Row, {
             label: '恢复默认 / 导出',
             desc: exportStatus !== ''
               ? exportStatus
@@ -3413,6 +3492,14 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
               }, '导出配置'),
               h('button', {
                 type: 'button',
+                className: 'dsh-wb-btn',
+                onClick: () => {
+                  setImportOpen(!importOpen)
+                  setExportStatus('')
+                },
+              }, importOpen ? '收起导入' : '导入配置'),
+              h('button', {
+                type: 'button',
                 className: 'dsh-wb-btn is-danger',
                 onClick: () => {
                   try {
@@ -3435,11 +3522,95 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
                   setTurnModel(turnModelEnabled())
                   setEnhanceOn(enhanceEnabled())
                   setEnhanceModelState(enhanceModelChoice())
+                  setEnhanceStyleState(enhanceStyleChoice())
+                  setImportOpen(false)
+                  setImportText('')
                   setExportStatus('已恢复默认设置')
                 },
               }, '恢复默认'),
             ),
           }),
+          importOpen ? h('div', { className: 'dsh-wb-row dsh-wb-row-stack' },
+            h('div', { className: 'dsh-wb-row-main' },
+              h('div', { className: 'dsh-wb-row-label' }, '导入配置'),
+              h('div', { className: 'dsh-wb-row-desc' }, '粘贴「导出配置」复制出的 JSON；只恢复白名单键（主题开关、字体、交互色、密度、皮肤、宠物、各功能开关、增强模型与风格），未知或非法值忽略。'),
+            ),
+            h('textarea', {
+              className: 'dsh-wb-import-box',
+              rows: 5,
+              spellCheck: false,
+              placeholder: '{"accent": "indigo", "density": "compact", ...}',
+              value: importText,
+              onChange: (event) => setImportText(event.target.value),
+            }),
+            h('div', { className: 'dsh-wb-reset-actions' },
+              h('button', {
+                type: 'button',
+                className: 'dsh-wb-btn',
+                onClick: () => {
+                  const raw = importText.trim()
+                  if (raw === '') { setExportStatus('导入失败：内容为空'); return }
+                  let parsed
+                  try { parsed = JSON.parse(raw) } catch { setExportStatus('导入失败：不是有效 JSON'); return }
+                  if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+                    setExportStatus('导入失败：应为键值对象（导出文件的格式）')
+                    return
+                  }
+                  const IMPORT_KEYS = [
+                    'enabled', 'bundled-font', 'accent', 'density', 'skin', 'pet', 'pet-id',
+                    'codehl', 'motion', 'icons', 'turnmodel', 'enhance', 'enhance-model', 'enhance-style',
+                  ]
+                  let applied = 0
+                  try {
+                    for (const key of IMPORT_KEYS) {
+                      if (!Object.prototype.hasOwnProperty.call(parsed, key)) continue
+                      const value = parsed[key]
+                      if (typeof value !== 'string' || value.length > 200) continue
+                      localStorage.setItem('dsh-workbuddy-theme:' + key, value)
+                      applied += 1
+                    }
+                  } catch { setExportStatus('导入失败：本机存储不可写'); return }
+                  if (applied === 0) { setExportStatus('导入失败：没有可识别的白名单键'); return }
+                  // 即时生效：令牌/密度/皮肤走 REAPPLY，其余开关走各自 gate。
+                  try { ON_SWITCH.call(isEnabled()) } catch { /* 忽略 */ }
+                  try { REAPPLY.call() } catch { /* 忽略 */ }
+                  try {
+                    applyPetGate()
+                    applyCodehlGate()
+                    applyMotionGate()
+                    applyIconsGate()
+                    applyTurnModelGate()
+                    applyEnhanceGate()
+                  } catch { /* 单个 gate 失败不影响其余 */ }
+                  try {
+                    if (bundledFontEnabled()) installFontFace()
+                    else removeFontFace()
+                  } catch { /* 忽略 */ }
+                  setOn(isEnabled())
+                  setBundledFont(bundledFontEnabled())
+                  setAccent(accentChoice())
+                  setDensity(densityChoice())
+                  setSkin(skinChoice())
+                  setPetOn(petEnabled())
+                  setCodehl(codehlEnabled())
+                  setMotion(motionEnabled())
+                  setIcons(iconsEnabled())
+                  setTurnModel(turnModelEnabled())
+                  setEnhanceOn(enhanceEnabled())
+                  setEnhanceModelState(enhanceModelChoice())
+                  setEnhanceStyleState(enhanceStyleChoice())
+                  setImportOpen(false)
+                  setImportText('')
+                  setExportStatus('已导入 ' + applied + ' 项配置')
+                },
+              }, '应用导入'),
+              h('button', {
+                type: 'button',
+                className: 'dsh-wb-btn',
+                onClick: () => { setImportOpen(false); setImportText(''); setExportStatus('') },
+              }, '取消'),
+            ),
+          ) : null,
           h(Row, { label: '配色', desc: '由 --dsw-static-* 静态色阶整体重排，明暗两态各自成对。', control: h('span', { className: 'dsh-wb-row-label' }, '浅色 / 跟随系统') }),
           h(Row, { label: '对话栏宽度', desc: '默认 848px；窗口宽于 1681px 时 1008px；仍可用宽度手柄拖拽覆盖。' }),
           h(Row, { label: '已知取舍', desc: '中性 14 档明暗同值；深色是「跟随」而非逐档复刻。' }),
@@ -3567,8 +3738,26 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
       } catch { return '' }
     }
 
+    /** 悬停试穿：只改渲染（走 REAPPLY 重铺令牌与皮肤层），不写 localStorage。
+     *  null=未试穿；''＝试穿「系统」；其它=对应皮肤 id。2 秒后自动回落。 */
+    let skinPreviewId = null
+    let skinPreviewTimer = null
+    function previewSkin(id) {
+      if (skinPreviewId === id) return
+      skinPreviewId = id
+      if (skinPreviewTimer !== null) { clearTimeout(skinPreviewTimer); skinPreviewTimer = null }
+      skinPreviewTimer = setTimeout(() => { endSkinPreview() }, 2000)
+      try { REAPPLY.call() } catch { /* 主题未启用时保持现状 */ }
+    }
+    function endSkinPreview() {
+      if (skinPreviewId === null) return
+      skinPreviewId = null
+      if (skinPreviewTimer !== null) { clearTimeout(skinPreviewTimer); skinPreviewTimer = null }
+      try { REAPPLY.call() } catch { /* 忽略 */ }
+    }
+
     function currentSkin() {
-      const id = skinChoice()
+      const id = skinPreviewId !== null ? skinPreviewId : skinChoice()
       return id === '' ? null : SKIN_PRESETS.find((p) => p.id === id) ?? null
     }
 
@@ -3681,6 +3870,7 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
      *  「增强用模型」取自 DSH 模型目录，存 provider/model 对，空 = 跟随默认模型。 */
     const ENHANCE_KEY = 'dsh-workbuddy-theme:enhance'
     const ENHANCE_MODEL_KEY = 'dsh-workbuddy-theme:enhance-model'
+    const ENHANCE_STYLE_KEY = 'dsh-workbuddy-theme:enhance-style'
     const ENHANCE_API = '/dsh-workbuddy-theme/enhance'
     const enhanceListeners = new Set()
     function enhanceEnabled() {
@@ -3703,6 +3893,19 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
       try {
         if (value === '') localStorage.removeItem(ENHANCE_MODEL_KEY)
         else localStorage.setItem(ENHANCE_MODEL_KEY, value)
+      } catch { /* 隐私模式写不了，忽略 */ }
+    }
+    /** 增强风格档：'' 默认；可选精简 / 严谨规格 / 头脑风暴。 */
+    function enhanceStyleChoice() {
+      try {
+        const v = localStorage.getItem(ENHANCE_STYLE_KEY)
+        return v === 'concise' || v === 'spec' || v === 'brainstorm' ? v : ''
+      } catch { return '' }
+    }
+    function writeEnhanceStyle(value) {
+      try {
+        if (value !== 'concise' && value !== 'spec' && value !== 'brainstorm') localStorage.removeItem(ENHANCE_STYLE_KEY)
+        else localStorage.setItem(ENHANCE_STYLE_KEY, value)
       } catch { /* 隐私模式写不了，忽略 */ }
     }
     function enhanceRoute() {

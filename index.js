@@ -120,6 +120,13 @@ Rules:
 4. Keep it complete and concise; never end mid-list, on a dangling conjunction, or a trailing colon.
 5. Return only the enhanced prompt text.`
 
+/** 风格档：只改「怎么写」，不改上面的铁律（不回答、语言一致、只输出提示词）。 */
+const ENHANCE_STYLES = {
+  concise: 'STYLE — concise: prefer the shortest complete wording; short sentences instead of long enumerations.',
+  spec: 'STYLE — rigorous spec: structure the enhanced prompt with explicit sections (goal / scope & constraints / expected output); every requirement must be unambiguous and verifiable.',
+  brainstorm: 'STYLE — open exploration: phrase the enhanced prompt to invite the agent to propose multiple alternative approaches before converging; still return only the prompt text — do not answer it and do not list ideas yourself.',
+}
+
 function stripWrappingQuotes(text) {
   return text.trim().replace(/^["'“”‘’]|["'“”‘’]$/g, '')
 }
@@ -204,7 +211,10 @@ async function runEnhance(ctx, payload) {
   const signal = AbortSignal.timeout(ENHANCE_TIMEOUT_MS)
   try {
     const call = await llm.prepareCall({ provider, model, maxTokens: ENHANCE_MAX_TOKENS }, signal)
-    const messages = [{ role: 'user', content: [{ type: 'text', text: ENHANCE_USER.replace('{input}', text) }] }]
+    const style = typeof payload?.style === 'string' ? payload.style : ''
+    const styleNote = Object.prototype.hasOwnProperty.call(ENHANCE_STYLES, style) ? ENHANCE_STYLES[style] : ''
+    const userText = ENHANCE_USER.replace('{input}', text) + (styleNote === '' ? '' : '\n\n' + styleNote)
+    const messages = [{ role: 'user', content: [{ type: 'text', text: userText }] }]
     let output = ''
     for await (const chunk of call.stream({
       ...call.config,
