@@ -19,12 +19,29 @@ const BEGIN = '    // <dsh-workbuddy-skins:begin> 由 scripts/build-skins.mjs �
 const END = '    // <dsh-workbuddy-skins:end>'
 
 const SKIN_NAMES = {
+  // 早期手抄批次的 id
   purple: '蓝紫 · Clear Sky',
   'blue-video-fallback': '柔和蓝',
   green: '森林绿',
   qqblue: '晴空蓝',
   mint: '深海青',
+  // WorkBuddy 下发的皮肤包资源 id（从素材文件名可读出版本品牌，见 SKIN_ASSET_HINTS）
+  'theme-tkboqn': '晴空蓝 · Sky',
+  'theme-touwn6': 'Ada 蓝',
+  'theme-touwoa': '达特茅斯 · Dartmouth',
+  'theme-tozk1u': '怡人 · Yiren',
+  'theme-touwj6': 'Branch 灰',
+  'theme-touwaq': '深海蓝 · Deep Sea',
 }
+
+// 名字兜底：认不出的资源 id 时，从 ZIP 内素材文件名里找品牌关键词，
+// 避免界面上直接显示 theme-xxxxxx 这种内部 id。
+const SKIN_ASSET_HINTS = [
+  ['dartmouth', '达特茅斯'],
+  ['yiren', '怡人'],
+  ['branch', 'Branch'],
+  ['ada', 'Ada'],
+]
 
 // 皮肤变量 → DSH 令牌。左边是目标令牌，右边是皮肤里的来源变量。
 // 只挑界面里真正会被用到的档位；没列到的继续沿用插件默认值。
@@ -152,20 +169,27 @@ function cacheEntries(dir) {
   return out
 }
 
-function skinInfo(zip, zlib) {
+function skinInfo(zip, zlib, resourceKey) {
   // 只需要 skin.css：用中央目录定位，macOS 元数据与数据描述符都不影响。
   const entries = readZipEntries(zip)
   const entry = entries.find((e) => /(^|\/)skin\.css$/.test(e.name))
   if (!entry) return null
+  // slug 决定 preset.id，必须唯一，否则多套皮肤会互相覆盖。
+  // 优先用 ZIP 内的文件夹名（发布包惯例 workbuddy-skin-xxx/）；
+  // 但 WorkBuddy 实际下发的包把 skin.css 放在 ZIP 顶层（没有文件夹），
+  // 这时退回到缓存 key 里的资源 id（theme-xxxxxx）—— 它天然唯一。
   const folder = entry.name.replace(/\/?skin\.css$/, '').split('/').pop() ?? ''
-  const slug = folder.replace(/^workbuddy-skin-/, '') || 'skin'
+  const fromFolder = folder.replace(/^workbuddy-skin-/, '')
+  const slug = fromFolder !== '' ? fromFolder : (resourceKey || 'skin')
   const data = extractEntry(zip, entry, zlib)
   if (data === null) return null
   const vars = {}
   for (const m of data.toString('utf8').matchAll(/--([a-zA-Z0-9-]+)\s*:\s*([^;{}]+);/g)) {
     vars[m[1]] = m[2].replace(/!important/g, '').trim()
   }
-  return { slug, vars }
+  // 认名字用：ZIP 里除 skin.css 外的素材文件名（如 dartmouth-home-*.png）。
+  const assetHint = entries.map((e) => e.name).join(' ')
+  return { slug, vars, assetHint }
 }
 
 let zlibModule = null
@@ -198,12 +222,40 @@ function darkTint(hex) {
   return '#' + mix.map((c) => c.toString(16).padStart(2, '0')).join('')
 }
 
-function buildPreset(slug, vars) {
+function hintName(assetHint) {
+  if (typeof assetHint !== 'string' || assetHint === '') return null
+  for (const [needle, label] of SKIN_ASSET_HINTS) {
+    if (assetHint.toLowerCase().includes(needle)) return label
+  }
+  return null
+}
+
+function buildPreset(slug, vars, assetHint) {
   const id = slug
   const missing = []
+
+  // 皮肤包里很多变量是间接引用：--cr-bg-canvas: var(--wb-skin-ui-canvas)。
+  // 原样抄进 DSH 令牌是无效的 —— --wb-skin-ui-* 只存在于 WorkBuddy，DSH 里没有，
+  // 结果就是该令牌空转、画布退回默认色。这里递归解析到最终字面值。
+  // 解析不出来（环引用 / 缺定义）返回 null，交给上层按缺失处理。
+  const resolve = (value, depth) => {
+    if (depth > 6) return null
+    const m = /^var\(\s*--([a-zA-Z0-9-]+)\s*(?:,\s*([\s\S]+))?\)$/.exec(value.trim())
+    if (m === null) return value.trim()
+    const inner = vars[m[1]]
+    if (typeof inner === 'string' && inner !== '') {
+      const done = resolve(inner, depth + 1)
+      if (done !== null) return done
+    }
+    if (m[2] !== undefined) return resolve(m[2], depth + 1)
+    return null
+  }
+
   const pick = (name) => {
-    const v = vars[name]
-    if (typeof v !== 'string' || v === '') { missing.push(name); return null }
+    const raw = vars[name]
+    if (typeof raw !== 'string' || raw === '') { missing.push(name); return null }
+    const v = resolve(raw, 0)
+    if (v === null || v.startsWith('var(')) { missing.push(name); return null }
     return v
   }
   const accent = {}
@@ -227,7 +279,7 @@ function buildPreset(slug, vars) {
     slug,
     preset: {
       id,
-      name: SKIN_NAMES[slug] || slug,
+      name: SKIN_NAMES[slug] || hintName(assetHint) || slug,
       accent,
       bubble: { light: bubble, dark: '#2c2c2e' },
       border: { light: border, dark: '#3a3a3c' },
@@ -245,10 +297,10 @@ async function main() {
   for (const dir of dirs) {
     for (const entry of cacheEntries(dir)) {
       try {
-        const info = skinInfo(entry.zip, zlibModule)
+        const info = skinInfo(entry.zip, zlibModule, entry.resourceKey)
         if (info === null) continue
-        const { slug, vars } = info
-        const { preset, missing } = buildPreset(slug, vars)
+        const { slug, vars, assetHint } = info
+        const { preset, missing } = buildPreset(slug, vars, assetHint)
         if (missing.length > 0) {
           console.warn(`[skip] ${slug} 缺少变量：${[...new Set(missing)].join(', ')}`)
           continue
