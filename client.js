@@ -3242,8 +3242,9 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
           'aria-checked': props.selected ? 'true' : 'false',
           style: props.vars,
           onClick: props.onSelect,
-          onMouseEnter: props.onHover,
-          onMouseLeave: props.onLeave,
+          // 不绑 onMouseEnter/onMouseLeave：悬停试穿会重装整页 <style> 触发强制重排，
+          // 卡片在事件判定边界上抖动，click 也被打断（2026-12-01 修）。
+          // 悬停高亮交给 CSS 的 :hover。
         },
           h('div', { className: 'dsh-wb-skin-thumb' },
             h('div', { className: 'dsh-wb-skin-win' },
@@ -3428,8 +3429,6 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
           refreshPets()
         }
         function pickSkin(id) {
-          skinPreviewId = null
-          if (skinPreviewTimer !== null) { clearTimeout(skinPreviewTimer); skinPreviewTimer = null }
           writeSkin(id)
           try {
             REAPPLY.call()
@@ -3539,8 +3538,6 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
                   '--bk-accent': (ACCENTS[accent] ?? ACCENTS.mint)['--wb-control-on'].light,
                 },
                 onSelect: () => pickSkin(''),
-                onHover: () => previewSkin(''),
-                onLeave: () => endSkinPreview(),
               }),
               SKIN_PRESETS.map((preset) => h(SkinCard, {
                 key: preset.id,
@@ -3549,8 +3546,6 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
                 selected: skin === preset.id,
                 vars: skinPreviewVars(preset),
                 onSelect: () => pickSkin(preset.id),
-                onHover: () => previewSkin(preset.id),
-                onLeave: () => endSkinPreview(),
               })),
             ),
           ),
@@ -4170,26 +4165,23 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
       } catch { return '' }
     }
 
-    /** 悬停试穿：只改渲染（走 REAPPLY 重铺令牌与皮肤层），不写 localStorage。
-     *  null=未试穿；''＝试穿「系统」；其它=对应皮肤 id。2 秒后自动回落。 */
+    /** 悬停试穿已于 2026-12-01 移除。
+     *
+     *  原实现是「鼠标移入卡片 → REAPPLY 重装整页皮肤样式 → 2 秒后回落」。
+     *  但 installSkinStyle() 每次都会 remove 旧的 <style> 再 append 新的，
+     *  这会让整页强制重排；卡片位置在 mouseenter/mouseleave 的判定边界上抖动，
+     *  两个事件互相触发 → 卡片「一直跳」，而且 mousedown / mouseup 落在不同元素上，
+     *  click 根本不触发，表现为「点不动、切不了皮肤」。
+     *
+     *  现在悬停只由 CSS 的 :hover 做视觉高亮，完全不碰 <style>，不再引发重排。
+     *  下面两个保留为 no-op，避免外部调用点（含旧存档）报错。 */
     let skinPreviewId = null
-    let skinPreviewTimer = null
-    function previewSkin(id) {
-      if (skinPreviewId === id) return
-      skinPreviewId = id
-      if (skinPreviewTimer !== null) { clearTimeout(skinPreviewTimer); skinPreviewTimer = null }
-      skinPreviewTimer = setTimeout(() => { endSkinPreview() }, 2000)
-      try { REAPPLY.call() } catch { /* 主题未启用时保持现状 */ }
-    }
-    function endSkinPreview() {
-      if (skinPreviewId === null) return
-      skinPreviewId = null
-      if (skinPreviewTimer !== null) { clearTimeout(skinPreviewTimer); skinPreviewTimer = null }
-      try { REAPPLY.call() } catch { /* 忽略 */ }
-    }
+    function previewSkin(_id) { /* 不再重装样式，见上方说明 */ }
+    function endSkinPreview() { /* 同上 */ }
 
     function currentSkin() {
-      const id = skinPreviewId !== null ? skinPreviewId : skinChoice()
+      // 只认已保存的选择；不再有「悬停临时覆盖」这层。
+      const id = skinChoice()
       return id === '' ? null : SKIN_PRESETS.find((p) => p.id === id) ?? null
     }
 
