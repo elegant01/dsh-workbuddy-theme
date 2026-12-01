@@ -1113,7 +1113,12 @@ html[data-dsh-wb-motion="on"] :is([data-tool][data-state="running"], [data-tool]
   border-spacing: 0;
 }
 [data-dsh-wb] [class*="_tableScroll"] th {
-  background-color: var(--dsw-static-neutral-bluish-50);
+  /* 表头淡底改用语义令牌，不要直接引 --dsw-static-neutral-bluish-50：
+     那是「静态色阶」，本插件把它的 dark 档定成了 #ffffffeb（近白），
+     深色主题下就成了白底白字，表头直接看不见。
+     --dsw-alias-markdown-code-block-banner 在浅色下解析到 -50、
+     深色下解析到 -850，明暗都对，语义上也正是「块级内容头部的淡底」。 */
+  background-color: var(--dsw-alias-markdown-code-block-banner, var(--dsw-alias-interactive-bg-hover));
   border-bottom: 1px solid var(--dsw-alias-border-l2);
   font-weight: 600;
   color: var(--dsw-alias-label-primary);
