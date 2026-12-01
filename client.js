@@ -888,29 +888,29 @@ window.__ModuleLoader__.load({
 [data-dsh-wb] textarea::placeholder {
   color: var(--dsw-alias-label-caption);
 }
-[data-dsh-wb] [class*="GRgSLq_row"] { padding: 2px 10px 8px; }
-[data-dsh-wb] [class*="GRgSLq_select"] {
+[data-dsh-wb] [class*="QV5bUW_row"] { padding: 2px 10px 8px; }
+[data-dsh-wb] [class*="_select"][class*="QV5bUW"] {
   font-size: 13px;
   color: var(--dsw-alias-label-secondary);
 }
-[data-dsh-wb] [class*="GRgSLq_add"] { border-radius: 8px; }
-/* 发送按钮：宿主 .GRgSLq_primary 已有 34px 圆形 + --dsw-alias-button-info-fill
+[data-dsh-wb] [class*="_add"][class*="QV5bUW"] { border-radius: 8px; }
+/* 发送按钮：宿主 InputBar 的 primary 类已有 34px 圆形 + --dsw-alias-button-info-fill
    底色（我们把这档令牌改成了品牌绿），这里只补宿主没写的 hover 档与禁用态。
    注意不要重写 background 简写，否则会覆盖宿主自己的状态切换。 */
-[data-dsh-wb] [class*="GRgSLq_primary"]:hover:not(:disabled) {
+[data-dsh-wb] [class*="_primary"][class*="QV5bUW"]:hover:not(:disabled) {
   background-color: var(--dsw-alias-button-info-hover);
   color: #fff;
 }
-[data-dsh-wb] [class*="GRgSLq_primary"]:disabled {
+[data-dsh-wb] [class*="_primary"][class*="QV5bUW"]:disabled {
   background-color: #0003;
   color: #fff;
 }
 /* 输入卡左下角的「+」：WorkBuddy 是 8px 圆角、无边框、悬停淡灰 */
-[data-dsh-wb] [class*="GRgSLq_add"] {
+[data-dsh-wb] [class*="_add"][class*="QV5bUW"] {
   border-radius: 8px;
   color: var(--dsw-alias-label-secondary);
 }
-[data-dsh-wb] [class*="GRgSLq_add"]:hover {
+[data-dsh-wb] [class*="_add"][class*="QV5bUW"]:hover {
   background-color: var(--dsw-alias-interactive-bg-hover);
   color: var(--dsw-alias-label-primary);
 }
@@ -923,18 +923,19 @@ window.__ModuleLoader__.load({
   transition: background-color 0.16s ease;
 }
 [data-dsh-wb] [data-tool]:hover { background-color: var(--dsw-alias-interactive-bg-hover); }
-[data-dsh-wb] [class*="hKdVjq_ioCard"],
-[data-dsh-wb] [class*="hKdVjq_terminalBody"] {
+[data-dsh-wb] [class*="_ioCard"],
+[data-dsh-wb] [class*="_terminalBody"] {
   border-radius: 8px;
   border: 1px solid var(--dsw-alias-border-l2);
 }
 
 /* ============ 4. 侧栏 ============
    宿主侧栏类名（SidebarRoot_module_css_default）没有 data-* 属性，
-   只能按 .wtg9ga_* 精确命中；命中失败时整个区块不生效（见 probe()），
-   不会把半套规则留在页面上。 */
-[data-dsh-wb] .wtg9ga_root { padding: 6px 8px; }
-[data-dsh-wb] .wtg9ga_panelRow {
+   侧栏走「结构后缀 + 稳定 data-*」双保险，宿主换 hash 也不会整段失效；
+   命中失败时本区块不生效（见 probe()），不会把半套规则留在页面上。 */
+[data-dsh-wb] [class*="_root"][class*="OgAdAW"],
+[data-dsh-wb] .OgAdAW_root { padding: 6px 8px; }
+[data-dsh-wb] [class*="_panelRow"] {
   min-height: 40px;
   border-radius: 8px;
   padding: 9px 8px;
@@ -943,9 +944,9 @@ window.__ModuleLoader__.load({
   font-weight: 400;
   color: var(--dsw-alias-label-primary);
 }
-[data-dsh-wb] .wtg9ga_panelRow:hover { background-color: var(--dsw-alias-interactive-bg-hover); }
-[data-dsh-wb] .wtg9ga_panelRow.wtg9ga_panelActive,
-[data-dsh-wb] .wtg9ga_panelRow[aria-expanded="true"] {
+[data-dsh-wb] [class*="_panelRow"]:hover { background-color: var(--dsw-alias-interactive-bg-hover); }
+[data-dsh-wb] [class*="_panelEntryActive"] [class*="_panelRow"],
+[data-dsh-wb] [class*="_panelRow"][aria-expanded="true"] {
   background-color: var(--dsw-alias-interactive-bg-active);
   color: var(--dsw-alias-label-primary);
 }
@@ -986,20 +987,22 @@ window.__ModuleLoader__.load({
    全部走宿主自己的 --dsl-code-block-* 变量，不改类名。
    WorkBuddy 的代码块：8px 圆角、标题栏与正文同底色但有一条分隔线、
    标题栏 12px、正文 13px/22px。 */
-[data-dsh-wb] [class*="_block_7gxqk"] {
+/* 根用宿主写死的语义类 .md-code-block（不带构建 hash，跨版本稳定），
+   再叠加 data-code-block-* 属性；hash 类 _block_kjs70_4 只作最后的兜底。 */
+[data-dsh-wb] :is(.md-code-block, [class*="_block_kjs70_"]) {
   --dsl-code-block-border-radius: 8px;
   --dsl-code-block-banner-font: 12px/20px var(--dsw-font-family);
 }
-[data-dsh-wb] [class*="_block_7gxqk"] [class*="_banner_7gxqk"] {
+[data-dsh-wb] :is(.md-code-block, [class*="_block_kjs70_"]) [data-code-block-banner] {
   padding: 8px 14px;
   border-bottom: 1px solid var(--dsw-alias-border-l2);
   color: var(--dsw-alias-label-secondary);
 }
-[data-dsh-wb] [class*="_block_7gxqk"] [class*="_infostring_7gxqk"] {
+[data-dsh-wb] :is(.md-code-block, [class*="_block_kjs70_"]) [data-code-block-banner] > div:first-child {
   color: var(--dsw-alias-label-secondary);
   font-size: 12px;
 }
-[data-dsh-wb] [class*="_block_7gxqk"] pre {
+[data-dsh-wb] :is(.md-code-block, [class*="_block_kjs70_"]) pre {
   padding: 14px 16px;
   font-size: 13px;
   line-height: 22px;
@@ -1039,20 +1042,20 @@ html[data-dsh-wb-codehl="on"] [class*="_markdown_"] pre span[style*="--shiki-tok
 /* ============ 8c. 列表/按钮动效（WorkBuddy motion 令牌） ============
    悬停 .15s standard 缓动淡入、按压 8% 黑、按钮按压深一档；
    色值量自 --wb-motion-* / --wb-bg-active。开关属性见 applyMotionGate()。 */
-html[data-dsh-wb-motion="on"] .wtg9ga_panelRow,
+html[data-dsh-wb-motion="on"] [class*="_panelRow"],
 html[data-dsh-wb-motion="on"] [data-tool],
-html[data-dsh-wb-motion="on"] [class*="GRgSLq_add"] {
+html[data-dsh-wb-motion="on"] [class*="_add"][class*="QV5bUW"] {
   transition: background-color .15s cubic-bezier(.4, 0, .2, 1), color .15s cubic-bezier(.4, 0, .2, 1);
 }
-html[data-dsh-wb-motion="on"] .wtg9ga_panelRow:active,
+html[data-dsh-wb-motion="on"] [class*="_panelRow"]:active,
 html[data-dsh-wb-motion="on"] [data-tool]:active,
-html[data-dsh-wb-motion="on"] [class*="GRgSLq_add"]:active {
+html[data-dsh-wb-motion="on"] [class*="_add"][class*="QV5bUW"]:active {
   background-color: color-mix(in srgb, #000 8%, transparent);
 }
-html[data-dsh-wb-motion="on"] [class*="GRgSLq_primary"] {
+html[data-dsh-wb-motion="on"] [class*="_primary"][class*="QV5bUW"] {
   transition: background-color .15s cubic-bezier(.4, 0, .2, 1), filter .1s cubic-bezier(.4, 0, .2, 1);
 }
-html[data-dsh-wb-motion="on"] [class*="GRgSLq_primary"]:active:not(:disabled) {
+html[data-dsh-wb-motion="on"] [class*="_primary"][class*="QV5bUW"]:active:not(:disabled) {
   filter: brightness(.92);
 }
 /* 工具行执行中：running / preparing 时行内一条品牌色系柔光缓慢扫过。
@@ -1100,35 +1103,35 @@ html[data-dsh-wb-motion="on"] :is([data-tool][data-state="running"], [data-tool]
    注意：宿主表格的横向滚动条是逐行滚动条方案（.md-table-wide 用
    overflow-x:hidden + padding-bottom 模拟），这里**不能**写 overflow:hidden，
    否则会把横向滚动条和右侧超出部分一起裁掉。 */
-[data-dsh-wb] [class*="_tableScroll_rve47"] {
+[data-dsh-wb] [class*="_tableScroll"] {
   margin: 16px 0;
   border: 1px solid var(--dsw-alias-border-l2);
   border-radius: 8px;
 }
-[data-dsh-wb] [class*="_tableScroll_rve47"] table {
+[data-dsh-wb] [class*="_tableScroll"] table {
   border-collapse: separate;
   border-spacing: 0;
 }
-[data-dsh-wb] [class*="_tableScroll_rve47"] th {
+[data-dsh-wb] [class*="_tableScroll"] th {
   background-color: var(--dsw-static-neutral-bluish-50);
   border-bottom: 1px solid var(--dsw-alias-border-l2);
   font-weight: 600;
   color: var(--dsw-alias-label-primary);
   padding: 10px 14px;
 }
-[data-dsh-wb] [class*="_tableScroll_rve47"] td {
+[data-dsh-wb] [class*="_tableScroll"] td {
   padding: 10px 14px;
   border-bottom: 1px solid var(--dsw-alias-border-l1);
 }
-[data-dsh-wb] [class*="_tableScroll_rve47"] tr:last-child td { border-bottom: 0; }
-[data-dsh-wb] [class*="_tableScroll_rve47"] th:first-child,
-[data-dsh-wb] [class*="_tableScroll_rve47"] td:first-child { padding-left: 14px; }
-[data-dsh-wb] [class*="_tableScroll_rve47"] td:last-child { padding-right: 14px; }
+[data-dsh-wb] [class*="_tableScroll"] tr:last-child td { border-bottom: 0; }
+[data-dsh-wb] [class*="_tableScroll"] th:first-child,
+[data-dsh-wb] [class*="_tableScroll"] td:first-child { padding-left: 14px; }
+[data-dsh-wb] [class*="_tableScroll"] td:last-child { padding-right: 14px; }
 /* 表格撑满圆角外框的四个角：首行上圆角、末行下圆角 */
-[data-dsh-wb] [class*="_tableScroll_rve47"] thead tr:first-child th:first-child { border-top-left-radius: 7px; }
-[data-dsh-wb] [class*="_tableScroll_rve47"] thead tr:first-child th:last-child { border-top-right-radius: 7px; }
-[data-dsh-wb] [class*="_tableScroll_rve47"] tbody tr:last-child td:first-child { border-bottom-left-radius: 7px; }
-[data-dsh-wb] [class*="_tableScroll_rve47"] tbody tr:last-child td:last-child { border-bottom-right-radius: 7px; }
+[data-dsh-wb] [class*="_tableScroll"] thead tr:first-child th:first-child { border-top-left-radius: 7px; }
+[data-dsh-wb] [class*="_tableScroll"] thead tr:first-child th:last-child { border-top-right-radius: 7px; }
+[data-dsh-wb] [class*="_tableScroll"] tbody tr:last-child td:first-child { border-bottom-left-radius: 7px; }
+[data-dsh-wb] [class*="_tableScroll"] tbody tr:last-child td:last-child { border-bottom-right-radius: 7px; }
 
 /* ============ 11. 列表 ============
    WorkBuddy 项目符号是中性灰小圆点，行间距 6px。 */
@@ -1144,8 +1147,8 @@ html[data-dsh-wb-motion="on"] :is([data-tool][data-state="running"], [data-tool]
 
 /* ============ 13. 工具卡展开态 ============
    WorkBuddy 展开体的标题是 14px，内容 13px/22px，内边距 12px 16px。 */
-[data-dsh-wb] [class*="hKdVjq_ioCard"] > *:first-child,
-[data-dsh-wb] [class*="hKdVjq_terminalBody"] > *:first-child {
+[data-dsh-wb] [class*="_ioCard"] > *:first-child,
+[data-dsh-wb] [class*="_terminalBody"] > *:first-child {
   font-size: 14px;
 }
 
@@ -1186,11 +1189,11 @@ html[data-dsh-wb-motion="on"] :is([data-tool][data-state="running"], [data-tool]
    来源：WorkBuddy /renderer/assets/automation-Osg-EzsL.css 的 .atm-task-card
 
    宿主行结构（dsh-client-ui-schedule，TaskManagerPage_module_css_default）：
-     ul.olCj9W_listRows > li > button.olCj9W_row
-       > svg.olCj9W_rowGlyph
-       + span.olCj9W_rowContent
-           > span.olCj9W_rowTitle
-           + span.olCj9W_rowSummary > span.olCj9W_metadata × 1~3
+     ul[class*="V7kTyq_listRows"] > li > button[class*="V7kTyq_row"]
+       > svg[class*="V7kTyq_rowGlyph"]
+       + span[class*="V7kTyq_rowContent"]
+           > span[class*="V7kTyq_rowTitle"]
+           + span[class*="V7kTyq_rowSummary"] > span[class*="V7kTyq_metadata"] × 1~3
              顺序（由 TaskManagerPage.jsx 决定）：
                非 active 任务：  [状态] [频率]              （1~2 段）
                active 任务：     [频率] [下次运行]           （2 段）
@@ -1204,14 +1207,14 @@ html[data-dsh-wb-motion="on"] :is([data-tool][data-state="running"], [data-tool]
         视觉上就等价于 WorkBuddy 的 __foot。 */
 
 /* 行与行之间从 2px 缝隙改成 16px，对应 WorkBuddy .atm-task-card-grid 的 gap */
-[data-dsh-wb] .olCj9W_listRows {
+[data-dsh-wb] [class*="V7kTyq_listRows"] {
   gap: 16px;
 }
 
 /* 一行 = 一张卡片：16px 圆角、20px 内边距。
    高度不强制 154px：WorkBuddy 卡片的 154px 是「名字 + 两行描述(prompt)」撑出来的，
    而 DSH 的列表行里没有描述字段，照搬定高只会空出一大块。 */
-[data-dsh-wb] .olCj9W_row {
+[data-dsh-wb] [class*="V7kTyq_row"] {
   box-sizing: border-box;
   border-radius: 16px;
   outline: 1px solid var(--wb-border);
@@ -1223,12 +1226,12 @@ html[data-dsh-wb-motion="on"] :is([data-tool][data-state="running"], [data-tool]
 }
 
 /* 选中态：WorkBuddy 卡片被点开时描边加深，底色不变（宿主用 hover 态底色，这里保留） */
-[data-dsh-wb] .olCj9W_row.olCj9W_selectedRow {
+[data-dsh-wb] [class*="V7kTyq_selectedRow"] {
   outline-color: var(--dsw-alias-border-l3);
 }
 
 /* 图标改为 WorkBuddy __foot 里的 14px 时钟观感（宿主是 16×20） */
-[data-dsh-wb] .olCj9W_rowGlyph {
+[data-dsh-wb] [class*="V7kTyq_rowGlyph"] {
   width: 16px;
   height: 16px;
   margin-top: 0;
@@ -1237,19 +1240,19 @@ html[data-dsh-wb-motion="on"] :is([data-tool][data-state="running"], [data-tool]
 }
 
 /* 内容区竖向铺满卡片高度：标题在上、元数据贴底 */
-[data-dsh-wb] .olCj9W_rowContent {
+[data-dsh-wb] [class*="V7kTyq_rowContent"] {
   gap: 0;
 }
 
 /* 标题 16px / 600，与 WorkBuddy 的 .atm-task-card__name 一致 */
-[data-dsh-wb] .olCj9W_rowTitle {
+[data-dsh-wb] [class*="V7kTyq_rowTitle"] {
   font-size: 16px;
   font-weight: 600;
   line-height: 24px;
 }
 
 /* 元数据条 = WorkBuddy 的 __foot：居中于卡片下半区，上下留白，贴底 */
-[data-dsh-wb] .olCj9W_rowSummary {
+[data-dsh-wb] [class*="V7kTyq_rowSummary"] {
   margin-top: 8px;
   padding-top: 12px;
   border-top: 1px solid var(--dsw-alias-border-l2);
@@ -1264,7 +1267,7 @@ html[data-dsh-wb-motion="on"] :is([data-tool][data-state="running"], [data-tool]
 }
 
 /* 把「下次运行」推到右边，等价于 WorkBuddy 的左排期右状态 */
-[data-dsh-wb] .olCj9W_rowSummary .olCj9W_metadata {
+[data-dsh-wb] [class*="V7kTyq_rowSummary"] [class*="V7kTyq_metadata"] {
   font-size: 14px;
   line-height: 22px;
   color: inherit;
@@ -1273,27 +1276,27 @@ html[data-dsh-wb-motion="on"] :is([data-tool][data-state="running"], [data-tool]
   text-overflow: ellipsis;
   min-width: 0;
 }
-[data-dsh-wb] .olCj9W_rowSummary .olCj9W_metadata:last-child {
+[data-dsh-wb] [class*="V7kTyq_rowSummary"] [class*="V7kTyq_metadata"]:last-child {
   margin-left: auto;
   flex: none;
   max-width: 55%;
 }
 /* 段之间的 · 分隔符：flex 布局下宿主用 ::before 加的「 · 」会紧贴，改成小间隔 */
-[data-dsh-wb] .olCj9W_rowSummary .olCj9W_metadata + .olCj9W_metadata:before {
+[data-dsh-wb] [class*="V7kTyq_rowSummary"] [class*="V7kTyq_metadata"] + [class*="V7kTyq_metadata"]:before {
   content: "";
   padding: 0;
 }
-[data-dsh-wb] .olCj9W_rowSummary .olCj9W_metadata + .olCj9W_metadata {
+[data-dsh-wb] [class*="V7kTyq_rowSummary"] [class*="V7kTyq_metadata"] + [class*="V7kTyq_metadata"] {
   position: relative;
 }
 
 /* 已结束的任务：标题降一级灰（对应 WorkBuddy --paused / --expired 的观感） */
-[data-dsh-wb] .olCj9W_endedRow .olCj9W_rowTitle {
+[data-dsh-wb] [class*="V7kTyq_endedRow"] [class*="V7kTyq_rowTitle"] {
   color: var(--dsw-alias-label-tertiary);
 }
 
 /* 列表底部留一点呼吸 */
-[data-dsh-wb] .olCj9W_listPane {
+[data-dsh-wb] [class*="V7kTyq_listPane"] {
   padding-bottom: 8px;
 }
 
@@ -1384,34 +1387,34 @@ html[data-dsh-wb-motion="on"] :is([data-tool][data-state="running"], [data-tool]
 /* ============ 20. 提示框与悬停卡片 ============
    WorkBuddy 的 tooltip：深底、12px 圆角、12px 字号。
    来源：._tooltip_38b9q_20（11px/14px）、._keys_38b9q_1（12px）、
-         ._card_bgejw_9（悬停卡 244px 宽、12px 圆角、#2C2C2E 底） */
+         [data-hovercard], [class*="_card"][class*="l6gf9"]（悬停卡 244px 宽、12px 圆角、#2C2C2E 底） */
 [data-dsh-wb] ._tooltip_38b9q_20 {
   font-size: 12px;
   line-height: 16px;
 }
 
 /* 悬停卡片圆角统一到 12px */
-[data-dsh-wb] ._card_bgejw_9 {
+[data-dsh-wb] [data-hovercard], [class*="_card"][class*="l6gf9"] {
   border-radius: 12px;
 }
 
 /* ============ 21. 菜单 ============
    宿主菜单 padding 4px、项目高度靠 padding 撑（4px 7px）。
    WorkBuddy 的上下文菜单：项目 min-height 32px、10px 圆角、悬停淡灰。
-   来源：._menu_3oazc_581 / ._menuItem_3oazc_595 / .js5r2G_item */
+   来源：[class*="_menu"][class*="123xe"] / [class*="_menuItem"][class*="123xe"] / [role="menuitem"], [role="option"] */
 
-[data-dsh-wb] ._menu_3oazc_581 {
+[data-dsh-wb] [class*="_menu"][class*="123xe"] {
   border-radius: 10px;
   padding: 4px;
 }
 
-[data-dsh-wb] ._menuItem_3oazc_595 {
+[data-dsh-wb] [class*="_menuItem"][class*="123xe"] {
   min-height: 32px;
   padding: 6px 10px;
   border-radius: 6px;
 }
 
-[data-dsh-wb] .js5r2G_item {
+[data-dsh-wb] [role="menuitem"], [role="option"] {
   min-height: 32px;
   padding: 6px 10px;
   border-radius: 6px;
@@ -1425,7 +1428,7 @@ html[data-dsh-wb-motion="on"] :is([data-tool][data-state="running"], [data-tool]
 }
 /* ============ 23. 对话栏宽度（P0）============
    WorkBuddy 的对话栏是固定 848px，窗口宽于 1681px 时提到 1008px。
-   宿主 .an3WzG_body 的 --dsh-chat-content-width 有三级来源：
+   宿主 [data-conversation-region="chat"] 的 --dsh-chat-content-width 有三级来源：
      1. var(--dsh-chat-user-width)：用户拖拽宽度手柄时 JS 写进内联样式
      2. clamp(680px, 列宽*0.64, 920px)：没拖过时的默认值
    我们在 2 上做文章：给 fallback 换成分档常量。
@@ -1433,17 +1436,17 @@ html[data-dsh-wb-motion="on"] :is([data-tool][data-state="running"], [data-tool]
 
    绝对不要给 [data-conversation-scroll] 加 max-width —— 它是满宽滚动容器，
    缩它会连可滚动区域一起缩窄（0.2.0 就是这么把对话区弄小的）。 */
-[data-dsh-wb] .an3WzG_body {
+[data-dsh-wb] [data-conversation-region="chat"] {
   --dsh-chat-content-width: var(--dsh-chat-user-width, 848px);
   --dsh-composer-card-max-width: calc(var(--dsh-chat-content-width) + 32px);
 }
 @media (min-width: 1681px) {
-  [data-dsh-wb] .an3WzG_body { --dsh-chat-content-width: var(--dsh-chat-user-width, 1008px); }
+  [data-dsh-wb] [data-conversation-region="chat"] { --dsh-chat-content-width: var(--dsh-chat-user-width, 1008px); }
 }
 /* 窄窗口下 848px 会把两侧留白挤没，退回宿主的流式算式：
    列宽 * .86，夹在 560px 到 848px 之间。 */
 @media (max-width: 1080px) {
-  [data-dsh-wb] .an3WzG_body {
+  [data-dsh-wb] [data-conversation-region="chat"] {
     --dsh-chat-content-width: var(--dsh-chat-user-width, clamp(560px, calc(var(--dsh-conversation-column-width, 0px) * .86), 848px));
   }
 }
@@ -1455,13 +1458,13 @@ html[data-dsh-wb-motion="on"] :is([data-tool][data-state="running"], [data-tool]
    差得不多，只把左右对齐到 10px、点号按钮留 6px 呼吸空间。 */
 [data-dsh-wb] [data-composer-card] { padding-top: 8px; }
 [data-dsh-wb] [data-composer-input] { padding: 4px 8px 0 14px; min-height: 36px; }
-[data-dsh-wb] [class*="GRgSLq_row"] { padding: 2px 10px 8px; gap: 10px; }
+[data-dsh-wb] [class*="QV5bUW_row"] { padding: 2px 10px 8px; gap: 10px; }
 /* 输入区最大高度 336px（宿主值），这里不改，只确保内滚动条用我们的细模式 */
 
 /* ============ 25. 工具卡展开态高度上限（P0）============
    WorkBuddy 展开体 320px 封顶；宿主 .hKdVjq_bodyScroll 是 260px。
    取 320px，并保证它跟着光标/字号一起缩放不出格。 */
-[data-dsh-wb] [class*="hKdVjq_bodyScroll"] { max-height: 320px; }
+[data-dsh-wb] [class*="_bodyScroll"] { max-height: 320px; }
 
 /* ============ 26. 边角浮层统一（仅浅色；暗色沿用宿主）============
    滚动条：宿主所有滚动容器从 --dsw-alias-scrollbar-* 取色，重绑四个别名即可全局生效，
@@ -2073,8 +2076,8 @@ html[data-dsh-wb] [data-row-key^="session:"]:has([data-state="warning"]) .dsh-wb
 .dsh-wb-perch:focus-visible { outline: 2px solid var(--wb-control-on); outline-offset: 2px; }
 /* 悬浮/聚焦时播一次第 4 行「挥手」（4 帧，与 Codex 原生宠物一致）；
    72px 宽对应单元格 72×78，行 3 的纵向偏移固定 -234px。 */
-html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch:hover,
-html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch:focus-visible {
+html[data-dsh-wb-pet="on"] [data-conversation-region="composer"] .dsh-wb-perch:hover,
+html[data-dsh-wb-pet="on"] [data-conversation-region="composer"] .dsh-wb-perch:focus-visible {
   animation: dsh-wb-perch-wave .7s steps(4, end) 1;
 }
 @keyframes dsh-wb-perch-wave {
@@ -2083,7 +2086,7 @@ html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch:focus-visible {
 }
 /* 发送消息时蹦一下（第 5 行跳跃，8 帧；行 4 偏移 -312px）。
    类名由 installPetHooks 的点击委托加上，animationend 自摘。 */
-html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch.is-hop {
+html[data-dsh-wb-pet="on"] [data-conversation-region="composer"] .dsh-wb-perch.is-hop {
   animation: dsh-wb-perch-hop .9s steps(8, end) 1;
 }
 @keyframes dsh-wb-perch-hop {
@@ -2091,10 +2094,10 @@ html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch.is-hop {
   to { background-position: -576px -312px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch:hover,
-  html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch:focus-visible { animation: none; }
+  html[data-dsh-wb-pet="on"] [data-conversation-region="composer"] .dsh-wb-perch:hover,
+  html[data-dsh-wb-pet="on"] [data-conversation-region="composer"] .dsh-wb-perch:focus-visible { animation: none; }
 }
-html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch { display: block; }
+html[data-dsh-wb-pet="on"] [data-conversation-region="composer"] .dsh-wb-perch { display: block; }
 
 
 /* ============ 33. 模型品牌图标 ============
@@ -2149,21 +2152,21 @@ html[data-dsh-wb] [data-model-id*="perplexity" i][data-provider-id], html[data-d
    按钮无任何属性）、转圈（sendingSpinner，按钮挂 data-sending）、重试三角（continueIcon）都让出。
    工具行图标取自 WorkBuddy 安装包的 lucide chunk；发送钮是 WorkBuddy 主输入框的 SendCircleIcon（32 视框圆形
    镂空纸飞机，src-CFSfr0CS.js），只取镂空的飞机路径、裁掉外圈圆。开关见 applyIconsGate()。 */
-html[data-dsh-wb-icons="on"] :is([data-variant="bash"], [data-variant="read"], [data-variant="write"], [data-variant="edit"], [data-variant="search"], [data-variant="code"], [data-variant="others"], [data-tool="web_search"], [data-tool="web_fetch"]) [class*="hKdVjq_leading"] svg,
-html[data-dsh-wb-icons="on"] [class*="GRgSLq_primary"] svg:not([class]):not(:has(rect)),
+html[data-dsh-wb-icons="on"] :is([data-variant="bash"], [data-variant="read"], [data-variant="write"], [data-variant="edit"], [data-variant="search"], [data-variant="code"], [data-variant="others"], [data-tool="web_search"], [data-tool="web_fetch"]) [class*="_leading"] svg,
+html[data-dsh-wb-icons="on"] [class*="_primary"][class*="QV5bUW"] svg:not([class]):not(:has(rect)),
 html[data-dsh-wb-icons="on"] [data-sidebar-opener] + button svg {
   background-color: currentColor;
   -webkit-mask: var(--dsh-wb-tool-icon) center / contain no-repeat;
   mask: var(--dsh-wb-tool-icon) center / contain no-repeat;
 }
-html[data-dsh-wb-icons="on"] [data-variant="bash"] [class*="hKdVjq_leading"] svg { --dsh-wb-tool-icon: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Im03IDExIDItMi0yLTIiLz48cGF0aCBkPSJNMTEgMTNoNCIvPjxyZWN0IHdpZHRoPSIxOCIgaGVpZ2h0PSIxOCIgeD0iMyIgeT0iMyIgcng9IjIiIHJ5PSIyIi8+PC9zdmc+"); }
-html[data-dsh-wb-icons="on"] [data-variant="read"] [class*="hKdVjq_leading"] svg { --dsh-wb-tool-icon: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik02IDIyYTIgMiAwIDAgMS0yLTJWNGEyIDIgMCAwIDEgMi0yaDhhMi40IDIuNCAwIDAgMSAxLjcwNC43MDZsMy41ODggMy41ODhBMi40IDIuNCAwIDAgMSAyMCA4djEyYTIgMiAwIDAgMS0yIDJ6Ii8+PHBhdGggZD0iTTE0IDJ2NWExIDEgMCAwIDAgMSAxaDUiLz48cGF0aCBkPSJNMTAgOUg4Ii8+PHBhdGggZD0iTTE2IDEzSDgiLz48cGF0aCBkPSJNMTYgMTdIOCIvPjwvc3ZnPg=="); }
-html[data-dsh-wb-icons="on"] :is([data-variant="write"], [data-variant="edit"]) [class*="hKdVjq_leading"] svg { --dsh-wb-tool-icon: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik0xMi42NTkgMjJIMThhMiAyIDAgMCAwIDItMlY4YTIuNCAyLjQgMCAwIDAtLjcwNi0xLjcwNmwtMy41ODgtMy41ODhBMi40IDIuNCAwIDAgMCAxNCAySDZhMiAyIDAgMCAwLTIgMnY5LjM0Ii8+PHBhdGggZD0iTTE0IDJ2NWExIDEgMCAwIDAgMSAxaDUiLz48cGF0aCBkPSJNMTAuMzc4IDEyLjYyMmExIDEgMCAwIDEgMyAzLjAwM0w4LjM2IDIwLjYzN2EyIDIgMCAwIDEtLjg1NC41MDZsLTIuODY3LjgzN2EuNS41IDAgMCAxLS42Mi0uNjJsLjgzNi0yLjg2OWEyIDIgMCAwIDEgLjUwNi0uODUzeiIvPjwvc3ZnPg=="); }
-html[data-dsh-wb-icons="on"] [data-variant="search"] [class*="hKdVjq_leading"] svg { --dsh-wb-tool-icon: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Im0yMSAyMS00LjM0LTQuMzQiLz48Y2lyY2xlIGN4PSIxMSIgY3k9IjExIiByPSI4Ii8+PC9zdmc+"); }
-html[data-dsh-wb-icons="on"] [data-variant="code"] [class*="hKdVjq_leading"] svg { --dsh-wb-tool-icon: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik0xMiAxOWg4Ii8+PHBhdGggZD0ibTQgMTcgNi02LTYtNiIvPjwvc3ZnPg=="); }
-html[data-dsh-wb-icons="on"] [data-variant="others"] [class*="hKdVjq_leading"] svg { --dsh-wb-tool-icon: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik0xMyA1aDgiLz48cGF0aCBkPSJNMTMgMTJoOCIvPjxwYXRoIGQ9Ik0xMyAxOWg4Ii8+PHBhdGggZD0ibTMgMTcgMiAyIDQtNCIvPjxyZWN0IHg9IjMiIHk9IjQiIHdpZHRoPSI2IiBoZWlnaHQ9IjYiIHJ4PSIxIi8+PC9zdmc+"); }
-html[data-dsh-wb-icons="on"] :is([data-tool="web_search"], [data-tool="web_fetch"]) [class*="hKdVjq_leading"] svg { --dsh-wb-tool-icon: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxjaXJjbGUgY3g9IjEyIiBjeT0iMTIiIHI9IjEwIi8+PHBhdGggZD0iTTEyIDJhMTQuNSAxNC41IDAgMCAwIDAgMjAgMTQuNSAxNC41IDAgMCAwIDAtMjAiLz48cGF0aCBkPSJNMiAxMmgyMCIvPjwvc3ZnPg=="); }
-html[data-dsh-wb-icons="on"] [class*="GRgSLq_primary"] svg:not([class]):not(:has(rect)) { --dsh-wb-tool-icon: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjggNyAxNiAxNiI+PHBhdGggZmlsbD0iYmxhY2siIGQ9Ik0xNiAxOS4yMTA0QzE1LjU1MjkgMTkuMjEwNCAxNS4xMzQyIDE5LjQwNzQgMTQuMjk2OCAxOS44MDE1TDEyLjkzNjkgMjAuNDQxNUMxMi42NzY4IDIwLjU2MzkgMTIuNDI4MyAyMC42ODM1IDEyLjE5MTUgMjAuNzk3NUMxMC42Mzc1IDIxLjU0NTYgOS41ODggMjIuMDUwOCA5LjA2ODYgMjEuNTA1N0M4LjU0OTMgMjAuOTYwNSA5LjEwNDggMTkuOTM2NyA5LjkyNzMgMTguNDIwOEMxMC4wNTI3IDE4LjE4OTggMTAuMTg0MiAxNy45NDc0IDEwLjMxOTEgMTcuNjkzNUwxNC4yMzM4IDEwLjMyNDdDMTQuMzEzNyAxMC4xNzQzIDE0LjM4OTEgMTAuMDMgMTQuNDYxIDkuODkyNUMxNS4wMzE1IDguODAxOCAxNS4zODIxIDguMTMxNSAxNiA4LjEzMTVDMTYuNjE3OSA4LjEzMTUgMTYuOTY4NSA4LjgwMTggMTcuNTM5IDkuODkyNUMxNy42MTA5IDEwLjAzIDE3LjY4NjMgMTAuMTc0MyAxNy43NjYyIDEwLjMyNDdMMjEuNjgwOSAxNy42OTM1QzIxLjgxNTggMTcuOTQ3NCAyMS45NDczIDE4LjE4OTggMjIuMDcyNyAxOC40MjA4QzIyLjg5NTIgMTkuOTM2NyAyMy40NTA3IDIwLjk2MDUgMjIuOTMxNCAyMS41MDU3QzIyLjQxMiAyMi4wNTA4IDIxLjM2MjUgMjEuNTQ1NiAxOS44MDg1IDIwLjc5NzVDMTkuNTcxNyAyMC42ODM1IDE5LjMyMzIgMjAuNTYzOSAxOS4wNjMxIDIwLjQ0MTVMMTcuNzAzMiAxOS44MDE1QzE2Ljg2NTggMTkuNDA3NCAxNi40NDcxIDE5LjIxMDQgMTYgMTkuMjEwNFoiLz48L3N2Zz4="); }
+html[data-dsh-wb-icons="on"] [data-variant="bash"] [class*="_leading"] svg { --dsh-wb-tool-icon: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Im03IDExIDItMi0yLTIiLz48cGF0aCBkPSJNMTEgMTNoNCIvPjxyZWN0IHdpZHRoPSIxOCIgaGVpZ2h0PSIxOCIgeD0iMyIgeT0iMyIgcng9IjIiIHJ5PSIyIi8+PC9zdmc+"); }
+html[data-dsh-wb-icons="on"] [data-variant="read"] [class*="_leading"] svg { --dsh-wb-tool-icon: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik02IDIyYTIgMiAwIDAgMS0yLTJWNGEyIDIgMCAwIDEgMi0yaDhhMi40IDIuNCAwIDAgMSAxLjcwNC43MDZsMy41ODggMy41ODhBMi40IDIuNCAwIDAgMSAyMCA4djEyYTIgMiAwIDAgMS0yIDJ6Ii8+PHBhdGggZD0iTTE0IDJ2NWExIDEgMCAwIDAgMSAxaDUiLz48cGF0aCBkPSJNMTAgOUg4Ii8+PHBhdGggZD0iTTE2IDEzSDgiLz48cGF0aCBkPSJNMTYgMTdIOCIvPjwvc3ZnPg=="); }
+html[data-dsh-wb-icons="on"] :is([data-variant="write"], [data-variant="edit"]) [class*="_leading"] svg { --dsh-wb-tool-icon: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik0xMi42NTkgMjJIMThhMiAyIDAgMCAwIDItMlY4YTIuNCAyLjQgMCAwIDAtLjcwNi0xLjcwNmwtMy41ODgtMy41ODhBMi40IDIuNCAwIDAgMCAxNCAySDZhMiAyIDAgMCAwLTIgMnY5LjM0Ii8+PHBhdGggZD0iTTE0IDJ2NWExIDEgMCAwIDAgMSAxaDUiLz48cGF0aCBkPSJNMTAuMzc4IDEyLjYyMmExIDEgMCAwIDEgMyAzLjAwM0w4LjM2IDIwLjYzN2EyIDIgMCAwIDEtLjg1NC41MDZsLTIuODY3LjgzN2EuNS41IDAgMCAxLS42Mi0uNjJsLjgzNi0yLjg2OWEyIDIgMCAwIDEgLjUwNi0uODUzeiIvPjwvc3ZnPg=="); }
+html[data-dsh-wb-icons="on"] [data-variant="search"] [class*="_leading"] svg { --dsh-wb-tool-icon: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Im0yMSAyMS00LjM0LTQuMzQiLz48Y2lyY2xlIGN4PSIxMSIgY3k9IjExIiByPSI4Ii8+PC9zdmc+"); }
+html[data-dsh-wb-icons="on"] [data-variant="code"] [class*="_leading"] svg { --dsh-wb-tool-icon: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik0xMiAxOWg4Ii8+PHBhdGggZD0ibTQgMTcgNi02LTYtNiIvPjwvc3ZnPg=="); }
+html[data-dsh-wb-icons="on"] [data-variant="others"] [class*="_leading"] svg { --dsh-wb-tool-icon: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik0xMyA1aDgiLz48cGF0aCBkPSJNMTMgMTJoOCIvPjxwYXRoIGQ9Ik0xMyAxOWg4Ii8+PHBhdGggZD0ibTMgMTcgMiAyIDQtNCIvPjxyZWN0IHg9IjMiIHk9IjQiIHdpZHRoPSI2IiBoZWlnaHQ9IjYiIHJ4PSIxIi8+PC9zdmc+"); }
+html[data-dsh-wb-icons="on"] :is([data-tool="web_search"], [data-tool="web_fetch"]) [class*="_leading"] svg { --dsh-wb-tool-icon: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxjaXJjbGUgY3g9IjEyIiBjeT0iMTIiIHI9IjEwIi8+PHBhdGggZD0iTTEyIDJhMTQuNSAxNC41IDAgMCAwIDAgMjAgMTQuNSAxNC41IDAgMCAwIDAtMjAiLz48cGF0aCBkPSJNMiAxMmgyMCIvPjwvc3ZnPg=="); }
+html[data-dsh-wb-icons="on"] [class*="_primary"][class*="QV5bUW"] svg:not([class]):not(:has(rect)) { --dsh-wb-tool-icon: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjggNyAxNiAxNiI+PHBhdGggZmlsbD0iYmxhY2siIGQ9Ik0xNiAxOS4yMTA0QzE1LjU1MjkgMTkuMjEwNCAxNS4xMzQyIDE5LjQwNzQgMTQuMjk2OCAxOS44MDE1TDEyLjkzNjkgMjAuNDQxNUMxMi42NzY4IDIwLjU2MzkgMTIuNDI4MyAyMC42ODM1IDEyLjE5MTUgMjAuNzk3NUMxMC42Mzc1IDIxLjU0NTYgOS41ODggMjIuMDUwOCA5LjA2ODYgMjEuNTA1N0M4LjU0OTMgMjAuOTYwNSA5LjEwNDggMTkuOTM2NyA5LjkyNzMgMTguNDIwOEMxMC4wNTI3IDE4LjE4OTggMTAuMTg0MiAxNy45NDc0IDEwLjMxOTEgMTcuNjkzNUwxNC4yMzM4IDEwLjMyNDdDMTQuMzEzNyAxMC4xNzQzIDE0LjM4OTEgMTAuMDMgMTQuNDYxIDkuODkyNUMxNS4wMzE1IDguODAxOCAxNS4zODIxIDguMTMxNSAxNiA4LjEzMTVDMTYuNjE3OSA4LjEzMTUgMTYuOTY4NSA4LjgwMTggMTcuNTM5IDkuODkyNUMxNy42MTA5IDEwLjAzIDE3LjY4NjMgMTAuMTc0MyAxNy43NjYyIDEwLjMyNDdMMjEuNjgwOSAxNy42OTM1QzIxLjgxNTggMTcuOTQ3NCAyMS45NDczIDE4LjE4OTggMjIuMDcyNyAxOC40MjA4QzIyLjg5NTIgMTkuOTM2NyAyMy40NTA3IDIwLjk2MDUgMjIuOTMxNCAyMS41MDU3QzIyLjQxMiAyMi4wNTA4IDIxLjM2MjUgMjEuNTQ1NiAxOS44MDg1IDIwLjc5NzVDMTkuNTcxNyAyMC42ODM1IDE5LjMyMzIgMjAuNTYzOSAxOS4wNjMxIDIwLjQ0MTVMMTcuNzAzMiAxOS44MDE1QzE2Ljg2NTggMTkuNDA3NCAxNi40NDcxIDE5LjIxMDQgMTYgMTkuMjEwNFoiLz48L3N2Zz4="); }
 html[data-dsh-wb-icons="on"] [data-sidebar-opener] + button svg { --dsh-wb-tool-icon: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik0xMiAzSDVhMiAyIDAgMCAwLTIgMnYxNGEyIDIgMCAwIDAgMiAyaDE0YTIgMiAwIDAgMCAyLTJ2LTciLz48cGF0aCBkPSJNMTguMzc1IDIuNjI1YTEgMSAwIDAgMSAzIDNsLTkuMDEzIDkuMDE0YTIgMiAwIDAgMS0uODUzLjUwNWwtMi44NzMuODRhLjUuNSAwIDAgMS0uNjItLjYybC44NC0yLjg3M2EyIDIgMCAwIDEgLjUwNi0uODUyeiIvPjwvc3ZnPg=="); }
 /* ============ 35. 弹层菜单 / 消息操作条 / 代码块工具条 ============
    菜单壳（共享 Menu 模块）与消息操作条都已吃 --dsw-alias-* 令牌，
@@ -2370,6 +2373,17 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
       }
     }
 
+    /** 侧栏定位：优先稳定 data-* 属性，再退到结构后缀（不吃 hash）。
+     *  data-sidebar-scrollport / data-sidebar-list-area / data-sidebar-toggle
+     *  都是宿主文档里承诺给集成方的稳定标记；后缀通配只作兜底。 */
+    const SIDEBAR_PROBE = [
+      '[data-sidebar-scrollport]',
+      '[data-sidebar-list-area]',
+      '[data-sidebar-toggle]',
+      '[class*="_panelRow"]',
+      '[class*="_panelEntry"]',
+    ].join(', ')
+
     /** 适配漂移信号：宿主升级改了类名时 probe() 把它置真，
      *  会话头胶囊与设置页「适配状态」行订阅它变黄——把静默失效变成一眼可见。 */
     const DRIFT = { active: false, listeners: new Set() }
@@ -2383,7 +2397,9 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
     }
 
     /**
-     * 侧栏探测：.wtg9ga_* 命中才给 <html> 挂 data-dsh-wb，否则整个结构层不生效。
+     * 侧栏探测：命中侧栏节点才给 <html> 挂 data-dsh-wb，否则整个结构层不生效。
+     * 宿主是 CSS Module，class 名带构建 hash（旧版 wtg9ga_*，2.0.24 起 OgAdAW_*），
+     * 每次宿主升级都会变。所以按「稳定属性 + 结构后缀」探测，不吃死 hash。
      * 这样 DSH 升级改名时，最坏结果是「只剩配色和字体」，而不是留下半套错位样式。
      */
     function probe() {
@@ -2399,7 +2415,7 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
       }
 
       const check = () => {
-        if (document.querySelector('.wtg9ga_panelRow, .wtg9ga_root') === null) return false
+        if (document.querySelector(SIDEBAR_PROBE) === null) return false
         root.setAttribute('data-dsh-wb', '')
         setDrift(false)
         stop()
@@ -2425,7 +2441,7 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
       }
 
       console.info(
-        '[dsh-workbuddy-theme] 尚未找到 DSH 侧栏节点（.wtg9ga_*）。' +
+        '[dsh-workbuddy-theme] 尚未找到 DSH 侧栏节点（' + SIDEBAR_PROBE + '）。' +
         '配色与字体会立即生效，侧栏与输入卡的结构细节等侧栏挂载后再启用；' +
         '若长时间无效，说明 DSH 已升级，请查看插件是否有新版本。',
       )
@@ -2863,13 +2879,13 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
       }
     }
 
-    /** 发送消息时让浮宠蹦一下：点击委托到发送钮（GRgSLq_primary），
+    /** 发送消息时让浮宠蹦一下：点击委托到发送钮（宿主 InputBar 的 primary 类），
      *  给输入卡右上角的 .dsh-wb-perch 加 is-hop 类播第 5 行跳跃帧，
      *  animationend 自摘；新会话首屏之后 perch 会随 hero 卸载，届时空转。 */
     function installPetHooks() {
       const onClick = (event) => {
         const target = event.target instanceof Element ? event.target : null
-        if (target === null || target.closest('[class*="GRgSLq_primary"]') === null) return
+        if (target === null || target.closest('[class*="_primary"][class*="QV5bUW"]') === null) return
         if (!petEnabled()) return
         const perch = document.querySelector('.dsh-wb-perch')
         if (perch === null) return
@@ -3097,6 +3113,10 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
         )
       }
 
+      /** 预览用的开关复刻件：复用宿主开关的类名以拿到同样的轨道/滑块尺寸，
+       *  但它是真能点的 —— 点击切换自身状态，用来验证主题对开关的影响。
+       *  className 走「模块 hash + 结构后缀」双段（不吃死 hash），
+       *  宿主换 hash 时最多样式回退，不会连按钮一起失效。 */
       function SwitchReplica(props) {
         return h('button', {
           type: 'button',
@@ -4389,7 +4409,9 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
     }
 
     function findSettingsTrigger() {
-      const sidebar = document.querySelector('.wtg9ga_root')
+      const sidebar = document.querySelector(
+        '[data-sidebar-scrollport], [class*="_panelRow"], [class*="_panelEntry"]',
+      )?.closest('[class*="_root"]') ?? null
       const scope = sidebar ?? document
       let dialog = null
       for (const button of scope.querySelectorAll('button[aria-haspopup="dialog"][aria-expanded="false"]')) {
