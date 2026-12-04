@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>WorkBuddy 暗色皮 · 对照</title>
+<style>
+  :root { --font-ui: "HarmonyOS Sans SC", "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #e8eaed; color: #1f2329; font-family: var(--font-ui); }
+  body { padding: 36px 0 64px; }
+  .page-title { width: 1200px; margin: 0 auto 6px; font-size: 20px; font-weight: 650; }
+  .page-sub { width: 1200px; margin: 0 auto 20px; font-size: 13px; color: #646a73; line-height: 1.7; }
+  .page-sub b { color: #1f2329; }
+
+  .label-row { width: 1200px; margin: 0 auto 8px; display: flex; align-items: baseline; gap: 10px; }
+  .chip { width: 22px; height: 22px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; }
+  .chip.a { background: #e7e9ee; color: #3f4550; }
+  .chip.b { background: #d9f7ee; color: #07856a; }
+  .label-row b { font-size: 14px; font-weight: 600; }
+  .label-row span { font-size: 12px; color: #8f959e; }
+
+  .stage { position: relative; width: 1200px; height: 600px; margin: 0 auto 26px; border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; font-size: 13px; box-shadow: 0 20px 50px rgba(15,23,42,.22); }
+  .stage.a {
+    --c-bg: #151517; --c-sidebar: #1b1b1c; --c-layer1: #232324; --c-layer2: #2c2c2e; --c-code: #232324;
+    --c-border: rgba(255,255,255,.06); --c-border-strong: rgba(255,255,255,.12);
+    --c-text: #f9fafb; --c-text2: #cfd3d6; --c-text3: #adb2b8; --c-dim: #696e74;
+    --c-bubble: #2c2c2e; --c-send: #f9fafb; --c-send-fg: #151517; --c-brand: #4176e6; --c-hover: rgba(255,255,255,.06);
+    --k: #ff7b72; --s: #a5d6ff; --n: #79c0ff; --f: #d2a8ff; --cm: #8b949e;
+  }
+  .stage.b {
+    --c-bg: #141414; --c-sidebar: #1a1b1e; --c-layer1: #1a1b1e; --c-layer2: #242629; --c-code: #141518;
+    --c-border: #2a2c31; --c-border-strong: #34373d;
+    --c-text: #ffffffeb; --c-text2: #ffffffa6; --c-text3: #ffffff73; --c-dim: #ffffff40;
+    --c-bubble: #ffffff1a; --c-send: #3dd9b6; --c-send-fg: #062e26; --c-brand: #3dd9b6; --c-hover: #ffffff0f;
+    --k: #79c0ff; --s: #a5d6ff; --n: #ffa657; --f: #d2a8ff; --cm: #8b949e;
+  }
+  .stage { background: var(--c-bg); color: var(--c-text); }
+
+  .tb { height: 42px; flex: none; display: flex; align-items: center; gap: 10px; padding: 0 14px; background: var(--c-layer1); border-bottom: 1px solid var(--c-border); }
+  .dots { display: flex; gap: 6px; }
+  .dots i { width: 10px; height: 10px; border-radius: 50%; background: var(--c-border-strong); }
+  .tb-title { font-size: 12px; color: var(--c-text3); }
+  .tb-right { margin-left: auto; color: var(--c-text3); font-size: 12px; }
+
+  .body { flex: 1; display: flex; min-height: 0; }
+  .sb { width: 228px; flex: none; background: var(--c-sidebar); border-right: 1px solid var(--c-border); padding: 12px 8px; }
+  .sb-head { display: flex; justify-content: space-between; align-items: center; padding: 0 8px 10px; font-size: 12.5px; color: var(--c-text2); font-weight: 600; }
+  .sb-head em { font-style: normal; width: 24px; height: 24px; border-radius: 6px; background: var(--c-layer2); color: var(--c-text2); display: grid; place-items: center; font-size: 14px; }
+  .row { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 9px; border-radius: 7px; color: var(--c-text2); font-size: 12.5px; white-space: nowrap; overflow: hidden; }
+  .row.on { background: var(--c-layer2); color: var(--c-text); }
+  .row i { width: 6px; height: 6px; border-radius: 50%; background: var(--c-brand); flex: none; }
+  .row.off i { background: var(--c-dim); }
+  .row span { overflow: hidden; text-overflow: ellipsis; }
+
+  .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .chat { flex: 1; overflow: hidden; padding: 26px 0 0; }
+  .col { width: 680px; margin: 0 auto; }
+  .u-row { display: flex; justify-content: flex-end; margin-bottom: 22px; }
+  .u-bubble { max-width: 400px; background: var(--c-bubble); border-radius: 12px; padding: 9px 13px; font-size: 14px; line-height: 1.65; }
+  .a-text { font-size: 14px; line-height: 1.75; color: var(--c-text); }
+  .a-text p { margin: 0 0 10px; }
+  code.inl { background: var(--c-layer2); border-radius: 4px; padding: 1px 5px; font-family: Consolas, monospace; font-size: 12.5px; color: var(--c-text); }
+  .code { margin: 12px 0 16px; background: var(--c-code); border: 1px solid var(--c-border); border-radius: 8px; padding: 12px 14px; font-family: Consolas, monospace; font-size: 12.5px; line-height: 1.75; color: var(--c-text2); overflow: hidden; }
+  .code .k { color: var(--k); } .code .s { color: var(--s); } .code .n { color: var(--n); } .code .f { color: var(--f); } .code .cm { color: var(--cm); font-style: italic; }
+  .tool { display: flex; align-items: center; gap: 10px; background: var(--c-layer1); border: 1px solid var(--c-border); border-radius: 8px; padding: 10px 14px; margin-bottom: 14px; }
+  .tool .ic { width: 26px; height: 26px; border-radius: 6px; background: var(--c-layer2); display: grid; place-items: center; color: var(--c-text2); font-size: 12px; }
+  .tool b { font-size: 13px; font-weight: 500; }
+  .tool span { font-size: 12px; color: var(--c-text3); margin-left: 8px; }
+  .tool .ok { margin-left: auto; font-size: 11.5px; color: var(--c-brand); }
+  .tail { display: flex; gap: 10px; align-items: center; font-size: 11.5px; color: var(--c-text3); }
+
+  .comp-wrap { flex: none; padding: 10px 26px 20px; }
+  .comp { width: 680px; margin: 0 auto; background: var(--c-layer1); border: 1px solid var(--c-border-strong); border-radius: 20px; padding: 12px 14px 10px; }
+  .comp .ph { color: var(--c-dim); font-size: 13.5px; padding-bottom: 24px; }
+  .comp .r { display: flex; align-items: center; gap: 9px; }
+  .comp .tag { font-size: 11.5px; color: var(--c-text2); background: var(--c-layer2); border-radius: 999px; padding: 5px 9px; }
+  .send { margin-left: auto; width: 30px; height: 30px; border-radius: 50%; background: var(--c-send); color: var(--c-send-fg); display: grid; place-items: center; font-size: 15px; }
+
+  .swatches { width: 1200px; margin: 0 auto 30px; display: grid; grid-template-columns: 120px 1fr 1fr; gap: 0; font-size: 12px; }
+  .swatches .h { display: contents; }
+  .swatches > div { padding: 6px 10px; border-bottom: 1px solid rgba(0,0,0,.06); color: #646a73; }
+  .swatches .nm { color: #1f2329; font-weight: 500; }
+  .sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -2px; box-shadow: inset 0 0 0 1px rgba(0,0,0,.12); }
+</style>
+</head>
+<body>
+  <div class="page-title">WorkBuddy 暗色皮 · 对照</div>
+  <div class="page-sub"><b>A = 宿主默认深色</b>（现在切深色就是这个）；<b>B = 套 WorkBuddy 暗色令牌后</b>。同一个界面、同一套 DOM，只换令牌：底色更暖、层次用实色分层、文字用透明白阶梯、品牌色提到 <b>#3dd9b6</b>、代码语法切 WB 暗色盘（keyword 由红转蓝）。</div>
+
+  <div class="label-row"><span class="chip a">A</span><b>宿主默认深色</b><span>DSH 原生令牌 · 不做任何覆盖</span></div>
+  <section class="stage a" id="stage-a"></section>
+
+  <div class="label-row"><span class="chip b">B</span><b>WorkBuddy 暗色皮</b><span>WB 暗色令牌映射到同一套语义令牌</span></div>
+  <section class="stage b" id="stage-b"></section>
+
+  <div class="swatches">
+    <div class="nm">底色 canvas</div>
+    <div><span class="sw" style="background:#151517"></span>#151517</div>
+    <div><span class="sw" style="background:#141414"></span>#141414</div>
+    <div class="nm">侧栏</div>
+    <div><span class="sw" style="background:#1b1b1c"></span>#1b1b1c</div>
+    <div><span class="sw" style="background:#1a1b1e"></span>#1a1b1e</div>
+    <div class="nm">卡片 / 输入框</div>
+    <div><span class="sw" style="background:#232324"></span>#232324</div>
+    <div><span class="sw" style="background:#242629"></span>#242629</div>
+    <div class="nm">用户气泡</div>
+    <div><span class="sw" style="background:#2c2c2e"></span>#2c2c2e</div>
+    <div><span class="sw" style="background:#ffffff1a"></span>#ffffff1a</div>
+    <div class="nm">描边</div>
+    <div><span class="sw" style="background:rgba(255,255,255,.12)"></span>white 12%</div>
+    <div><span class="sw" style="background:#34373d"></span>#34373d</div>
+    <div class="nm">品牌 / 发送钮</div>
+    <div><span class="sw" style="background:#f9fafb"></span>白钮（宿主）</div>
+    <div><span class="sw" style="background:#3dd9b6"></span>#3dd9b6</div>
+  </div>
+<script>
+function view() {
+  return [
+    '<div class="tb">',
+    '  <div class="dots"><i></i><i></i><i></i></div>',
+    '  <div class="tb-title">DSH · 修一下登录页的接口报错</div>',
+    '  <div class="tb-right">↗ 　⋯</div>',
+    '</div>',
+    '<div class="body">',
+    '  <aside class="sb">',
+    '    <div class="sb-head">会话 <em>＋</em></div>',
+    '    <div class="row on"><i></i><span>修一下登录页的接口报错</span></div>',
+    '    <div class="row off"><i></i><span>整理本周的需求文档</span></div>',
+    '    <div class="row off"><i></i><span>给插件加一个配置项</span></div>',
+    '    <div class="row off"><i></i><span>排查打包体积</span></div>',
+    '  </aside>',
+    '  <main class="main">',
+    '    <div class="chat"><div class="col">',
+    '      <div class="u-row"><div class="u-bubble">帮我看下登录页这个 422 报错，顺便看看错在哪</div></div>',
+    '      <div class="a-text"><p>422 是请求头少了 <code class="inl">X-Workspace-Id</code>，服务端在入口就拒掉了。</p></div>',
+    '      <div class="code">',
+    '        <span class="k">const</span> <span class="f">login</span> = (payload) =&gt; {<br>',
+    '        &nbsp;&nbsp;<span class="k">if</span> (!headers[<span class="s">"X-Workspace-Id"</span>]) <span class="k">throw</span> <span class="k">new</span> <span class="f">Error</span>(<span class="s">"422 missing workspace"</span>);<br>',
+    '        &nbsp;&nbsp;<span class="cm">// 并发高时还会偶发 429</span><br>',
+    '        &nbsp;&nbsp;<span class="k">return</span> <span class="f">post</span>(<span class="s">"/api/login"</span>, payload);<br>',
+    '        };',
+    '      </div>',
+    '      <div class="tool"><div class="ic">⌘</div><div><b>Bash</b><span>npm run dev</span></div><div class="ok">完成 · 2.1s</div></div>',
+    '      <div class="tail"><span>⧉</span><span>⑂</span><span>19:26</span><span>·</span><span>Claude Opus 5 · 1.2k tok</span></div>',
+    '    </div></div>',
+    '    <div class="comp-wrap"><div class="comp">',
+    '      <div class="ph">给 DSH 发消息…</div>',
+    '      <div class="r"><span class="tag">＋ 附件</span><span class="tag">标准模式</span><span class="send">↑</span></div>',
+    '    </div></div>',
+    '  </main>',
+    '</div>'
+  ].join('');
+}
+document.getElementById('stage-a').innerHTML = view();
+document.getElementById('stage-b').innerHTML = view();
+</script>
+</body>
+</html>

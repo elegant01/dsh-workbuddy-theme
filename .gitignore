@@ -5,3 +5,7 @@ node_modules/
 *.bak-*
 .DS_Store
 Thumbs.db
+
+# 本地排查/出图的临时件
+.tmp-*
+scripts/tmp-asar-*.mjs
