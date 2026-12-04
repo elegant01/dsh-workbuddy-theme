@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>搜索按钮悬停提示预览</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", "Microsoft YaHei", system-ui, sans-serif; }
+
+  .case.light {
+    --label-primary: #1f2329;
+    --label-secondary: #5c6169;
+    --bg-layer-1: #ffffff;
+    --bg-base: #f5f6f7;
+    --hover: rgba(0, 0, 0, .055);
+    --border: rgba(0, 0, 0, .08);
+  }
+  .case.dark {
+    --label-primary: #e8eaed;
+    --label-secondary: #b7bbc0;
+    --bg-layer-1: #17181b;
+    --bg-base: #101113;
+    --hover: rgba(255, 255, 255, .08);
+    --border: rgba(255, 255, 255, .10);
+  }
+  .case { background: var(--bg-base); padding: 0 0 56px; }
+
+  /* 模拟宿主会话头：min-height 76、底部分隔线、右侧工具行 gap 8 */
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 76px;
+    padding: 10px 28px 0 20px;
+    border-bottom: .5px solid var(--border);
+    background: var(--bg-layer-1);
+  }
+  .title { font-size: 14px; line-height: 20px; color: var(--label-primary); font-weight: 500; }
+  .utilities { display: flex; align-items: center; gap: 8px; }
+
+  /* 与 client.js 中 .dsh-wb-stat 一致 */
+  .stat {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    border-radius: 9999px;
+    padding: 2px 10px;
+    font-size: 12px;
+    line-height: 20px;
+    font-variant-numeric: tabular-nums;
+    color: var(--label-secondary);
+    border: none;
+    background-color: var(--hover);
+    white-space: nowrap;
+    cursor: default;
+    font-family: inherit;
+  }
+
+  /* 与 client.js 新增规则一致（.force 代替 :hover 定格悬停态） */
+  .trigger { position: relative; cursor: pointer; }
+  .trigger:hover, .trigger.force { color: var(--label-primary); }
+  .trigger::after {
+    content: '搜索会话 · Ctrl+F';
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    z-index: 2147483000;
+    padding: 4px 8px;
+    border-radius: 8px;
+    background-color: var(--label-primary);
+    color: var(--bg-layer-1);
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 400;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    transform: translateY(-2px);
+    transition: opacity .12s ease, transform .12s ease;
+  }
+  .trigger:hover::after, .trigger.force::after, .trigger:focus-visible::after {
+    opacity: 1;
+    transform: none;
+  }
+
+  .caption { font-size: 12px; color: var(--label-secondary); padding: 10px 20px 0; }
+</style>
+</head>
+<body>
+  <div class="case light">
+    <div class="header">
+      <div class="title">浅色 · 悬停「搜索」</div>
+      <div class="utilities">
+        <span class="stat">WorkBuddy</span>
+        <button class="stat trigger force" type="button">搜索</button>
+      </div>
+    </div>
+    <div class="caption">静止态只显示「搜索」两个字，不占宽；悬停后按钮下方右对齐弹出快捷键提示</div>
+  </div>
+
+  <div class="case dark">
+    <div class="header">
+      <div class="title">深色 · 悬停「搜索」</div>
+      <div class="utilities">
+        <span class="stat">WorkBuddy</span>
+        <button class="stat trigger force" type="button">搜索</button>
+      </div>
+    </div>
+    <div class="caption">气泡底色 = 主文字色，文字色 = 层底色，明暗自动反转</div>
+  </div>
+</body>
+</html>

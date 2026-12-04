@@ -9,7 +9,8 @@
 //   3. 可选字体：客户端开启时，把仓库/CDN 上的 HarmonyOS Sans SC 拉一次到 profile 私有目录。
 import { mkdir, readdir, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
+import { zstdDecompressSync } from 'node:zlib'
 
 export const name = 'dsh-workbuddy-theme'
 export const inject = ['webServer']
@@ -92,6 +93,184 @@ async function downloadFont(ctx) {
 const BASE = '/dsh-workbuddy-theme/pet'
 const CLEAN_ID = /^[a-zA-Z0-9][a-zA-Z0-9 _-]{0,63}$/
 const ENHANCE_BASE = '/dsh-workbuddy-theme/enhance'
+
+/* ---- 会话用量聚合：扫 ~/.dsh/sessions/*.jsonl.zstd，按本地日期汇总 token/会话数。
+   只读数据，不持久化；按文件 mtime+size 缓存解析结果，重复请求只重扫改动过的文件。 */
+const USAGE_BASE = '/dsh-workbuddy-theme/usage'
+const USAGE_DAYS = 371
+const USAGE_CONCURRENCY = 8
+const usageCache = new Map()
+
+function dayKeyOf(ms) {
+  const d = new Date(ms)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+async function sessionFiles() {
+  const out = []
+  async function walk(dir) {
+    let entries
+    try { entries = await readdir(dir, { withFileTypes: true }) } catch { return }
+    for (const e of entries) {
+      const p = join(dir, e.name)
+      if (e.isDirectory()) await walk(p)
+      else if (e.name.endsWith('.jsonl.zstd')) out.push(p)
+    }
+  }
+  await walk(join(homedir(), '.dsh', 'sessions'))
+  return out
+}
+
+async function parseSessionFile(path, info) {
+  const cached = usageCache.get(path)
+  if (cached !== undefined && cached.mtimeMs === info.mtimeMs && cached.size === info.size) return cached.perDay
+  let buf
+  try { buf = await readFile(path) } catch { return new Map() }
+  // zstd 帧头 0x28b52ffd：日志是逐帧追加的，按 magic 切帧逐段解压。
+  const offs = []
+  for (let i = 0; i < buf.length - 3; i++) {
+    if (buf[i] === 0x28 && buf[i + 1] === 0xb5 && buf[i + 2] === 0x2f && buf[i + 3] === 0xfd) offs.push(i)
+  }
+  let text = ''
+  for (let k = 0; k < offs.length; k++) {
+    const end = k + 1 < offs.length ? offs[k + 1] : buf.length
+    try { text += zstdDecompressSync(buf.subarray(offs[k], end)).toString('utf8') } catch { /* 跳过坏帧 */ }
+  }
+  const sid = basename(dirname(path))
+  const perDay = new Map()
+  for (const line of text.split('\n')) {
+    if (!line) continue
+    let j
+    try { j = JSON.parse(line) } catch { continue }
+    const key = dayKeyOf(j.time)
+    if (j.type === 'turn/start') {
+      // 「轮」按用户轮次（turn/start）计，不是 assistant 步骤数。
+      const rec = perDay.get(key) ?? { t: 0, f: 0, r: 0, sids: new Set() }
+      rec.r += 1
+      rec.sids.add(sid)
+      perDay.set(key, rec)
+      continue
+    }
+    if (j.type !== 'assistant/message' || j.data == null || j.data.usage == null) continue
+    const u = j.data.usage
+    const total = Number.isFinite(u.totalTokens) ? u.totalTokens : (u.inputTokens ?? 0) + (u.outputTokens ?? 0) + (u.cacheReadTokens ?? 0)
+    if (!Number.isFinite(total) || total <= 0) continue
+    const rec = perDay.get(key) ?? { t: 0, f: 0, r: 0, sids: new Set() }
+    rec.t += total
+    rec.f += (u.inputTokens ?? 0) + (u.outputTokens ?? 0)
+    rec.sids.add(sid)
+    perDay.set(key, rec)
+  }
+  usageCache.set(path, { mtimeMs: info.mtimeMs, size: info.size, perDay })
+  return perDay
+}
+
+/* ---- 解析结果持久化：历史会话文件永不变化，重启后从磁盘缓存直接取，
+   只重扫 mtime/size 变动的文件（基本只有今天在追加的会话）。 ---- */
+const USAGE_STORE_FILE = 'usage-cache.json'
+const serializePerDay = (perDay) => Object.fromEntries(
+  [...perDay].map(([k, v]) => [k, [v.t, v.f, v.r, [...v.sids]]]),
+)
+const revivePerDay = (d) => new Map(
+  Object.entries(d).map(([k, [t, f, r, sids]]) => [k, { t, f, r, sids: new Set(sids) }]),
+)
+
+function usageStorePath(ctx) {
+  let root
+  try { root = ctx.get?.('profileContext')?.dir } catch { /* profileContext 未注入 */ }
+  if (!root) root = join(homedir(), '.dsh', 'profiles', 'desktop')
+  return join(root, 'data', 'dsh-workbuddy-theme', USAGE_STORE_FILE)
+}
+
+async function loadUsageStore(ctx) {
+  try {
+    const j = JSON.parse(await readFile(usageStorePath(ctx), 'utf8'))
+    if (j && j.version === 2 && typeof j.files === 'object') return j
+  } catch { /* 缺文件或坏文件都当空缓存 */ }
+  return { version: 2, files: {} }
+}
+
+async function saveUsageStore(ctx, store) {
+  const path = usageStorePath(ctx)
+  const tmp = `${path}.${process.pid}.tmp`
+  try {
+    await mkdir(dirname(path), { recursive: true })
+    await writeFile(tmp, JSON.stringify(store))
+    await rename(tmp, path)
+  } catch {
+    await unlink(tmp).catch(() => {})
+  }
+}
+
+/* 冷扫描要几十秒：启动后预热一次。解析结果持久化到 profile 数据目录——
+   历史文件永不变化，重启后只重扫 mtime/size 变动的文件（基本只有今天）；
+   并发请求共享同一次扫描，不重复解压。 */
+let usageInflight = null
+function usageHeatmap(ctx) {
+  if (usageInflight === null) {
+    usageInflight = usageHeatmapScan(ctx).finally(() => { usageInflight = null })
+  }
+  return usageInflight
+}
+
+async function usageHeatmapScan(ctx) {
+  const files = await sessionFiles()
+  const store = ctx === undefined ? { version: 2, files: {} } : await loadUsageStore(ctx)
+  const merged = new Map()
+  let storeDirty = false
+  for (let i = 0; i < files.length; i += USAGE_CONCURRENCY) {
+    const results = await Promise.all(files.slice(i, i + USAGE_CONCURRENCY).map(async (path) => {
+      const info = await stat(path)
+      const hot = usageCache.get(path)
+      let perDay
+      if (hot !== undefined && hot.mtimeMs === info.mtimeMs && hot.size === info.size) {
+        perDay = hot.perDay
+      } else {
+        const stored = store.files[path]
+        if (stored !== undefined && stored.m === info.mtimeMs && stored.s === info.size) {
+          perDay = revivePerDay(stored.d)
+          usageCache.set(path, { mtimeMs: info.mtimeMs, size: info.size, perDay })
+        } else {
+          perDay = await parseSessionFile(path, info)
+          store.files[path] = { m: info.mtimeMs, s: info.size, d: serializePerDay(perDay) }
+          storeDirty = true
+        }
+      }
+      return perDay
+    }))
+    for (const perDay of results) {
+      for (const [key, rec] of perDay) {
+        const acc = merged.get(key) ?? { t: 0, f: 0, r: 0, sids: new Set() }
+        acc.t += rec.t
+        acc.f += rec.f
+        acc.r += rec.r
+        for (const sid of rec.sids) acc.sids.add(sid)
+        merged.set(key, acc)
+      }
+    }
+  }
+  if (storeDirty && ctx !== undefined) await saveUsageStore(ctx, store)
+  const today = new Date()
+  const days = []
+  let total = 0
+  let fresh = 0
+  let activeDays = 0
+  for (let i = USAGE_DAYS - 1; i >= 0; i--) {
+    const key = dayKeyOf(new Date(today.getFullYear(), today.getMonth(), today.getDate() - i).getTime())
+    const rec = merged.get(key)
+    const t = rec?.t ?? 0
+    const f = rec?.f ?? 0
+    const r = rec?.r ?? 0
+    days.push({ d: key, t, f, r, s: rec?.sids.size ?? 0 })
+    total += t
+    fresh += f
+    if (r > 0) activeDays += 1
+  }
+  let streak = 0
+  for (let i = days.length - 1; i >= 0; i--) { if (days[i].r > 0) streak += 1; else break }
+  return { total, fresh, streak, activeDays, days }
+}
+
 const ENHANCE_MAX_INPUT = 20_000
 const ENHANCE_TIMEOUT_MS = 60_000
 const ENHANCE_MAX_TOKENS = 2048
@@ -188,9 +367,12 @@ html[data-dsh-wb-boot] [data-dsh-boot-spinner]{
 /* 宿主这行提示写死英文、不跟中文界面；中文环境换成同义短句（失败态没有转圈，不受影响）。 */
 html[data-dsh-wb-boot][data-dsh-wb-boot-lang="zh"] [data-dsh-boot]:has([data-dsh-boot-spinner]) > div > div:last-child{font-size:0}
 html[data-dsh-wb-boot][data-dsh-wb-boot-lang="zh"] [data-dsh-boot]:has([data-dsh-boot-spinner]) > div > div:last-child::after{content:'正在加载…';font-size:11px;line-height:16px}
-/* 启动动画（整页 SVG）：开关打开且宿主还在转圈时覆盖加载页。 */
+/* 启动动画（整页 SVG）：开关打开且宿主还在转圈时覆盖加载页；
+   boot 屏移除后引导页（onboarding）拉设置的「正在加载设置…」也一并盖住，
+   属性由 BOOT_SCRIPT 探测挂/撤。 */
 .wb-boot-splash{display:none;position:fixed;inset:0;z-index:2147483000;pointer-events:none;background:var(--wb-boot-canvas)}
-html[data-dsh-wb-boot][data-dsh-wb-boot-splash] body:has([data-dsh-boot-spinner]) .wb-boot-splash{display:block}
+html[data-dsh-wb-boot][data-dsh-wb-boot-splash] body:has([data-dsh-boot-spinner]) .wb-boot-splash,
+html[data-dsh-wb-boot][data-dsh-wb-boot-splash][data-dsh-wb-boot-onboarding] .wb-boot-splash{display:block}
 .wb-boot-splash-art{width:100%;height:100%}
 .wb-boot-splash-art > svg{display:block;width:100%;height:100%}
 .wb-boot-splash .wb-boot-hint{display:none;position:absolute;left:0;right:0;top:57.6%;text-align:center;font-size:14px;line-height:20px;color:var(--wb-boot-label-weak);letter-spacing:.02em}
@@ -275,20 +457,43 @@ var accent=localStorage.getItem(k+'accent');
 if(accent==='indigo'||accent==='amber')r.setAttribute('data-dsh-wb-boot-accent',accent);
 }
 if(/^zh/i.test(navigator.language||''))r.setAttribute('data-dsh-wb-boot-lang','zh');
+/* 引导页「正在加载设置…」出现期间延续启动动画（20 秒上限，防宿主卡死时遮罩永挂）。 */
+var cap=Date.now()+20000,mo=null;
+var probe=function(){
+var els=document.querySelectorAll('[role=\\"status\\"]');
+for(var i=0;i<els.length;i++){
+var t=(els[i].textContent||'').replace(/^\\s+|\\s+$/g,'');
+if(t==='正在加载设置…')return true;
+}
+return false;
+};
+var sync=function(){
+if(Date.now()>cap){r.removeAttribute('data-dsh-wb-boot-onboarding');if(mo)mo.disconnect();return}
+if(probe())r.setAttribute('data-dsh-wb-boot-onboarding','');
+else r.removeAttribute('data-dsh-wb-boot-onboarding');
+};
+var startWatch=function(){
+if(!window.MutationObserver)return;
+if(!document.body){setTimeout(startWatch,100);return}
+sync();
+mo=new MutationObserver(sync);
+mo.observe(document.body,{childList:true,subtree:true});
+};
+startWatch();
+setTimeout(function(){r.removeAttribute('data-dsh-wb-boot-onboarding');if(mo)mo.disconnect()},20000);
 }catch(e){}})()`
 
 /* 自定义启动 SVG：设置页把用户贴的 SVG 存进 localStorage，这段脚本在启动动画容器之后
    执行（body 注入按表顺序），清洗后替换内置动画。只留图形与样式：去掉脚本类元素、
    on* 事件、外链 href/src 与 style 里的 @import/远程 url，避免把任意网页代码带进应用域。 */
 const BOOT_CUSTOM_SCRIPT = `(function(){try{
-var text=localStorage.getItem('dsh-workbuddy-theme:boot-text');
-if(text){
-text=String(text).slice(0,80);
+/* 启动文案池：每次启动随机一条（client.js 的 BOOT_TEXT_POOL 有同一份副本，改要同步）。 */
+var pool=['🚀 小火箭正在加燃料','📡 正在连接信号','🚇 正在穿过隧道','🧺 正在把好东西捞出来','⛽ 燃料加注中，马上出发','🛰️ 正在追踪卫星信号','🌊 正在打捞网上的好东西','✨ 星星都已就位'];
+var text=pool[Math.floor(Math.random()*pool.length)];
 var hint=document.querySelector('.wb-boot-splash .wb-boot-hint');
 if(hint)hint.textContent=text;
 var hints=document.querySelectorAll('.wb-boot-splash .ws-hint');
 for(var i=0;i<hints.length;i++)hints[i].textContent=text;
-}
 var raw=localStorage.getItem('dsh-workbuddy-theme:boot-svg');
 if(!raw||raw.length>307200)return;
 var doc=new DOMParser().parseFromString(raw,'image/svg+xml');
@@ -533,6 +738,15 @@ export function apply(ctx) {
   const registerRoutes = () => {
     const disposers = []
     const add = (route) => { disposers.push(webServer.register(route)) }
+    /* 只服务 DSH 内部：renderer 的 fetch 统一带 x-dsh-workbuddy 头，宿主校验。
+       浏览器跨站请求发不出自定义头（CORS 预检必失败），裸 curl / 链接预览抓取
+       一律 403。二进制素材路径（font/file、pet/asset）走 @font-face / 背景图
+       加载带不了自定义头，且无敏感数据，不设防。 */
+    const guarded = (req, res) => {
+      if (req.headers['x-dsh-workbuddy'] === 'dsh') return true
+      sendJson(res, 403, { error: 'forbidden' })
+      return false
+    }
     add({
     kind: 'prefix',
     path: FONT_BASE,
@@ -541,6 +755,7 @@ export function apply(ctx) {
         const url = new URL(req.url ?? '/', 'http://localhost')
         const path = url.pathname
         if (req.method === 'GET' && path === `${FONT_BASE}/state`) {
+          if (!guarded(req, res)) return
           sendJson(res, 200, await fontState(ctx))
           return
         }
@@ -578,6 +793,7 @@ export function apply(ctx) {
           return
         }
         if (req.method === 'POST' && path === `${FONT_BASE}/download`) {
+          if (!guarded(req, res)) return
           try {
             const result = await downloadFont(ctx)
             sendJson(res, 200, { ok: true, ...result })
@@ -601,6 +817,7 @@ export function apply(ctx) {
         const url = new URL(req.url ?? '/', 'http://localhost')
         const path = url.pathname
         if (req.method === 'GET' && path === `${BASE}/state`) {
+          if (!guarded(req, res)) return
           sendJson(res, 200, { pets: await listPets() })
           return
         }
@@ -624,6 +841,25 @@ export function apply(ctx) {
       })
     },
   })
+  // 用量聚合独立前缀：同 pet/enhance 一样按注册路径整段匹配。
+  add({
+    kind: 'prefix',
+    path: USAGE_BASE,
+    handler: (req, res) => {
+      void (async () => {
+        const url = new URL(req.url ?? '/', 'http://localhost')
+        if (req.method === 'GET' && url.pathname === `${USAGE_BASE}/heatmap`) {
+          if (!guarded(req, res)) return
+          sendJson(res, 200, await usageHeatmap(ctx))
+          return
+        }
+        sendJson(res, 404, { error: 'not found' })
+      })().catch(() => {
+        if (!res.headersSent) sendJson(res, 500, { error: 'usage route failed' })
+        else res.end()
+      })
+    },
+  })
   // 增强提示词走独立前缀：webServer 的 prefix 路由只认注册的那一段路径，
   // 挂在 /pet 前缀下的话 /enhance/* 会落到宿主兜底（POST 直接 405）。
   add({
@@ -634,6 +870,7 @@ export function apply(ctx) {
         const url = new URL(req.url ?? '/', 'http://localhost')
         const path = url.pathname
         if (req.method === 'GET' && path === `${ENHANCE_BASE}/models`) {
+          if (!guarded(req, res)) return
           let llm
           try {
             llm = ctx.get('llm')
@@ -648,6 +885,7 @@ export function apply(ctx) {
           return
         }
         if (req.method === 'POST' && path === `${ENHANCE_BASE}/run`) {
+          if (!guarded(req, res)) return
           let payload
           try {
             payload = await readJsonBody(req, ENHANCE_MAX_INPUT * 4)
@@ -687,6 +925,8 @@ export function apply(ctx) {
   }
   const install = () => {
     const disposers = [registerRoutes(), registerBootSkin()]
+    // 冷扫描在启动后自动预热：首次打开概览卡就是缓存好的结果，不用等几十秒。
+    setTimeout(() => { void usageHeatmap(ctx).catch(() => {}) }, 3000)
     return () => {
       for (const dispose of disposers) {
         try { dispose?.() } catch { /* 已注销 */ }

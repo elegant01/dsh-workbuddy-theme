@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>边角皮肤统一 + 侧栏重构 · 效果图</title>
+<style>
+  :root { --font-ui: "HarmonyOS Sans SC", "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #e8eaed; color: #1f2329; font-family: var(--font-ui); }
+  body { padding: 36px 0 64px; }
+  .page-title { width: 1200px; margin: 0 auto 6px; font-size: 20px; font-weight: 650; }
+  .page-sub { width: 1200px; margin: 0 auto 8px; font-size: 13px; color: #646a73; line-height: 1.7; }
+  .page-sub b { color: #1f2329; }
+  .note { width: 1200px; margin: 0 auto 26px; font-size: 12px; color: #8f959e; }
+  .sec { width: 1200px; margin: 0 auto 34px; }
+  .sec-title { display: flex; align-items: baseline; gap: 10px; margin: 0 0 12px; }
+  .sec-title h2 { margin: 0; font-size: 15px; font-weight: 650; }
+  .sec-title span { font-size: 12px; color: #8f959e; }
+  .pane-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .tag { width: 20px; height: 20px; border-radius: 5px; font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
+  .tag.bef { background: #e7e9ee; color: #3f4550; }
+  .tag.aft { background: #d9f7ee; color: #07856a; }
+  .pane-head b { font-size: 13px; font-weight: 600; }
+  .pane-head span { font-size: 11.5px; color: #8f959e; }
+
+  /* ===== 变量：Before = 宿主现状 / After = WorkBuddy ===== */
+  .bef {
+    --bg: #ffffff; --panel: #fafafa; --hover: #f2f3f5; --active: #eceef0;
+    --line: rgba(0,0,0,.04); --line2: rgba(0,0,0,.1);
+    --text: #1f2329; --text2: #646a73; --text3: #8f959e;
+    --brand: #4176e6; --radius: 8px; --item-h: 30px;
+    --shadow: 0 4px 16px rgba(0,0,0,.10);
+  }
+  .aft {
+    --bg: #ffffff; --panel: #f7f7f7; --hover: rgba(0,0,0,.05); --active: rgba(0,0,0,.08);
+    --line: rgba(0,0,0,.08); --line2: rgba(0,0,0,.08);
+    --text: rgba(0,0,0,.92); --text2: rgba(0,0,0,.7); --text3: rgba(0,0,0,.5);
+    --brand: #00c29a; --radius: 12px; --item-h: 34px;
+    --shadow: 0 10px 30px rgba(0,0,0,.14), 0 0 0 1px rgba(0,0,0,.04);
+  }
+
+  /* ===== 侧栏 ===== */
+  .pane-row { display: flex; gap: 24px; }
+  .pane-col { flex: 1; }
+  .side { height: 640px; background: #fff; border-radius: 10px; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 10px 26px rgba(15,23,42,.10); border: 1px solid rgba(0,0,0,.05); }
+  .side .top { flex: none; padding: 12px 10px 8px; display: flex; flex-direction: column; gap: 8px; }
+  .side .top-row { display: flex; align-items: center; gap: 8px; }
+  .ws { flex: 1; display: flex; align-items: center; gap: 7px; height: 32px; padding: 0 9px; border-radius: 8px; font-size: 13px; color: var(--text); }
+  .ws-ic { width: 20px; height: 20px; border-radius: 6px; background: var(--panel); display: grid; place-items: center; font-size: 11px; color: var(--text2); }
+  .icon-btn { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; color: var(--text2); font-size: 14px; flex: none; }
+  .search { height: 32px; border-radius: 8px; background: var(--panel); display: flex; align-items: center; gap: 7px; padding: 0 10px; font-size: 12.5px; color: var(--text3); }
+  .list { flex: 1; min-height: 0; padding: 0 8px; overflow: hidden; }
+  .grp { font-size: 11px; color: var(--text3); padding: 12px 9px 5px; letter-spacing: .2px; }
+  .srow { height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 9px; border-radius: 8px; font-size: 13px; color: var(--text); white-space: nowrap; overflow: hidden; }
+  .srow .t { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+  .srow .time { font-size: 11px; color: var(--text3); flex: none; }
+  .srow .dot { width: 6px; height: 6px; border-radius: 50%; background: #d3d6da; flex: none; }
+  .srow.on { background: var(--active); }
+  .srow .dot.live { background: #00c29a; }
+  .side .bottom { flex: none; padding: 10px; border-top: 1px solid var(--line); display: flex; align-items: center; gap: 8px; }
+  .avatar { width: 26px; height: 26px; border-radius: 50%; background: linear-gradient(160deg, #a5e8d8, #00c29a); flex: none; }
+  .acc { flex: 1; min-width: 0; }
+  .acc b { display: block; font-size: 12.5px; font-weight: 500; color: var(--text); }
+  .acc span { display: block; font-size: 11px; color: var(--text3); }
+  .bef .srow { height: 34px; font-size: 13px; }
+  .bef .bottom { border-top: 1px solid var(--line); }
+
+  /* ===== 浮层通用 ===== */
+  .float-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .card { background: #fff; border-radius: 12px; padding: 16px 16px 18px; box-shadow: 0 1px 3px rgba(0,0,0,.06), 0 0 0 1px rgba(0,0,0,.04); }
+  .card h3 { margin: 0 0 12px; font-size: 13px; font-weight: 600; }
+  .card h3 span { font-weight: 400; font-size: 11.5px; color: #8f959e; margin-left: 6px; }
+  .ab-2 { display: flex; gap: 16px; align-items: flex-start; }
+  .ab-col { flex: 1; min-width: 0; }
+  .ab-col .lbl { font-size: 11px; color: #8f959e; margin-bottom: 6px; display: flex; align-items: center; gap: 5px; }
+
+  .pop { background: var(--bg); border-radius: var(--radius); box-shadow: var(--shadow); padding: 6px; }
+  .mi { height: var(--item-h); display: flex; align-items: center; gap: 8px; padding: 0 10px; border-radius: 6px; font-size: 12.5px; color: var(--text); }
+  .mi.act { background: var(--hover); }
+  .mi .ic { width: 15px; height: 15px; color: var(--text3); display: grid; place-items: center; font-size: 11px; }
+  .mi .k { margin-left: auto; font-size: 11px; color: var(--text3); }
+  .mi.danger { color: #e5484d; }
+  .mi.danger .ic { color: #e5484d; }
+  .sep { height: 1px; background: var(--line); margin: 5px 4px; }
+  .mgh { font-size: 11px; color: var(--text3); padding: 7px 10px 3px; }
+  .bef .mgh { background: rgba(248,249,250,.94); border-radius: 5px; padding: 6px 9px; margin: 2px 0 4px; }
+
+  .toast { display: flex; align-items: flex-start; gap: 10px; padding: 11px 12px; border-radius: 10px; }
+  .bef .toast { background: #353638; color: #fff; border-radius: 8px; }
+  .aft .toast { background: #fff; color: rgba(0,0,0,.92); box-shadow: 0 8px 24px rgba(0,0,0,.14), 0 0 0 1px rgba(0,0,0,.05); }
+  .toast .tti { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font-size: 10px; flex: none; margin-top: 1px; }
+  .bef .toast .tti { background: rgba(255,255,255,.16); color: #fff; }
+  .aft .toast .tti.ok { background: #dcfaf1; color: #069e7d; }
+  .aft .toast .tti.err { background: #fde8e8; color: #e5484d; }
+  .toast .tt { font-size: 12.5px; line-height: 1.5; }
+  .toast .tt b { font-weight: 600; }
+  .toast .tt span { display: block; font-size: 11.5px; opacity: .7; margin-top: 1px; }
+  .toast-stack { display: flex; flex-direction: column; gap: 8px; }
+
+  .scroll-demo { position: relative; height: 168px; border-radius: 10px; background: var(--bg); box-shadow: var(--shadow); overflow: hidden; padding: 12px 16px; }
+  .scroll-demo p { margin: 0 0 9px; font-size: 12px; line-height: 1.6; color: var(--text2); }
+  .track { position: absolute; top: 6px; bottom: 6px; right: 3px; width: 8px; border-radius: 4px; background: transparent; }
+  .thumb { position: absolute; left: 0; width: 8px; height: 54px; border-radius: 4px; background: #e5e5e5; top: 10px; }
+  .bef .thumb { width: 8px; background: #e5e5e5; }
+  .aft .track { right: 2px; width: 6px; }
+  .aft .thumb { width: 6px; background: rgba(0,0,0,.15); border-radius: 3px; }
+  .thumb.hover.bef { background: #d4d4d4; }
+  .thumb.hover.aft { background: rgba(0,0,0,.28); }
+
+  /* ===== 设置弹窗 ===== */
+  .setcard { background: #fff; border-radius: var(--radius); box-shadow: 0 18px 46px rgba(15,23,42,.16), 0 0 0 1px rgba(0,0,0,.05); overflow: hidden; display: flex; flex-direction: column; height: 420px; }
+  .setcard .hd { height: 48px; flex: none; display: flex; align-items: center; padding: 0 16px; border-bottom: 1px solid var(--line); font-size: 13.5px; font-weight: 600; color: var(--text); }
+  .setcard .hd .x { margin-left: auto; color: var(--text3); font-size: 14px; }
+  .setcard .bd { flex: 1; display: flex; min-height: 0; }
+  .setnav { width: 148px; flex: none; padding: 10px 8px; background: var(--panel); border-right: 1px solid var(--line); }
+  .setnav .ni { height: 32px; display: flex; align-items: center; gap: 8px; padding: 0 9px; border-radius: 7px; font-size: 12.5px; color: var(--text2); }
+  .setnav .ni.on { background: #fff; color: var(--text); font-weight: 500; box-shadow: 0 1px 2px rgba(0,0,0,.06); }
+  .aft .setnav .ni { height: 34px; border-radius: 8px; }
+  .aft .setnav .ni.on { background: rgba(0,0,0,.06); box-shadow: none; font-weight: 500; }
+  .setbody { flex: 1; min-width: 0; padding: 14px 18px; overflow: hidden; }
+  .setbody h4 { margin: 0 0 10px; font-size: 13px; font-weight: 600; color: var(--text); }
+  .srow2 { display: flex; align-items: center; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--line); }
+  .srow2 .l { flex: 1; }
+  .srow2 .l b { display: block; font-size: 12.5px; font-weight: 500; color: var(--text); margin-bottom: 2px; }
+  .srow2 .l span { display: block; font-size: 11.5px; color: var(--text3); line-height: 1.5; }
+  .seg { display: flex; gap: 2px; padding: 2px; border-radius: 7px; background: var(--panel); }
+  .seg i { font-style: normal; font-size: 11.5px; padding: 4px 10px; border-radius: 5px; color: var(--text2); }
+  .seg i.on { background: #fff; color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.10); }
+  .aft .seg i.on { background: var(--brand); color: #fff; box-shadow: none; }
+  .sw { width: 34px; height: 20px; border-radius: 999px; background: var(--brand); position: relative; flex: none; }
+  .sw::after { content: ""; position: absolute; top: 2px; right: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.2); }
+  .sw.off { background: rgba(0,0,0,.15); }
+  .sw.off::after { right: auto; left: 2px; }
+  .sel { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text2); padding: 5px 10px; border-radius: 6px; border: 1px solid var(--line2); }
+
+  .changes { width: 1200px; margin: 0 auto; font-size: 12.5px; color: #646a73; line-height: 1.9; }
+  .changes b { color: #1f2329; }
+</style>
+</head>
+<body>
+  <div class="page-title">边角皮肤统一 + 侧栏重构 · 效果图</div>
+  <div class="page-sub">按浅色做（暗色沿用宿主，不碰）。左/上标 <b>宿主现状</b>，右/下标 <b>拟改（WorkBuddy 风）</b>。统一原则：白底浮层、圆角 12、大而软的阴影、hover 5% 黑、分组标题去底色、状态色只用品牌绿和语义红。</div>
+  <div class="note">注：菜单项内容为示意（宿主真实的右键项/模型列表以本机为准）；控件尺寸取自宿主浅色令牌与 WB 浅色令牌。</div>
+
+  <section class="sec">
+    <div class="sec-title"><h2>1 · 侧栏三段式 + 会话分组</h2><span>顶部工作区 · 中部分组列表 · 底部账号</span></div>
+    <div class="pane-row">
+      <div class="pane-col">
+        <div class="pane-head"><span class="tag bef">A</span><b>宿主现状</b><span>单列、无分组，顶部只有新建，底部只有设置/账号</span></div>
+        <div class="side bef">
+          <div class="top">
+            <div class="top-row">
+              <div class="icon-btn" style="background:var(--panel)">☰</div>
+              <div class="ws" style="background:var(--panel)">＋ 新会话</div>
+            </div>
+          </div>
+          <div class="list">
+            <div class="srow on"><span class="dot"></span><span class="t">修一下登录页的接口报错</span></div>
+            <div class="srow"><span class="dot"></span><span class="t">整理本周的需求文档</span></div>
+            <div class="srow"><span class="dot"></span><span class="t">给插件加一个配置项</span></div>
+            <div class="srow"><span class="dot"></span><span class="t">排查打包体积</span></div>
+            <div class="srow"><span class="dot"></span><span class="t">写一版发布说明</span></div>
+            <div class="srow"><span class="dot"></span><span class="t">看一下 CI 的 OIDC 报错</span></div>
+          </div>
+          <div class="bottom">
+            <div class="icon-btn">⚙</div>
+            <div class="acc"><b>设置</b></div>
+            <div class="avatar"></div>
+          </div>
+        </div>
+      </div>
+      <div class="pane-col">
+        <div class="pane-head"><span class="tag aft">B</span><b>拟改</b><span>工作区下拉 + 搜索；按今天/昨天/更早分组；底部账号三段</span></div>
+        <div class="side aft">
+          <div class="top">
+            <div class="top-row">
+              <div class="ws"><span class="ws-ic">▤</span><span class="t">dsh-workbuddy-theme</span><span style="margin-left:auto;color:var(--text3);font-size:11px">⌄</span></div>
+              <div class="icon-btn" style="background:var(--panel)">＋</div>
+            </div>
+            <div class="search">⌕ 搜索会话</div>
+          </div>
+          <div class="list">
+            <div class="grp">今天</div>
+            <div class="srow on"><span class="dot live"></span><span class="t">修一下登录页的接口报错</span><span class="time">14:32</span></div>
+            <div class="srow"><span class="dot"></span><span class="t">整理本周的需求文档</span><span class="time">11:05</span></div>
+            <div class="grp">昨天</div>
+            <div class="srow"><span class="dot"></span><span class="t">给插件加一个配置项</span><span class="time">18:47</span></div>
+            <div class="srow"><span class="dot"></span><span class="t">排查打包体积</span><span class="time">16:20</span></div>
+            <div class="grp">更早</div>
+            <div class="srow"><span class="dot"></span><span class="t">写一版发布说明</span><span class="time">周三</span></div>
+            <div class="srow"><span class="dot"></span><span class="t">看一下 CI 的 OIDC 报错</span><span class="time">周二</span></div>
+          </div>
+          <div class="bottom">
+            <div class="avatar"></div>
+            <div class="acc"><b>yxz</b><span>本机 · 在线</span></div>
+            <div class="icon-btn">⚙</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-title"><h2>2 · 边角浮层统一</h2><span>右键菜单 / 模型下拉 / toast / 滚动条</span></div>
+    <div class="float-grid">
+      <div class="card">
+        <h3>会话右键菜单<span>contextMenu.content · 只改皮肤</span></h3>
+        <div class="ab-2">
+          <div class="ab-col bef">
+            <div class="lbl"><span class="tag bef">A</span>宿主现状</div>
+            <div class="pop">
+              <div class="mi act"><span class="ic">↗</span>在新窗口打开<span class="k">⌘↵</span></div>
+              <div class="mi"><span class="ic">✎</span>重命名</div>
+              <div class="mi"><span class="ic">⬆</span>置顶</div>
+              <div class="mi"><span class="ic">⧉</span>复制会话 ID</div>
+              <div class="sep"></div>
+              <div class="mi"><span class="ic">▣</span>归档</div>
+              <div class="mi danger"><span class="ic">✕</span>删除</div>
+            </div>
+          </div>
+          <div class="ab-col aft">
+            <div class="lbl"><span class="tag aft">B</span>拟改</div>
+            <div class="pop">
+              <div class="mi act"><span class="ic">↗</span>在新窗口打开<span class="k">⌘↵</span></div>
+              <div class="mi"><span class="ic">✎</span>重命名</div>
+              <div class="mi"><span class="ic">⬆</span>置顶</div>
+              <div class="mi"><span class="ic">⧉</span>复制会话 ID</div>
+              <div class="sep"></div>
+              <div class="mi"><span class="ic">▣</span>归档</div>
+              <div class="mi danger"><span class="ic">✕</span>删除</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>模型下拉菜单<span>conversation.input.model</span></h3>
+        <div class="ab-2">
+          <div class="ab-col bef">
+            <div class="lbl"><span class="tag bef">A</span>宿主现状</div>
+            <div class="pop">
+              <div class="mgh">Anthropic</div>
+              <div class="mi"><span class="ic">●</span>Claude Opus 5<span class="k">✓</span></div>
+              <div class="mi"><span class="ic">●</span>Claude Sonnet 4.5</div>
+              <div class="mgh">DeepSeek</div>
+              <div class="mi"><span class="ic">●</span>DeepSeek V3.2</div>
+            </div>
+          </div>
+          <div class="ab-col aft">
+            <div class="lbl"><span class="tag aft">B</span>拟改</div>
+            <div class="pop">
+              <div class="mgh">Anthropic</div>
+              <div class="mi act"><span class="ic" style="color:var(--brand)">●</span>Claude Opus 5<span class="k" style="color:var(--brand)">✓</span></div>
+              <div class="mi"><span class="ic">●</span>Claude Sonnet 4.5</div>
+              <div class="mgh">DeepSeek</div>
+              <div class="mi"><span class="ic">●</span>DeepSeek V3.2</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>宿主 toast<span>完成 / 失败提示</span></h3>
+        <div class="ab-2">
+          <div class="ab-col bef">
+            <div class="lbl"><span class="tag bef">A</span>宿主现状（深色药丸）</div>
+            <div class="toast-stack">
+              <div class="toast"><div class="tti">✓</div><div class="tt"><b>本轮已完成</b><span>修一下登录页的接口报错 · 2.1s</span></div></div>
+            </div>
+          </div>
+          <div class="ab-col aft">
+            <div class="lbl"><span class="tag aft">B</span>拟改（白卡）</div>
+            <div class="toast-stack">
+              <div class="toast"><div class="tti ok">✓</div><div class="tt"><b>本轮已完成</b><span>修一下登录页的接口报错 · 2.1s</span></div></div>
+              <div class="toast"><div class="tti err">!</div><div class="tt"><b>模型调用失败</b><span>429 限流，已自动重试 1/3</span></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>滚动条<span>只重绑令牌，不自绘</span></h3>
+        <div class="ab-2">
+          <div class="ab-col bef">
+            <div class="lbl"><span class="tag bef">A</span>宿主现状 · 8px #e5e5e5</div>
+            <div class="scroll-demo">
+              <p>请求头里少了 X-Workspace-Id，服务端在入口就拒掉了。</p>
+              <p>补上之后能过；并发高时还会偶发 429。</p>
+              <p>建议客户端加一层退避重试。</p>
+              <p>工具卡展开高度也要跟着调。</p>
+              <div class="track"><div class="thumb"></div></div>
+            </div>
+          </div>
+          <div class="ab-col aft">
+            <div class="lbl"><span class="tag aft">B</span>拟改 · 6px 半透明</div>
+            <div class="scroll-demo">
+              <p>请求头里少了 X-Workspace-Id，服务端在入口就拒掉了。</p>
+              <p>补上之后能过；并发高时还会偶发 429。</p>
+              <p>建议客户端加一层退避重试。</p>
+              <p>工具卡展开高度也要跟着调。</p>
+              <div class="track"><div class="thumb hover"></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+  <section class="sec">
+    <div class="sec-title"><h2>3 · 设置弹窗</h2><span>左导航 + 内容区 · 只改皮肤，不改分区和项</span></div>
+    <div class="pane-row">
+      <div class="pane-col">
+        <div class="pane-head"><span class="tag bef">A</span><b>宿主现状</b></div>
+        <div class="setcard bef">
+          <div class="hd">设置<span class="x">✕</span></div>
+          <div class="bd">
+            <div class="setnav">
+              <div class="ni">通用</div>
+              <div class="ni on">外观</div>
+              <div class="ni">模型</div>
+              <div class="ni">Agent</div>
+              <div class="ni">快捷键</div>
+              <div class="ni">开发者工具</div>
+              <div class="ni">关于</div>
+            </div>
+            <div class="setbody">
+              <h4>外观</h4>
+              <div class="srow2"><div class="l"><b>主题</b><span>选择界面的明暗模式</span></div><div class="seg"><i class="on">浅色</i><i>深色</i><i>跟随系统</i></div></div>
+              <div class="srow2"><div class="l"><b>语言</b><span>界面显示语言</span></div><div class="sel">简体中文 ⌄</div></div>
+              <div class="srow2"><div class="l"><b>字号</b><span>正文与列表的字号密度</span></div><div class="seg"><i>紧凑</i><i class="on">标准</i><i>舒适</i></div></div>
+              <div class="srow2"><div class="l"><b>动效</b><span>列表与浮层的过渡动画</span></div><div class="sw"></div></div>
+              <div class="srow2"><div class="l"><b>代码高亮</b><span>关闭后代码块使用纯色</span></div><div class="sw"></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="pane-col">
+        <div class="pane-head"><span class="tag aft">B</span><b>拟改</b><span>导航去阴影、选中 5% 黑；控件品牌绿</span></div>
+        <div class="setcard aft">
+          <div class="hd">设置<span class="x">✕</span></div>
+          <div class="bd">
+            <div class="setnav">
+              <div class="ni">通用</div>
+              <div class="ni on">外观</div>
+              <div class="ni">模型</div>
+              <div class="ni">Agent</div>
+              <div class="ni">快捷键</div>
+              <div class="ni">开发者工具</div>
+              <div class="ni">关于</div>
+            </div>
+            <div class="setbody">
+              <h4>外观</h4>
+              <div class="srow2"><div class="l"><b>主题</b><span>选择界面的明暗模式</span></div><div class="seg"><i class="on">浅色</i><i>深色</i><i>跟随系统</i></div></div>
+              <div class="srow2"><div class="l"><b>语言</b><span>界面显示语言</span></div><div class="sel">简体中文 ⌄</div></div>
+              <div class="srow2"><div class="l"><b>字号</b><span>正文与列表的字号密度</span></div><div class="seg"><i>紧凑</i><i>标准</i><i>舒适</i></div></div>
+              <div class="srow2"><div class="l"><b>动效</b><span>列表与浮层的过渡动画</span></div><div class="sw"></div></div>
+              <div class="srow2"><div class="l"><b>代码高亮</b><span>关闭后代码块使用纯色</span></div><div class="sw"></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="changes">
+    <b>落地边界</b>：滚动条走令牌重绑（`--dsh-scrollbar-thumb` 一类），几乎零风险；右键菜单、模型菜单、设置弹窗、toast 都是宿主渲染的浮层，只能用结构 CSS 改皮肤（改不了菜单项内容）；会话分组需要插分组标题节点（L3，单开关）；侧栏三段式也是 L3，单独开关、可一键退回原生。
+  </div>
+</body>
+</html>

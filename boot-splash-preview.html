@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head><meta charset="utf-8">
+<title>启动页 SVG 动画 · 预览</title>
+<style>
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0;overflow:hidden;font-family:"Microsoft YaHei",system-ui,sans-serif}
+  :root{
+    --bg:#ffffff; --hint:#5c5c5c; --ring:rgba(0,194,154,.5);
+    --mark-a:#45d6b4; --mark-b:#00a885; --dust:#00c29a;
+    --b1:.08; --b2:.06; --b3:.04;
+  }
+  html[data-theme="dark"]{
+    --bg:#141518; --hint:rgba(255,255,255,.45); --ring:rgba(45,212,176,.45);
+    --mark-a:#4dd8b6; --mark-b:#12a083; --dust:#2dd4b0;
+    --b1:.08; --b2:.07; --b3:.06;
+  }
+  body{background:var(--bg)}
+  .stage{position:relative;height:100vh;width:100vw;overflow:hidden}
+  .stage svg{position:absolute;inset:0;width:100%;height:100%}
+  .blob{transform-box:fill-box;transform-origin:center;will-change:transform}
+  .b1{animation:d1 24s ease-in-out infinite}
+  .b2{animation:d2 28s ease-in-out infinite}
+  .b3{animation:d3 20s ease-in-out infinite}
+  @keyframes d1{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(64px,42px) scale(1.07)}}
+  @keyframes d2{0%,100%{transform:translate(0,0) scale(1.03)}50%{transform:translate(-72px,-50px) scale(.97)}}
+  @keyframes d3{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(-40px,54px) scale(1.1)}}
+  .blob-a{fill:#00c29a;fill-opacity:var(--b1)}
+  .blob-b{fill:#00c29a;fill-opacity:var(--b2)}
+  .blob-c{fill:#5E67FA;fill-opacity:var(--b3)}
+  .mark{transform-box:fill-box;transform-origin:center;animation:breathe 1.9s ease-in-out infinite,drift 22s linear infinite;filter:drop-shadow(0 0 14px rgba(0,194,154,.32))}
+  @keyframes breathe{0%,100%{transform:scale(.94)}50%{transform:scale(1.05)}}
+  @keyframes drift{to{transform:rotate(360deg)}}
+  .mark-a{stop-color:var(--mark-a)} .mark-b{stop-color:var(--mark-b)}
+  .ripple{fill:none;stroke:var(--ring);stroke-width:1.2;transform-box:fill-box;transform-origin:center;opacity:0;animation:ripple 3.4s ease-out infinite}
+  .rr2{animation-delay:1.13s} .rr3{animation-delay:2.26s}
+  @keyframes ripple{0%{transform:scale(.5);opacity:.32}65%{opacity:.05}100%{transform:scale(3.1);opacity:0}}
+  .dust circle{fill:var(--dust);opacity:.12;will-change:transform,opacity;animation:float 18s ease-in-out infinite}
+  .dust circle:nth-child(2n){animation-duration:24s;animation-delay:-6s}
+  .dust circle:nth-child(3n){animation-duration:30s;animation-delay:-13s}
+  @keyframes float{0%,100%{transform:translate(0,0);opacity:.08}50%{transform:translate(18px,-26px);opacity:.22}}
+  .hint{font-size:14px;fill:var(--hint);letter-spacing:.02em}
+  .toggle{position:fixed;right:16px;top:16px;z-index:9;border:1px solid rgba(0,0,0,.12);background:rgba(255,255,255,.7);backdrop-filter:blur(8px);color:#333;font-size:12px;padding:6px 12px;border-radius:999px;cursor:pointer}
+  html[data-theme="dark"] .toggle{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.16);color:#ddd}
+</style></head>
+<body>
+<button class="toggle" id="toggle">切换深色</button>
+<div class="stage">
+<svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  <defs>
+    <filter id="soft" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="70"/></filter>
+    <filter id="soft2" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="55"/></filter>
+    <linearGradient id="gm" x1="10" y1="8" x2="54" y2="56" gradientUnits="userSpaceOnUse">
+      <stop class="mark-a"/><stop offset="1" class="mark-b"/>
+    </linearGradient>
+  </defs>
+  <rect width="1440" height="900" fill="var(--bg)"/>
+  <g class="blob b1"><circle class="blob-a" cx="250" cy="200" r="380" filter="url(#soft)"/></g>
+  <g class="blob b2"><circle class="blob-b" cx="1240" cy="800" r="420" filter="url(#soft)"/></g>
+  <g class="blob b3"><circle class="blob-c" cx="1090" cy="90" r="300" filter="url(#soft2)"/></g>
+  <g class="dust" aria-hidden="true">
+    <circle cx="210" cy="640" r="2.4"/><circle cx="380" cy="180" r="1.8"/>
+    <circle cx="560" cy="760" r="2"/><circle cx="860" cy="140" r="2.6"/>
+    <circle cx="1040" cy="700" r="1.8"/><circle cx="1210" cy="330" r="2.2"/>
+    <circle cx="1330" cy="620" r="1.6"/><circle cx="650" cy="300" r="1.5"/>
+    <circle cx="300" cy="420" r="1.6"/><circle cx="1120" cy="520" r="2"/>
+  </g>
+  <g transform="translate(720 425)">
+    <circle class="ripple" r="52"/><circle class="ripple rr2" r="52"/><circle class="ripple rr3" r="52"/>
+  </g>
+  <g transform="translate(720 425)">
+    <svg class="mark" x="-36" y="-36" width="72" height="72" viewBox="0 0 64 64" aria-hidden="true">
+      <path fill="url(#gm)" d="M32 4c1.9 14.3 11.7 24.1 26 26-14.3 1.9-24.1 11.7-26 26-1.9-14.3-11.7-24.1-26-26 14.3-1.9 24.1-11.7 26-26Z"/>
+    </svg>
+  </g>
+  <text class="hint" x="720" y="518" text-anchor="middle">正在加载…</text>
+</svg>
+</div>
+<script>
+  const root = document.documentElement
+  const button = document.getElementById('toggle')
+  const sync = () => { button.textContent = root.dataset.theme === 'dark' ? '切换浅色' : '切换深色' }
+  button.addEventListener('click', () => { root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark'; sync() })
+  sync()
+</script>
+</body></html>

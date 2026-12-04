@@ -175,7 +175,7 @@ window.__ModuleLoader__.load({
       let state
       try {
         // 宿主路由若一直不响应，不能把开关挂在「检查中」——超时按服务不可用处理。
-        state = await fetch(FONT_BASE + '/state', { signal: AbortSignal.timeout(8000) }).then((r) => r.json())
+        state = await fetch(FONT_BASE + '/state', { headers: { 'x-dsh-workbuddy': 'dsh' }, signal: AbortSignal.timeout(8000) }).then((r) => r.json())
       } catch {
         return { ok: false, reason: 'unavailable' }
       }
@@ -189,7 +189,7 @@ window.__ModuleLoader__.load({
         try {
           result = await fetch(FONT_BASE + '/download', {
             method: 'POST',
-            headers: { 'content-type': 'application/json' },
+            headers: { 'content-type': 'application/json', 'x-dsh-workbuddy': 'dsh' },
             body: '{}',
             signal: AbortSignal.timeout(30_000),
           }).then((r) => r.json())
@@ -1344,18 +1344,19 @@ html[data-dsh-wb-motion="on"] :is([data-tool][data-state="running"], [data-tool]
   min-height: 13px;
   flex: none;
   border: 1px solid var(--dsw-alias-border-l3);
-  border-radius: 3px;
+  border-radius: 5px;
   background: transparent;
   background-position: center;
   background-repeat: no-repeat;
-  background-size: 62.5%;
+  background-size: 68%;
   cursor: inherit;
 }
 
+/* 选中态：✅ 风——去描边、绿底、粗白圆头勾 */
 [data-dsh-wb] input[type="checkbox"]:checked {
-  border-color: var(--wb-control-on);
+  border-color: transparent;
   background-color: var(--wb-control-on);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='%23ffffff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.6 8.6l3 3.2 6-7.6' fill='none' stroke='%23ffffff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 
 [data-dsh-wb] input[type="checkbox"]:focus-visible {
@@ -1363,8 +1364,31 @@ html[data-dsh-wb-motion="on"] :is([data-tool][data-state="running"], [data-tool]
   outline-offset: 2px;
 }
 
+/* 单选框：与开关同族（Switch 语言）——未选中浅灰描边空心圆，
+   选中整颗变品牌绿 + 中心白点（对应开关的绿轨道+白滑块），扁平无阴影。
+   accent-color 只能染中心点、外圈仍是原生描边，改不了所以整颗自己画。
+   白点用 radial-gradient 按 closest-side 取半径，随控件尺寸等比缩放。 */
 [data-dsh-wb] input[type="radio"] {
-  accent-color: var(--wb-control-on);
+  appearance: none;
+  margin: 0;
+  min-width: 13px;
+  min-height: 13px;
+  flex: none;
+  border: 1px solid var(--dsw-alias-border-l3);
+  border-radius: 50%;
+  background: transparent;
+  cursor: inherit;
+}
+
+[data-dsh-wb] input[type="radio"]:checked {
+  border-color: var(--wb-control-on);
+  background-color: var(--wb-control-on);
+  background-image: radial-gradient(circle closest-side, #fff 0 52%, transparent 53%);
+}
+
+[data-dsh-wb] input[type="radio"]:focus-visible {
+  outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: 2px;
 }
 
 /* ============ 19. 对话框 ============
@@ -1909,6 +1933,8 @@ html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [data-shortcut-mod
   line-height: 16px;
   text-align: center;
 }
+/* 原生 DOM 版弹窗的卡是常驻节点，勾选靠 is-on 显隐；React 版只在选中时渲染，规则对两者都成立。 */
+.dsh-wb-skin-card:not(.is-on) .dsh-wb-skin-check { display: none; }
 .dsh-wb-pet-chip { display: inline-flex; align-items: center; gap: 8px; }
 .dsh-wb-pet-thumb {
   flex: none;
@@ -2746,6 +2772,563 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
 .dsh-wb-adv-toggle.is-open .dsh-wb-adv-arrow { transform: rotate(90deg); }
 .dsh-wb-advanced { display: none; }
 .dsh-wb-advanced.is-open { display: block; }
+
+/* ============ 38. 拖拽分隔线主题化 ============
+   宿主两处拖拽把手：
+   - 侧栏/右栏把手 .mP3x-q_handle[data-side]：8px 隐形 grip，本无可视线。
+     这里 hover/拖拽时补一条 2px 主题色细线，中间亮、向上下两端渐隐。
+     类名是宿主 CSS module 哈希，宿主更新后漂移会静默回落原样（无害）。
+   - 会话区左右把手 [data-width-handle]：宿主自带 2px 线（跟随指针 Y 渐显），
+     只把灰色换成交互色，中心亮、两侧渐隐。
+   属性只跟主题总开关，见 applyDividerGate。 */
+html[data-dsh-wb-divider="on"] .mP3x-q_handle::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 3px;
+  width: 2px;
+  border-radius: 2px;
+  background: linear-gradient(to bottom,
+    transparent 0%,
+    color-mix(in srgb, var(--wb-control-on, #00c29a) 75%, transparent) 42%,
+    var(--wb-control-on, #00c29a) 50%,
+    color-mix(in srgb, var(--wb-control-on, #00c29a) 75%, transparent) 58%,
+    transparent 100%);
+  opacity: 0;
+  transition: opacity .15s ease;
+  pointer-events: none;
+}
+html[data-dsh-wb-divider="on"] .mP3x-q_handle[data-dragging]::after { opacity: 1; }
+@media (hover: hover) {
+  html[data-dsh-wb-divider="on"] .mP3x-q_handle:hover::after { opacity: 1; }
+}
+html[data-dsh-wb-divider="on"] [data-width-handle]::after {
+  background: linear-gradient(to bottom,
+    transparent calc(var(--dsh-width-handle-pointer-y, 50%) - 44px),
+    color-mix(in srgb, var(--wb-control-on, #00c29a) 55%, transparent) calc(var(--dsh-width-handle-pointer-y, 50%) - 14px),
+    var(--wb-control-on, #00c29a) var(--dsh-width-handle-pointer-y, 50%),
+    color-mix(in srgb, var(--wb-control-on, #00c29a) 55%, transparent) calc(var(--dsh-width-handle-pointer-y, 50%) + 14px),
+    transparent calc(var(--dsh-width-handle-pointer-y, 50%) + 44px));
+}
+
+/* ============ 39. 思考文案接管 ============
+   思考中状态行 div[data-chat-running] 的 TextShimmer（span[data-shimmer]）是
+   底层+流光装饰层双层文字，React 每秒重渲染，直接改文字会互相拉扯出重影。
+   这里把宿主文字整体藏掉（font-size:0），::after 用 --wb-think-line（JS 1s 写入，
+   值带引号，content 可直接消费）渲染池子文案+耗时，并自绘一条流光扫过。
+   颜色复用宿主 deep-diving 令牌；鲸鱼尾不受影响；读屏 span（role=status）保留宿主原文。 */
+html[data-dsh-wb] [data-chat-running] span[data-shimmer] {
+  font-size: 0;
+  /* 藏掉宿主文字后盒子高度塌 0，::after 的基线会和鲸鱼尾错位——
+     撑成 inline-flex 居中，让 ::after 和鲸鱼在同一中轴线上。 */
+  display: inline-flex;
+  align-items: center;
+}
+html[data-dsh-wb] [data-chat-running] span[data-shimmer]::after {
+  content: var(--wb-think-line, ' ');
+  display: inline-block;
+  font-size: var(--dsh-content-font-size-secondary, 13px);
+  line-height: calc(20px + var(--dsh-content-font-delta-secondary, 0px));
+  white-space: nowrap;
+  color: var(--dsw-alias-label-deep-diving, var(--dsw-alias-label-secondary, #666));
+  background: linear-gradient(90deg,
+    currentColor 0%,
+    currentColor 42%,
+    var(--dsw-alias-label-shimmer, currentColor) 50%,
+    currentColor 58%,
+    currentColor 100%);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  animation: dshWbThinkSweep 2.6s ease-in-out infinite;
+}
+@keyframes dshWbThinkSweep {
+  0% { background-position: 100% 0; }
+  100% { background-position: -100% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-dsh-wb] [data-chat-running] span[data-shimmer]::after {
+    animation: none;
+  }
+}
+
+/* ============ 36. 会话内搜索浮层 ============
+   Ctrl+F / 会话头「搜索」按钮唤起。命中高亮是注入的 <mark class="dsh-wb-hit">，
+   壳的配色走 --dsw-alias-* 令牌，随主题与明暗自动跟。 */
+mark.dsh-wb-hit { background-color: color-mix(in srgb, var(--wb-control-on, #f59e0b) 30%, transparent); color: inherit; border-radius: 2px; padding: 0 1px; transition: none; }
+mark.dsh-wb-hit.is-cur { background-color: var(--wb-control-on, #f59e0b); color: #111; }
+mark.dsh-wb-hit code { background-color: transparent; }
+.dsh-wb-search {
+  position: fixed;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  -webkit-app-region: no-drag;
+  z-index: 2147482000;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: .5px solid var(--dsw-alias-border-l2);
+  border-radius: 12px;
+  background-color: var(--dsw-alias-bg-layer-1);
+  box-shadow: var(--dsh-wb-elevation-panel, 0 8px 24px rgba(0, 0, 0, .14));
+  color: var(--dsw-alias-label-primary);
+  font-size: 13px;
+  line-height: 20px;
+}
+.dsh-wb-search[hidden] { display: none; }
+.dsh-wb-search-icon { display: flex; color: var(--dsw-alias-label-tertiary); }
+.dsh-wb-search-input {
+  border: none;
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  width: 220px;
+}
+.dsh-wb-search-input::placeholder { color: var(--dsw-alias-label-tertiary); }
+.dsh-wb-search-count {
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-tertiary);
+  white-space: nowrap;
+  min-width: 38px;
+  text-align: center;
+}
+.dsh-wb-search-sep { width: .5px; height: 18px; background-color: var(--dsw-alias-border-l2); }
+.dsh-wb-search-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: 9999px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  cursor: pointer;
+  transition: background-color .15s ease, color .15s ease;
+}
+.dsh-wb-search-btn:hover {
+  background-color: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-primary);
+}
+/* 会话头工具行宽度紧，快捷键不印在按钮上：hover / 键盘聚焦时
+   在按钮下方右对齐弹出自绘气泡，立刻出现（原生 title 要等 ~1s）。 */
+.dsh-wb-search-trigger {
+  position: relative;
+  cursor: pointer;
+  transition: background-color .15s ease, color .15s ease;
+}
+.dsh-wb-search-trigger:hover {
+  color: var(--dsw-alias-label-primary);
+  background-color: var(--dsw-alias-interactive-bg-hover);
+}
+.dsh-wb-search-trigger::after {
+  content: '搜索会话 · Ctrl+F';
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 2147483000;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background-color: var(--dsw-alias-label-primary);
+  color: var(--dsw-alias-bg-layer-1);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 400;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(-2px);
+  transition: opacity .12s ease, transform .12s ease;
+}
+.dsh-wb-search-trigger:hover::after,
+.dsh-wb-search-trigger:focus-visible::after {
+  opacity: 1;
+  transform: none;
+}
+
+/* ============ 27. 新会话概览（入口 + 热力图弹层）============
+   平时页面不挂任何东西：输入框工具行一个入口按钮，点击弹 Qoder 式浮层，
+   关闭后整层撤掉。配色全走别名令牌，明暗自动跟随主题层。 */
+/* 入口在输入卡工具行（优化提示词左侧）；:has(composerHero) 门控——
+   只有新会话页显示，对话里隐藏。 */
+html:not(:has([class*="composerHero"])) .dsh-wb-ov-entry { display: none; }
+.dsh-wb-ov-entry {
+  position: relative;
+  z-index: 201;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  cursor: pointer;
+  transition: background-color .15s cubic-bezier(.4, 0, .2, 1), color .15s cubic-bezier(.4, 0, .2, 1);
+}
+.dsh-wb-ov-entry:hover {
+  background-color: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-primary);
+}
+.dsh-wb-ov-entry svg { width: 16px; height: 16px; }
+.dsh-wb-ov-entry[data-has-data="1"]::after {
+  content: "";
+  position: absolute;
+  margin-left: 9px;
+  margin-top: -11px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--wb-control-on, #00c29a);
+}
+.dsh-wb-ov-layer { display: contents; }
+.dsh-wb-ov-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 199;
+  background: rgba(8, 10, 14, .5);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 180ms cubic-bezier(.4, 0, .2, 1), visibility 0s linear 180ms;
+}
+.dsh-wb-ov-layer.dsh-wb-ov-open .dsh-wb-ov-scrim {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 180ms cubic-bezier(.4, 0, .2, 1);
+}
+.dsh-wb-ov {
+  position: fixed;
+  z-index: 200;
+  width: 768px;
+  max-width: calc(100vw - 48px);
+  height: 232px;
+  padding: 16px;
+  border-radius: 12px;
+  border: .5px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-bg-layer-2, var(--dsw-alias-bg-layer-1, var(--dsw-alias-bg-base)));
+  box-shadow: 0 18px 48px rgba(16, 24, 32, .16), 0 2px 8px rgba(16, 24, 32, .06);
+  overflow: hidden;
+  outline: none;
+  box-sizing: border-box;
+  font: inherit;
+  color: var(--dsw-alias-label-primary);
+  user-select: none;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(8px) scale(.97);
+  transform-origin: 50% calc(100% + 40px);
+  transition: opacity 180ms cubic-bezier(.4, 0, .2, 1), transform 180ms cubic-bezier(.4, 0, .2, 1), visibility 0s linear 180ms;
+}
+.dsh-wb-ov-layer.dsh-wb-ov-open .dsh-wb-ov {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition: opacity 180ms cubic-bezier(.4, 0, .2, 1), transform 180ms cubic-bezier(.4, 0, .2, 1);
+}
+.dsh-wb-ov:focus-visible {
+  box-shadow: 0 18px 48px rgba(16, 24, 32, .16), 0 0 0 2px color-mix(in srgb, var(--wb-control-on, #00c29a) 45%, transparent);
+}
+.dsh-wb-ov-head { position: relative; height: 22px; z-index: 3; }
+.dsh-wb-ov-tabs { display: flex; align-items: center; gap: 12px; height: 22px; }
+.dsh-wb-ov-tab {
+  height: 22px; padding: 0; border: 0; background: transparent;
+  font: inherit; font-size: 13px; font-weight: 500; line-height: 22px;
+  color: var(--dsw-alias-label-dimmed); cursor: pointer; transition: color .15s ease;
+}
+.dsh-wb-ov-tab:hover { color: var(--dsw-alias-label-secondary); }
+.dsh-wb-ov-tab.on { color: var(--dsw-alias-label-secondary); }
+.dsh-wb-ov-head .dsh-wb-ov-sound,
+.dsh-wb-ov-head .dsh-wb-ov-close { position: absolute; right: 0; top: 0; }
+/* 弹层 × 只关弹层不写开关（他 12-04 点名），加大好点。 */
+.dsh-wb-ov-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  margin: -3px 0 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  cursor: pointer;
+  transition: background-color .15s cubic-bezier(.4, 0, .2, 1), color .15s cubic-bezier(.4, 0, .2, 1);
+}
+.dsh-wb-ov-close:hover { background-color: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
+.dsh-wb-ov-close svg { width: 18px; height: 18px; }
+/* 概览数据行：K/V 两行式（键上值下），一排四项，值用 K/M/B 短单位。 */
+.dsh-wb-ov-stats {
+  display: flex;
+  gap: 36px;
+  margin-top: 10px;
+  height: 38px;
+  z-index: 3;
+  position: relative;
+}
+.dsh-wb-ov-kv { display: flex; flex-direction: column; justify-content: center; gap: 1px; }
+.dsh-wb-ov-kv-l { font-size: 12px; line-height: 15px; color: var(--dsw-alias-label-tertiary); }
+.dsh-wb-ov-kv-v {
+  font-size: 15px; line-height: 20px; font-weight: 600;
+  color: var(--dsw-alias-label-primary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.dsh-wb-ov-kv-v small { font-size: 11px; font-weight: 400; color: var(--dsw-alias-label-tertiary); margin-left: 2px; }
+.dsh-wb-ov.game .dsh-wb-ov-stats { display: none; }
+.dsh-wb-ov-body { position: relative; z-index: 2; margin-top: 8px; height: 122px; }
+.dsh-wb-ov-hm {
+  display: grid;
+  grid-template-columns: repeat(53, minmax(0, 1fr));
+  grid-template-rows: repeat(7, minmax(0, 1fr));
+  grid-auto-flow: column;
+  gap: 3px;
+  width: 100%;
+}
+.dsh-wb-ov-cell {
+  position: relative; aspect-ratio: 1 / 1; min-width: 0;
+  border-radius: 2px; background: var(--dsw-alias-border-l2);
+  transition: transform .12s ease, background .25s ease;
+}
+.dsh-wb-ov-cell.lvl1 { background: color-mix(in srgb, var(--wb-control-on, #00c29a) 16%, transparent); }
+.dsh-wb-ov-cell.lvl2 { background: color-mix(in srgb, var(--wb-control-on, #00c29a) 32%, transparent); }
+.dsh-wb-ov-cell.lvl3 { background: color-mix(in srgb, var(--wb-control-on, #00c29a) 52%, transparent); }
+.dsh-wb-ov-cell.lvl4 { background: color-mix(in srgb, var(--wb-control-on, #00c29a) 72%, transparent); }
+.dsh-wb-ov-cell.lvl5 { background: var(--wb-control-on, #00c29a); }
+.dsh-wb-ov-cell.future { background: transparent; }
+.dsh-wb-ov-cell.today { box-shadow: inset 0 0 0 1px var(--dsw-alias-label-dimmed); }
+@media (hover: hover) {
+  .dsh-wb-ov:not(.game) .dsh-wb-ov-cell:not(.future):hover { transform: scale(1.32); z-index: 5; }
+}
+.dsh-wb-ov-cell.apple-hover { transform: scale(1.32); z-index: 5; }
+.dsh-wb-ov-apple {
+  position: absolute; inset: 12%; display: flex; align-items: center; justify-content: center;
+  pointer-events: none; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .18));
+}
+.dsh-wb-ov-apple svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.dsh-wb-ov-months {
+  display: grid; grid-template-columns: repeat(53, minmax(0, 1fr));
+  gap: 3px; margin-top: 5px; height: 13px;
+}
+.dsh-wb-ov-months span {
+  font-size: 10px; line-height: 12px; color: var(--dsw-alias-label-dimmed);
+  white-space: nowrap; grid-row: 1;
+}
+.dsh-wb-ov-hint {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 13px;
+  font-size: 10.5px; line-height: 13px; color: var(--dsw-alias-label-dimmed); display: none;
+}
+.dsh-wb-ov.game .dsh-wb-ov-months { display: none; }
+.dsh-wb-ov.game .dsh-wb-ov-hint { display: block; }
+.dsh-wb-ov-tip, .dsh-wb-ov-invite {
+  position: absolute; z-index: 20; display: none;
+  padding: 8px 10px; border-radius: 7px;
+  background: var(--dsw-alias-bg-layer-2, var(--dsw-alias-bg-layer-1, var(--dsw-alias-bg-base)));
+  border: .5px solid var(--dsw-alias-border-l2);
+  box-shadow: var(--dsw-elevation-soft, 0 12px 28px -12px rgba(10, 30, 20, .22), 0 2px 6px -4px rgba(10, 30, 20, .10));
+  pointer-events: none; transform: translate(-50%, -100%); white-space: nowrap;
+}
+.dsh-wb-ov-tip.below, .dsh-wb-ov-invite.below { transform: translate(-50%, 0); }
+.dsh-wb-ov-tip-title { font-size: 12px; font-weight: 500; line-height: 16px; color: var(--dsw-alias-label-primary); }
+.dsh-wb-ov-tip-sub { margin-top: 2px; font-size: 11px; line-height: 14px; color: var(--dsw-alias-label-tertiary); }
+.dsh-wb-ov-tip-val {
+  margin-top: 4px; font-family: var(--ds-font-family-code, monospace); font-size: 12.5px; font-weight: 600;
+  line-height: 16px; color: var(--dsw-alias-label-secondary); font-variant-numeric: tabular-nums;
+}
+.dsh-wb-ov-tip-val small { font-size: 10px; font-weight: 400; color: var(--dsw-alias-label-tertiary); margin-left: 2px; }
+.dsh-wb-ov-invite { padding: 7px 12px 8px; text-align: center; }
+.dsh-wb-ov-invite-hand {
+  font-family: "Segoe Script", "Ink Free", "Bradley Hand", cursive;
+  font-size: 17px; line-height: 20px; letter-spacing: .4px;
+  color: color-mix(in srgb, var(--wb-control-on, #00c29a) 60%, var(--dsw-alias-label-primary));
+}
+.dsh-wb-ov-invite-go { margin-top: 2px; font-size: 10.5px; line-height: 14px; color: var(--dsw-alias-label-tertiary); }
+
+.dsh-wb-ov.game { background: var(--dsw-alias-bg-base); height: 186px; }
+.dsh-wb-ov-gameframe {
+  position: absolute; inset: 3px; z-index: 0; pointer-events: none;
+  border: .5px solid var(--dsw-alias-border-l2); border-radius: 6px;
+  background: var(--dsw-alias-bg-layer-1, var(--dsw-alias-bg-base));
+}
+.dsh-wb-ov.game .dsh-wb-ov-head { display: none; }
+.dsh-wb-ov.game .dsh-wb-ov-body { margin-top: 0; height: 154px; }
+.dsh-wb-ov-gamehead {
+  position: absolute; left: 16px; right: 16px; top: 16px; z-index: 4;
+  height: 22px; display: none; align-items: center; gap: 10px;
+}
+.dsh-wb-ov.game .dsh-wb-ov-gamehead { display: flex; }
+.dsh-wb-ov-gameback {
+  display: inline-flex; align-items: center; gap: 3px; height: 22px; padding: 0;
+  border: 0; background: transparent; color: var(--dsw-alias-label-secondary);
+  font: inherit; font-size: 13px; font-weight: 500; cursor: pointer;
+}
+.dsh-wb-ov-gameback svg { width: 14px; height: 14px; }
+.dsh-wb-ov-gamefill { flex: 1; }
+.dsh-wb-ov-score {
+  font-family: var(--ds-font-family-code, monospace); font-size: 11.5px;
+  color: var(--dsw-alias-label-tertiary); font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.dsh-wb-ov-score b { color: var(--dsw-alias-label-primary); font-weight: 600; }
+.dsh-wb-ov-sound {
+  width: 22px; height: 22px; border: 0; border-radius: 5px; background: transparent;
+  color: var(--dsw-alias-label-tertiary); display: flex; align-items: center; justify-content: center; cursor: pointer;
+}
+.dsh-wb-ov-sound:hover { background: var(--dsw-alias-interactive-bg-hover); }
+.dsh-wb-ov-sound svg { width: 14px; height: 14px; }
+.dsh-wb-ov.game .dsh-wb-ov-hm { margin-top: 26px; }
+.dsh-wb-ov.game .dsh-wb-ov-cell { background: color-mix(in srgb, var(--wb-control-on, #00c29a) 8%, var(--dsw-alias-bg-layer-1)); }
+.dsh-wb-ov.game .dsh-wb-ov-cell.bonus {
+  background: color-mix(in srgb, var(--wb-control-on, #00c29a) 16%, var(--dsw-alias-bg-layer-1));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wb-control-on, #00c29a) 22%, transparent);
+}
+.dsh-wb-ov.game .dsh-wb-ov-cell.eaten {
+  background: color-mix(in srgb, var(--wb-control-on, #00c29a) 8%, var(--dsw-alias-bg-layer-1));
+  box-shadow: none;
+}
+.dsh-wb-ov.game .dsh-wb-ov-cell.future { background: color-mix(in srgb, var(--wb-control-on, #00c29a) 8%, var(--dsw-alias-bg-layer-1)); }
+.dsh-wb-ov.game .dsh-wb-ov-cell.today { box-shadow: none; }
+.dsh-wb-ov.game .dsh-wb-ov-cell.seg { background: color-mix(in srgb, var(--wb-control-on, #00c29a) 82%, var(--dsw-alias-bg-layer-1)); }
+.dsh-wb-ov.game .dsh-wb-ov-cell.tail { background: color-mix(in srgb, var(--wb-control-on, #00c29a) 62%, var(--dsw-alias-bg-layer-1)); }
+.dsh-wb-ov.game .dsh-wb-ov-cell.head { background: var(--wb-control-on, #00c29a); border-radius: 3px; z-index: 2; }
+.dsh-wb-ov.game .dsh-wb-ov-cell.head::before, .dsh-wb-ov.game .dsh-wb-ov-cell.head::after {
+  content: ""; position: absolute; width: 18%; height: 18%; border-radius: 50%;
+  background: #08211b; top: 26%;
+}
+.dsh-wb-ov.game .dsh-wb-ov-cell.head::before { left: 24%; }
+.dsh-wb-ov.game .dsh-wb-ov-cell.head::after { right: 24%; }
+.dsh-wb-ov.game .dsh-wb-ov-cell.food { background: transparent; z-index: 2; }
+.dsh-wb-ov.game .dsh-wb-ov-cell.food .dsh-wb-ov-apple { inset: 8%; }
+.dsh-wb-ov.game .dsh-wb-ov-cell.tactive {
+  background: var(--wb-control-on, #00c29a); border-radius: 3px; z-index: 2;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--wb-control-on, #00c29a) 40%, transparent);
+}
+.dsh-wb-ov-gswitch { display: inline-flex; gap: 2px; margin-left: 6px; }
+.dsh-wb-ov-gopt {
+  height: 20px; padding: 0 8px; border: 0; border-radius: 999px; background: transparent;
+  color: var(--dsw-alias-label-tertiary); font: inherit; font-size: 11.5px; line-height: 20px; cursor: pointer;
+}
+.dsh-wb-ov-gopt:hover { color: var(--dsw-alias-label-secondary); }
+.dsh-wb-ov-gopt.on {
+  background: var(--dsw-alias-interactive-bg-hover, color-mix(in srgb, var(--wb-control-on, #00c29a) 12%, transparent));
+  color: var(--dsw-alias-label-primary); font-weight: 500;
+}
+.dsh-wb-ov-tentry { display: none; }
+.dsh-wb-ov-paused {
+  position: absolute; z-index: 30; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  padding: 6px 12px; border-radius: 999px;
+  background: var(--dsw-alias-bg-layer-2, var(--dsw-alias-bg-layer-1, var(--dsw-alias-bg-base)));
+  border: .5px solid var(--dsw-alias-border-l2);
+  box-shadow: var(--dsw-elevation-soft, 0 12px 28px -12px rgba(10, 30, 20, .22));
+  font-size: 11.5px; color: var(--dsw-alias-label-secondary); white-space: nowrap;
+}
+.dsh-wb-ov-over {
+  position: absolute; inset: 3px; z-index: 40; display: none;
+  align-items: center; justify-content: center;
+  background: color-mix(in srgb, var(--dsw-alias-bg-layer-1) 82%, transparent);
+  backdrop-filter: blur(3px); border-radius: 6px;
+}
+.dsh-wb-ov-over.show { display: flex; }
+.dsh-wb-ov-go-title { font-size: 13px; font-weight: 600; color: var(--dsw-alias-label-primary); text-align: center; }
+.dsh-wb-ov-go-score {
+  margin-top: 3px; font-family: var(--ds-font-family-code, monospace); font-size: 12px;
+  color: var(--dsw-alias-label-tertiary); text-align: center;
+}
+.dsh-wb-ov-go-actions { margin-top: 8px; display: flex; gap: 8px; justify-content: center; }
+.dsh-wb-ov-go-btn {
+  height: 26px; padding: 0 12px; border-radius: 7px; font: inherit; font-size: 12px; cursor: pointer;
+  border: .5px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-bg-layer-1, var(--dsw-alias-bg-base)); color: var(--dsw-alias-label-secondary);
+}
+.dsh-wb-ov-go-btn.primary { border-color: transparent; background: var(--wb-control-on, #00c29a); color: #fff; }
+@media (prefers-reduced-motion: reduce) {
+  .dsh-wb-ov-cell { transition: none; }
+}
+/* ============ 40. 账号菜单「外观」设置弹窗 ============
+   独立弹窗：外观皮肤预览卡 + 主题色，控件复用 .dsh-wb-skins/.dsh-wb-skin-card/
+   .dsh-wb-segmented（样式在前面公共段），这里只带弹窗壳自己的样式。 */
+.dsh-wb-appear-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0,0,0,.32);
+}
+.dsh-wb-appear {
+  width: 540px;
+  max-width: calc(100vw - 48px);
+  max-height: min(560px, calc(100vh - 64px));
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  border-radius: 16px;
+  background: var(--dsw-alias-bg-layer-1, #fff);
+  box-shadow: 0 24px 64px rgba(0,0,0,.24), 0 0 0 1px var(--dsw-alias-border-l1, rgba(0,0,0,.06));
+  color: var(--dsw-alias-label-primary);
+  font-family: inherit;
+  overflow: hidden;
+}
+/* 皮肤 + 主题色要一屏放下不滚动：弹窗里皮肤卡改三列、缩略图压扁（设置页仍是两列大卡）。 */
+.dsh-wb-appear .dsh-wb-skins { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.dsh-wb-appear .dsh-wb-skin-thumb { height: 88px; padding: 7px; }
+.dsh-wb-appear-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px 8px;
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 600;
+}
+.dsh-wb-appear-close {
+  border: 0;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 16px;
+  line-height: 1;
+}
+.dsh-wb-appear-close:hover {
+  background: color-mix(in srgb, var(--dsw-alias-label-primary) 6%, transparent);
+  color: var(--dsw-alias-label-primary);
+}
+.dsh-wb-appear-body {
+  padding: 4px 20px 20px;
+  overflow-y: auto;
+  min-height: 0;
+}
+.dsh-wb-appear-label {
+  margin: 14px 0 10px;
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 600;
+  letter-spacing: .05em;
+  color: var(--dsw-alias-label-secondary);
+}
+.dsh-wb-appear-label:first-child { margin-top: 4px; }
+.dsh-wb-appear-note {
+  margin-top: 8px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-tertiary);
+}
 `
 
     function installWidgetStyle() {
@@ -2975,6 +3558,18 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
         },
           React.createElement('span', { className: 'dsh-wb-stat-value' }, drift ? 'WorkBuddy · 适配失效' : 'WorkBuddy'),
         )
+      }
+    }
+
+    /** 会话头「搜索」按钮：点开或 Ctrl+F 唤起会话内搜索浮层（常驻）。 */
+    function makeSearchButton(React) {
+      return function WorkBuddySearch() {
+        return React.createElement('button', {
+          type: 'button',
+          className: 'dsh-wb-stat dsh-wb-search-trigger',
+          'aria-label': '搜索会话（Ctrl+F）',
+          onClick: () => SEARCH.open(),
+        }, React.createElement('span', { className: 'dsh-wb-stat-value' }, '搜索'))
       }
     }
 
@@ -3377,7 +3972,7 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
           setError(null)
           fetch(ENHANCE_API + '/run', {
             method: 'POST',
-            headers: { 'content-type': 'application/json' },
+            headers: { 'content-type': 'application/json', 'x-dsh-workbuddy': 'dsh' },
             body: JSON.stringify({ text, style: enhanceStyleChoice(), ...enhanceRoute() }),
             signal: controller.signal,
           })
@@ -3426,6 +4021,700 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
         }, enhancing
           ? React.createElement('span', { className: 'dsh-wb-enhance-spin', 'aria-hidden': 'true' })
           : showRevert ? REVERT_SVG : WAND_SVG)
+      }
+    }
+
+    /** 用量概览：Tokens 热力图（会话/Tokens 双视图）+ 像素贪吃蛇/俄罗斯方块。
+     *  入口挂 conversation.input.right（优化提示词左侧），:has(composerHero)
+     *  门控只在新建会话显示；弹层与输入卡对齐，全屏遮罩，fixed 出层。 */
+    function makeOverviewEntry(React) {
+      const h = React.createElement
+      const COLS = 53
+      const ROWS = 7
+      const WEEK = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
+      const MONTH = ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月']
+      const OV_FETCH = '/dsh-workbuddy-theme/usage/heatmap'
+      const BEST_KEY = 'dsh-workbuddy-theme:snake-best'
+      const TETRIS_BEST_KEY = 'dsh-workbuddy-theme:tetris-best'
+      // 横向俄罗斯方块：方块从左往右落，整列（7 格）填满即消列。
+      const TET_SHAPES = [
+        [[0, 0], [0, 1], [0, 2], [0, 3]], // I
+        [[0, 0], [0, 1], [1, 0], [1, 1]], // O
+        [[0, 1], [1, 0], [1, 1], [1, 2]], // T
+        [[0, 0], [1, 0], [1, 1], [1, 2]], // J
+        [[0, 2], [1, 0], [1, 1], [1, 2]], // L
+        [[0, 1], [0, 2], [1, 0], [1, 1]], // S
+        [[0, 0], [0, 1], [1, 1], [1, 2]], // Z
+      ]
+      const tetSigOf = (cells) => {
+        const mr = Math.min(...cells.map((p) => p[0]))
+        const mc = Math.min(...cells.map((p) => p[1]))
+        return JSON.stringify(cells.map(([r, c]) => [r - mr, c - mc]).sort((a, b) => a[0] - b[0] || a[1] - b[1]))
+      }
+      const TET_ROTATIONS = TET_SHAPES.map((base) => {
+        const rots = [base]
+        for (let k = 1; k < 4; k++) {
+          const prev = rots[k - 1]
+          const maxR = Math.max(...prev.map((p) => p[0]))
+          const next = prev.map(([r, c]) => [c, maxR - r])
+          if (rots.some((x) => tetSigOf(x) === tetSigOf(next))) break
+          rots.push(next)
+        }
+        return rots
+      })
+      const APPLE_SVG = '<svg viewBox="0 0 9 9" aria-hidden="true">'
+        + '<rect x="3.9" y="0" width="1" height="2.2" fill="#7a5340"/>'
+        + '<rect x="4.9" y="1" width="2.2" height="1.1" rx=".4" fill="#31a354"/>'
+        + '<rect x="2" y="2.4" width="5" height="5.6" rx="1.3" fill="#e5484d"/>'
+        + '<rect x="2.4" y="3" width="1.2" height="1.2" rx=".5" fill="#fff" opacity=".38"/>'
+        + '<rect x="6.1" y="4" width="1" height="2.4" rx=".5" fill="#b4232a" opacity=".45"/>'
+        + '</svg>'
+      const BACK_SVG = h('svg', { viewBox: '0 0 16 16', 'aria-hidden': true },
+        h('path', { d: 'm9.5 3.5-4.5 4.5 4.5 4.5', fill: 'none', stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'round', strokeLinejoin: 'round' }))
+      const SOUND_ON = h('svg', { viewBox: '0 0 16 16', 'aria-hidden': true },
+        h('path', { d: 'M3 6.2v3.6h2.2L8.6 12V4L5.2 6.2H3Z', fill: 'currentColor' }),
+        h('path', { d: 'M10.4 5.6a3.4 3.4 0 0 1 0 4.8M11.9 4.2a5.2 5.2 0 0 1 0 7.6', fill: 'none', stroke: 'currentColor', strokeWidth: 1.1, strokeLinecap: 'round' }))
+      const SOUND_OFF = h('svg', { viewBox: '0 0 16 16', 'aria-hidden': true },
+        h('path', { d: 'M3 6.2v3.6h2.2L8.6 12V4L5.2 6.2H3Z', fill: 'currentColor' }),
+        h('path', { d: 'm10.4 6.4 3 3.2M13.4 6.4l-3 3.2', stroke: 'currentColor', strokeWidth: 1.1, strokeLinecap: 'round' }))
+      const CLOSE_SVG = h('svg', { viewBox: '0 0 16 16', 'aria-hidden': true },
+        h('path', { d: 'm4 4 8 8M12 4l-8 8', stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'round' }))
+
+      const pad2 = (n) => String(n).padStart(2, '0')
+      const dateKeyOf = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`
+      const sameDay = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate()
+      /* 单位口径：宿主对话末尾用量卡同款 K/M 短单位，按他要求加 B 档；
+         不展示千分位原值（太长，2026-12-04）。 */
+      const fmtNum = (n) => {
+        const scaled = (c) => (c >= 100 ? String(Math.round(c)) : String(Math.round(c * 10) / 10))
+        if (n < 1000) return String(n)
+        if (n < 1e6) return scaled(n / 1e3) + 'K'
+        if (n < 1e9) return scaled(n / 1e6) + 'M'
+        return scaled(n / 1e9) + 'B'
+      }
+      function quantiles(values, ps) {
+        const v = values.filter((n) => n > 0).sort((a, b) => a - b)
+        if (v.length === 0) return ps.map(() => 0)
+        return ps.map((p) => v[Math.min(v.length - 1, Math.floor(v.length * p))])
+      }
+      function buildCells(payload) {
+        const byDate = new Map((payload?.days ?? []).map((d) => [d.d, d]))
+        const today = new Date()
+        today.setHours(0, 0, 0, 0)
+        const end = new Date(today)
+        end.setDate(end.getDate() + (6 - end.getDay()))
+        const start = new Date(end)
+        start.setDate(start.getDate() - 370)
+        const cells = []
+        for (let i = 0; i < 371; i++) {
+          const date = new Date(start)
+          date.setDate(start.getDate() + i)
+          const key = dateKeyOf(date)
+          cells.push({ date, key, rec: byDate.get(key), future: date > today, row: i % ROWS, col: Math.floor(i / ROWS) })
+        }
+        return cells
+      }
+      const tokenLevelOf = (t, th) => {
+        if (!t) return 0
+        let l = 1
+        for (let i = 0; i < th.length; i++) if (t >= th[i]) l = i + 2
+        return Math.min(5, l)
+      }
+      const sessionLevelOf = (s) => (s > 0 ? Math.min(5, s) : 0)
+      const readBest = (key) => {
+        try {
+          const n = Number(localStorage.getItem(key))
+          return Number.isSafeInteger(n) && n >= 0 ? n : 0
+        } catch { return 0 }
+      }
+      const writeBest = (key, n) => {
+        try { localStorage.setItem(key, String(n)) } catch { /* 隐私模式写不了，忽略 */ }
+      }
+
+      function WbOverviewInner(props) {
+        const [, force] = React.useReducer((x) => x + 1, 0)
+        const [phase, setPhase] = React.useState('loading')
+        const [payload, setPayload] = React.useState(null)
+        const [view, setView] = React.useState('tokens')
+        const [tip, setTip] = React.useState(null)
+        const [inv, setInv] = React.useState(null)
+        const cardRef = React.useRef(null)
+        const bodyRef = React.useRef(null)
+        const audioRef = React.useRef(null)
+        const game = React.useRef({
+          active: false, paused: false, over: false, type: 'snake',
+          snake: [], dir: { r: 0, c: -1 }, nextDir: null,
+          food: null, score: 0, best: 0,
+          timer: 0, speed: 150, bonusEaten: new Set(), sound: false,
+          tset: null, piece: null,
+        }).current
+
+        React.useEffect(() => {
+          const fn = () => force()
+          gateListeners.add(fn)
+          return () => {
+            gateListeners.delete(fn)
+            clearTimeout(game.timer)
+          }
+        }, [game])
+
+        const open = props.open === true
+        React.useEffect(() => {
+          if (!open) return
+          let cancelled = false
+          setPhase('loading')
+          fetch(OV_FETCH, { headers: { 'x-dsh-workbuddy': 'dsh' }, signal: AbortSignal.timeout(60000) })
+            .then((r) => (r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status))))
+            .then((json) => { if (!cancelled) { setPayload(json); setPhase('ready') } })
+            .catch(() => { if (!cancelled) setPhase('error') })
+          return () => { cancelled = true }
+        }, [open])
+
+        // 弹层收起时游戏跟着停：外面点一下不该让蛇在看不见的地方继续跑。
+        React.useEffect(() => {
+          if (open) return
+          stopTimer()
+          if (game.active) {
+            Object.assign(game, { active: false, paused: false, over: false, food: null, piece: null })
+            force()
+          }
+        }, [open])
+
+        const cells = React.useMemo(() => buildCells(payload), [payload])
+        const tokTh = React.useMemo(() => quantiles(cells.map((c) => (c.future ? 0 : (c.rec ? c.rec.f : 0))), [.18, .36, .55, .75, .9]), [cells])
+        const appleIndex = React.useMemo(() => {
+          // 苹果放在热力图的空白处：挑 8 邻域空白最多的格子，而不是最近的空格
+          // （最近空格总在右上角边缘，挤成一团）；并列取更靠后的一天。
+          const blank = (i) => {
+            const c = cells[i]
+            return !c.future && !(c.rec && c.rec.t > 0)
+          }
+          let best = -1
+          let bestScore = -1
+          for (let i = 0; i < cells.length; i++) {
+            if (!blank(i)) continue
+            const col = Math.floor(i / ROWS)
+            const row = i % ROWS
+            let score = 0
+            for (let dc = -1; dc <= 1; dc++) {
+              for (let dr = -1; dr <= 1; dr++) {
+                if (dc === 0 && dr === 0) continue
+                const nc = col + dc
+                const nr = row + dr
+                if (nc < 0 || nc >= COLS || nr < 0 || nr >= ROWS) continue
+                if (blank(nc * ROWS + nr)) score += 1
+              }
+            }
+            if (score > bestScore || (score === bestScore && best >= 0 && i > best)) {
+              best = i
+              bestScore = score
+            }
+          }
+          return best
+        }, [cells])
+
+        const levelOf = (c) => {
+          if (c.future || !c.rec) return 0
+          return view === 'sessions' ? sessionLevelOf(c.rec.s) : tokenLevelOf(c.rec.t, tokTh)
+        }
+
+        const popupPos = (i) => {
+          const body = bodyRef.current
+          const cellEl = body === null ? null : body.querySelector(`[data-i="${i}"]`)
+          if (body === null || cellEl === null) return null
+          const br = body.getBoundingClientRect()
+          const cr = cellEl.getBoundingClientRect()
+          return { i, x: cr.left - br.left + cr.width / 2, y: cr.top - br.top - 8 }
+        }
+        const showTip = (i) => {
+          const pos = popupPos(i)
+          if (pos !== null) setTip(pos)
+          setInv(null)
+        }
+        const showInv = () => {
+          const pos = appleIndex < 0 ? null : popupPos(appleIndex)
+          if (pos !== null) setInv(pos)
+          setTip(null)
+        }
+        const hidePopups = () => { setTip(null); setInv(null) }
+        const clampX = (x, halfWidth) => {
+          const bw = bodyRef.current === null ? 720 : bodyRef.current.clientWidth
+          return Math.max(halfWidth, Math.min(bw - halfWidth, x))
+        }
+
+        const stopTimer = () => { clearTimeout(game.timer); game.timer = 0 }
+        const beep = (freq) => {
+          if (!game.sound) return
+          try {
+            audioRef.current = audioRef.current ?? new (window.AudioContext || window.webkitAudioContext)()
+            const ctx = audioRef.current
+            const osc = ctx.createOscillator()
+            const gain = ctx.createGain()
+            osc.type = 'sine'
+            osc.frequency.value = freq
+            gain.gain.value = 0.03
+            osc.connect(gain)
+            gain.connect(ctx.destination)
+            osc.start()
+            osc.stop(ctx.currentTime + 0.09)
+          } catch { /* 忽略 */ }
+        }
+        const placeFood = () => {
+          for (let tries = 0; tries < 371; tries++) {
+            const r = Math.floor(Math.random() * ROWS)
+            const c = Math.floor(Math.random() * COLS)
+            if (!game.snake.some((s) => s.r === r && s.c === c)) {
+              game.food = { r, c }
+              return
+            }
+          }
+        }
+        const endGame = () => {
+          stopTimer()
+          game.over = true
+          if (game.score > game.best) {
+            game.best = game.score
+            writeBest(game.type === 'tetris' ? TETRIS_BEST_KEY : BEST_KEY, game.best)
+          }
+          beep(220)
+          force()
+        }
+        const bestKeyOf = () => (game.type === 'tetris' ? TETRIS_BEST_KEY : BEST_KEY)
+        const tetBlocked = (shape, r0, c0) => shape.some(([dr, dc]) => {
+          const rr = r0 + dr
+          const cc = c0 + dc
+          return rr < 0 || rr >= ROWS || cc < 0 || game.tset.has(cc * ROWS + rr)
+        })
+        const tetSpawn = () => {
+          const rots = TET_ROTATIONS[Math.floor(Math.random() * TET_ROTATIONS.length)]
+          const rot = Math.floor(Math.random() * rots.length)
+          const shape = rots[rot]
+          const h = Math.max(...shape.map((p) => p[0])) + 1
+          const r0 = Math.max(0, Math.min(ROWS - h, Math.floor((ROWS - h) / 2)))
+          const c0 = 0
+          if (tetBlocked(shape, r0, c0)) { endGame(); return }
+          game.piece = { rots, rot, r: r0, c: c0 }
+        }
+        const tetLock = () => {
+          const { rots, rot, r, c } = game.piece
+          for (const [dr, dc] of rots[rot]) game.tset.add((c + dc) * ROWS + (r + dr))
+          game.piece = null
+          let cleared = 0
+          for (let col = COLS - 1; col >= 0; col--) {
+            let full = true
+            for (let row = 0; row < ROWS; row++) {
+              if (!game.tset.has(col * ROWS + row)) { full = false; break }
+            }
+            if (!full) continue
+            cleared++
+            for (let row = 0; row < ROWS; row++) {
+              const idx = col * ROWS + row
+              game.tset.delete(idx)
+              const rec = cells[idx].rec
+              if (rec !== undefined && rec.r > 0) game.score += 2 + Math.min(5, rec.s || 1)
+            }
+            // 右落重力：清掉的列由左侧列整体右移补位。
+            for (let cc = col; cc > 0; cc--) {
+              for (let row = 0; row < ROWS; row++) {
+                const from = (cc - 1) * ROWS + row
+                if (game.tset.has(from)) { game.tset.delete(from); game.tset.add(cc * ROWS + row) }
+              }
+            }
+          }
+          if (cleared > 0) {
+            game.score += cleared * 10
+            game.speed = Math.max(85, game.speed - 2 * cleared)
+            beep(660)
+          }
+        }
+        const tetTick = () => {
+          if (!game.active || game.paused || game.over || game.type !== 'tetris') return
+          const p = game.piece
+          if (p !== null && !tetBlocked(p.rots[p.rot], p.r, p.c + 1)) p.c += 1
+          else tetLock()
+          if (!game.over && game.piece === null) tetSpawn()
+          if (!game.over) game.timer = setTimeout(tetTick, game.speed)
+          force()
+        }
+        const tetMoveRow = (dr) => {
+          const p = game.piece
+          if (p !== null && !tetBlocked(p.rots[p.rot], p.r + dr, p.c)) { p.r += dr; force() }
+        }
+        const tetRotate = () => {
+          const p = game.piece
+          if (p === null) return
+          const rot = (p.rot + 1) % p.rots.length
+          for (const kick of [0, -1, 1]) {
+            if (!tetBlocked(p.rots[rot], p.r, p.c + kick)) {
+              p.rot = rot
+              p.c += kick
+              force()
+              return
+            }
+          }
+        }
+        const tetSoftDrop = () => {
+          const p = game.piece
+          if (p !== null && !tetBlocked(p.rots[p.rot], p.r, p.c + 1)) { p.c += 1; force() }
+        }
+        const tick = () => {
+          if (!game.active || game.paused || game.over) return
+          const dir = game.nextDir || game.dir
+          game.dir = dir
+          game.nextDir = null
+          const head = game.snake[0]
+          const nr = head.r + dir.r
+          const nc = head.c + dir.c
+          const hitsWall = nr < 0 || nr >= ROWS || nc < 0 || nc >= COLS
+          const hitsSelf = game.snake.some((s, i) => i < game.snake.length - 1 && s.r === nr && s.c === nc)
+          if (hitsWall || hitsSelf) { endGame(); return }
+          const ate = game.food !== null && nr === game.food.r && nc === game.food.c
+          game.snake.unshift({ r: nr, c: nc })
+          if (!ate) game.snake.pop()
+          const idx = nc * ROWS + nr
+          const rec = cells[idx].rec
+          if (rec !== undefined && rec.r > 0 && !game.bonusEaten.has(idx)) {
+            game.bonusEaten.add(idx)
+            game.score += 2 + Math.min(5, rec.s || 1)
+          }
+          if (ate) {
+            game.score += 10
+            placeFood()
+            game.speed = Math.max(85, game.speed - 3)
+            beep(660)
+          }
+          game.timer = setTimeout(tick, game.speed)
+          force()
+        }
+        const startGame = (type) => {
+          if (type !== 'tetris') type = 'snake'
+          stopTimer()
+          Object.assign(game, {
+            active: true, paused: false, over: false, type,
+            snake: [], dir: { r: 0, c: -1 }, nextDir: null, food: null,
+            score: 0, speed: type === 'snake' ? 150 : 220, bonusEaten: new Set(),
+            tset: type === 'tetris' ? new Set() : null, piece: null,
+          })
+          game.best = readBest(bestKeyOf())
+          if (type === 'snake') {
+            game.snake = [{ r: 3, c: 48 }, { r: 3, c: 49 }, { r: 3, c: 50 }]
+            placeFood()
+          } else {
+            tetSpawn()
+          }
+          if (!game.over) game.timer = setTimeout(type === 'snake' ? tick : tetTick, game.speed)
+          hidePopups()
+          force()
+          if (cardRef.current !== null) cardRef.current.focus()
+        }
+        const exitGame = () => {
+          stopTimer()
+          Object.assign(game, { active: false, paused: false, over: false, food: null })
+          force()
+        }
+        const togglePause = () => {
+          if (!game.active || game.over) return
+          game.paused = !game.paused
+          if (game.paused) stopTimer()
+          else game.timer = setTimeout(game.type === 'tetris' ? tetTick : tick, game.speed)
+          force()
+        }
+        /* 弹层右上角 × 只负责关弹层（他 12-04 点名：既然是弹出的，× 不该写总开关）。 */
+        const closeOverview = () => {
+          stopTimer()
+          props.onClose?.()
+        }
+
+        React.useEffect(() => {
+          const DIRS = {
+            ArrowUp: { r: -1, c: 0 }, ArrowDown: { r: 1, c: 0 },
+            ArrowLeft: { r: 0, c: -1 }, ArrowRight: { r: 0, c: 1 },
+            w: { r: -1, c: 0 }, s: { r: 1, c: 0 }, a: { r: 0, c: -1 }, d: { r: 0, c: 1 },
+          }
+          const onKey = (e) => {
+            const tag = (e.target.tagName || '').toLowerCase()
+            if (tag === 'input' || tag === 'textarea' || e.target.isContentEditable) return
+            if (e.key === 'Escape' && !game.active) { e.preventDefault(); props.onClose?.(); return }
+            if (game.active) {
+              if (e.key === 'Escape') { exitGame(); return }
+              if (e.key === ' ') { e.preventDefault(); togglePause(); return }
+              if (game.paused || game.over) {
+                if (e.key === 'Enter') { e.preventDefault(); startGame(game.type) }
+                return
+              }
+              if (game.type === 'tetris') {
+                const k = e.key === 'ArrowUp' || e.key === 'w' ? 'up'
+                  : e.key === 'ArrowDown' || e.key === 's' ? 'down'
+                  : e.key === 'ArrowLeft' || e.key === 'a' ? 'rot'
+                  : e.key === 'ArrowRight' || e.key === 'd' ? 'soft' : null
+                if (k === 'up') { e.preventDefault(); tetMoveRow(-1) }
+                else if (k === 'down') { e.preventDefault(); tetMoveRow(1) }
+                else if (k === 'rot') { e.preventDefault(); tetRotate() }
+                else if (k === 'soft') { e.preventDefault(); tetSoftDrop() }
+                return
+              }
+              const k = DIRS[e.key] || DIRS[String(e.key).toLowerCase()]
+              if (k !== undefined) {
+                e.preventDefault()
+                const opposite = game.dir.r + k.r === 0 && game.dir.c + k.c === 0
+                if (!opposite) game.nextDir = k
+              }
+              return
+            }
+            if (e.key === 'Enter' && inv !== null) {
+              e.preventDefault()
+              startGame('snake')
+            }
+          }
+          if (!props.open) return undefined
+          window.addEventListener('keydown', onKey)
+          return () => window.removeEventListener('keydown', onKey)
+        }, [inv, props.open])
+
+        if (!isEnabled() || !overviewEnabled()) return null
+
+        const todayDate = new Date()
+        todayDate.setHours(0, 0, 0, 0)
+
+        const metaText = payload === null
+          ? (phase === 'error' ? '用量数据不可用' : '读取用量…')
+          : ''
+
+        /* 概览数据行：K/V 两行式（键在上、值在下），值全部走 K/M/B 短单位，
+           不展示千分位原值——原值太长，他嫌丑（2026-12-04）。
+           内容跟 tab 走（他 12-04 定案：顶部的内容装进 tab）：Tokens 页给
+           消耗/缓存命中，会话页给活跃天数/连续。 */
+        const kv = (k, v) => h('div', { className: 'dsh-wb-ov-kv' },
+          h('span', { className: 'dsh-wb-ov-kv-l' }, k),
+          h('span', { className: 'dsh-wb-ov-kv-v' }, v))
+        const statsBlock = payload === null
+          ? h('div', { className: 'dsh-wb-ov-stats' }, h('span', { className: 'dsh-wb-ov-kv-l' }, metaText))
+          : view === 'tokens'
+            ? h('div', { className: 'dsh-wb-ov-stats' },
+              kv('近一年 Tokens', h('span', null, fmtNum(payload.fresh), h('small', null, 'tok'))),
+              kv('缓存命中', h('span', null, fmtNum(Math.max(0, payload.total - payload.fresh)), h('small', null, 'tok'))))
+            : h('div', { className: 'dsh-wb-ov-stats' },
+              kv('活跃天数', `${payload.activeDays} 天`),
+              kv('连续', `${payload.streak} 天`))
+
+        const months = []
+        let lastMonth = -1
+        const year = todayDate.getFullYear()
+        /* 按天扫：月份标在当月第一天所在列（列首格可能还是上月，比如 12 月
+           落在 11-29 开头的那列——按列首扫会漏掉 12 月）。 */
+        for (let i = 0; i < cells.length; i++) {
+          const d = cells[i].date
+          if (d.getFullYear() !== year) continue
+          if (d.getMonth() !== lastMonth) {
+            lastMonth = d.getMonth()
+            months.push({ col: Math.floor(i / ROWS), m: d.getMonth() })
+          }
+        }
+
+        const cellClass = (i) => {
+          const c = cells[i]
+          const base = 'dsh-wb-ov-cell'
+          if (game.active) {
+            if (game.type === 'tetris') {
+              const idx = c.col * ROWS + c.row
+              const p = game.piece
+              if (p !== null && p.rots[p.rot].some(([dr, dc]) => p.r + dr === c.row && p.c + dc === c.col)) return base + ' tactive'
+              if (game.tset !== null && game.tset.has(idx)) return base + ' seg'
+              return base
+            }
+            const seg = game.snake.findIndex((s) => s.r === c.row && s.c === c.col)
+            if (seg === 0) return base + ' head'
+            if (seg === game.snake.length - 1 && seg > 0) return base + ' tail'
+            if (seg > 0) return base + ' seg'
+            if (game.food !== null && game.food.r === c.row && game.food.c === c.col) return base + ' food'
+            if (!c.future && c.rec !== undefined && c.rec.r > 0) return base + (game.bonusEaten.has(i) ? ' eaten' : ' bonus')
+            return base
+          }
+          const lv = levelOf(c)
+          return base + (lv ? ' lvl' + lv : '') + (c.future ? ' future' : '') + (sameDay(c.date, todayDate) ? ' today' : '')
+        }
+
+        const tipRec = tip !== null ? (cells[tip.i].rec ?? { t: 0, f: 0, r: 0, s: 0 }) : null
+        const tipDate = tip !== null ? cells[tip.i].date : null
+
+        return h('div', {
+          ref: (el) => { cardRef.current = el; if (props.popRef) props.popRef.current = el },
+          className: 'dsh-wb-ov' + (game.active ? ' game' : ''),
+          tabIndex: 0,
+          'aria-label': '新会话概览：Tokens 热力图与像素小游戏',
+          onClick: (e) => e.stopPropagation(),
+          onPointerDown: (e) => e.stopPropagation(),
+          onMouseDown: (e) => e.stopPropagation(),
+        },
+          game.active ? h('div', { className: 'dsh-wb-ov-gameframe', 'aria-hidden': true }) : null,
+          h('div', { className: 'dsh-wb-ov-gamehead' },
+            h('button', { type: 'button', className: 'dsh-wb-ov-gameback', onClick: exitGame }, BACK_SVG, '返回热力图'),
+            h('div', { className: 'dsh-wb-ov-gswitch', role: 'group', 'aria-label': '切换小游戏' },
+              h('button', { type: 'button', className: 'dsh-wb-ov-gopt' + (game.type !== 'tetris' ? ' on' : ''), onClick: () => { if (game.type === 'tetris') startGame('snake') } }, '贪吃蛇'),
+              h('button', { type: 'button', className: 'dsh-wb-ov-gopt' + (game.type === 'tetris' ? ' on' : ''), onClick: () => { if (game.type !== 'tetris') startGame('tetris') } }, '俄罗斯方块')),
+            h('div', { className: 'dsh-wb-ov-gamefill' }),
+            h('span', { className: 'dsh-wb-ov-score' }, '得分 ', h('b', null, String(game.score))),
+            h('span', { className: 'dsh-wb-ov-score' }, '最高 ', h('b', null, String(Math.max(game.best, game.score)))),
+            h('button', {
+              type: 'button',
+              className: 'dsh-wb-ov-sound',
+              'aria-label': game.sound ? '关闭游戏声音' : '打开游戏声音',
+              onClick: () => { game.sound = !game.sound; force() },
+            }, game.sound ? SOUND_ON : SOUND_OFF),
+            h('button', { type: 'button', className: 'dsh-wb-ov-close', 'aria-label': '关闭概览', onClick: closeOverview }, CLOSE_SVG)),
+          h('div', { className: 'dsh-wb-ov-head' },
+            h('div', { className: 'dsh-wb-ov-tabs', role: 'group', 'aria-label': '切换会话与 Tokens 热力图' },
+              h('button', { type: 'button', className: 'dsh-wb-ov-tab' + (view === 'sessions' ? ' on' : ''), onClick: () => { setView('sessions'); hidePopups() } }, '会话'),
+              h('button', { type: 'button', className: 'dsh-wb-ov-tab' + (view === 'tokens' ? ' on' : ''), onClick: () => { setView('tokens'); hidePopups() } }, 'Tokens')),
+            h('button', { type: 'button', className: 'dsh-wb-ov-close', 'aria-label': '关闭概览', onClick: closeOverview }, CLOSE_SVG)),
+          statsBlock,
+          h('div', { className: 'dsh-wb-ov-body', ref: bodyRef },
+            h('div', { className: 'dsh-wb-ov-hm', onMouseLeave: hidePopups },
+              cells.map((c, i) => {
+                const isApple = i === appleIndex && !game.active
+                const isFood = game.active && game.food !== null && game.food.r === c.row && game.food.c === c.col
+                return h('div', {
+                  key: i,
+                  className: cellClass(i) + (isApple && inv !== null ? ' apple-hover' : ''),
+                  'data-i': i,
+                  onMouseEnter: () => {
+                    if (game.active || c.future) return
+                    if (isApple) showInv()
+                    else showTip(i)
+                  },
+                  onClick: (e) => {
+                    e.stopPropagation()
+                    if (!game.active && isApple) startGame()
+                  },
+                }, isApple || isFood
+                  ? h('span', { className: 'dsh-wb-ov-apple', dangerouslySetInnerHTML: { __html: APPLE_SVG } })
+                  : null)
+              })),
+            game.active ? null : h('div', { className: 'dsh-wb-ov-months' }, months.map((m) => h('span', { key: m.col, style: { gridColumnStart: m.col + 1 } }, MONTH[m.m]))),
+            h('div', { className: 'dsh-wb-ov-hint' }, game.type === 'tetris'
+              ? '↑↓ 移动 · ← 旋转 · → 加速 · 空格暂停 · Esc 退出'
+              : '方向键 / WASD 移动 · 空格暂停 · Esc 退出'),
+            tip !== null && !game.active && tipRec !== null && tipDate !== null
+              ? h('div', {
+                className: 'dsh-wb-ov-tip' + (tip.y < 78 ? ' below' : ''),
+                style: { left: clampX(tip.x, 120), top: tip.y, display: 'block' },
+              },
+                h('div', { className: 'dsh-wb-ov-tip-title' }, `${tipDate.getMonth() + 1}月${tipDate.getDate()}日 ${WEEK[tipDate.getDay()]}`),
+                h('div', { className: 'dsh-wb-ov-tip-sub' }, view === 'tokens'
+                  ? `缓存命中 ${fmtNum(Math.max(0, tipRec.t - tipRec.f))} tok · ${tipRec.s} 个会话`
+                  : `单日活跃会话 · ${tipRec.r} 轮对话`),
+                h('div', { className: 'dsh-wb-ov-tip-val' }, view === 'tokens' ? fmtNum(tipRec.f) : String(tipRec.s), h('small', null, view === 'tokens' ? 'tok' : '个会话')))
+              : null,
+            inv !== null && !game.active
+              ? h('div', {
+                className: 'dsh-wb-ov-invite' + (inv.y < 60 ? ' below' : ''),
+                style: { left: clampX(inv.x, 90), top: inv.y, display: 'block' },
+              },
+                h('div', { className: 'dsh-wb-ov-invite-hand' }, 'Juuuuuuust Relax'),
+                h('div', { className: 'dsh-wb-ov-invite-go' }, '点击或按 Enter 开始'))
+              : null,
+          ),
+          game.paused ? h('div', { className: 'dsh-wb-ov-paused' }, '已暂停 · 空格继续') : null,
+          h('div', { className: 'dsh-wb-ov-over' + (game.over ? ' show' : '') },
+            h('div', null,
+              h('div', { className: 'dsh-wb-ov-go-title' }, '游戏结束'),
+              h('div', { className: 'dsh-wb-ov-go-score' }, `得分 ${game.score} · 最高 ${game.best}`),
+              h('div', { className: 'dsh-wb-ov-go-actions' },
+                h('button', { type: 'button', className: 'dsh-wb-ov-go-btn primary', onClick: () => startGame(game.type) }, '再来一局'),
+                h('button', { type: 'button', className: 'dsh-wb-ov-go-btn', onClick: exitGame }, '返回热力图')))),
+        )
+      }
+
+      /* 用量概览入口：挂 conversation.input.right（「优化提示词」左侧），
+         CSS :has(composerHero) 门控——只有新会话页显示，对话里隐藏。
+         弹层按输入卡实测矩形定位（左右对齐、同宽、悬在其上方），遮罩全屏，
+         点击/Esc 关闭；弹层常挂（visibility 藏），180ms 淡入上浮过渡，
+         游戏状态保留。不用 portal（宿主 require('react-dom') 不保证可用），
+         全靠 position:fixed 出层。 */
+      const OV_ICON = h('svg', { viewBox: '0 0 16 16', 'aria-hidden': true },
+        h('rect', { x: '2.5', y: '8.2', width: '2.6', height: '5.3', rx: '1', fill: 'currentColor' }),
+        h('rect', { x: '6.7', y: '4.8', width: '2.6', height: '8.7', rx: '1', fill: 'currentColor' }),
+        h('rect', { x: '10.9', y: '2.2', width: '2.6', height: '11.3', rx: '1', fill: 'currentColor' }))
+      return function WorkBuddyOverviewEntry() {
+        const [open, setOpen] = React.useState(false)
+        const [found, setFound] = React.useState(false)
+        const popRef = React.useRef(null)
+        const [, force] = React.useReducer((x) => x + 1, 0)
+        React.useEffect(() => {
+          const fn = () => force()
+          gateListeners.add(fn)
+          return () => { gateListeners.delete(fn) }
+        }, [])
+        const measure = () => {
+          /* 新会话页 DOM 里可能同时存在隐藏的聊天输入卡，querySelector 取第一个
+             不一定是可见的那张——遍历所有候选锚点挑第一个真可见的。 */
+          const visibleRect = (sel) => {
+            for (const el of document.querySelectorAll(sel)) {
+              if (el.getClientRects().length > 0) return el.getBoundingClientRect()
+            }
+            return null
+          }
+          const r = visibleRect('[data-composer-card]') ?? visibleRect('[data-composer-input]')
+          if (r === null) return false
+          const pop = popRef.current
+          if (pop !== null) {
+            /* 宽度固定 768（跟输入卡同宽在宽窗口下太散，他否了）：
+               水平以输入卡中心对齐、钳制在视口内，垂直悬在输入卡上方。 */
+            const w = Math.min(768, window.innerWidth - 24)
+            const left = Math.max(12, Math.min(window.innerWidth - w - 12, r.left + r.width / 2 - w / 2))
+            pop.style.left = `${left}px`
+            pop.style.width = `${w}px`
+            pop.style.bottom = `${window.innerHeight - r.top + 12}px`
+          }
+          return true
+        }
+        React.useEffect(() => {
+          let raf = 0
+          let tries = 0
+          const step = () => {
+            if (measure()) { setFound(true); return }
+            tries += 1
+            if (tries < 120) raf = requestAnimationFrame(step)
+          }
+          raf = requestAnimationFrame(step)
+          const onWin = () => { measure() }
+          window.addEventListener('resize', onWin)
+          return () => {
+            cancelAnimationFrame(raf)
+            window.removeEventListener('resize', onWin)
+          }
+        }, [])
+        React.useEffect(() => {
+          if (open) measure()
+        }, [open])
+        /* found 翻 true 后入口/弹层这轮才挂上：补一轮把坐标写到真实节点上。 */
+        React.useEffect(() => {
+          if (found) measure()
+        }, [found])
+        /* 只在新会话页（composerHero 布局）渲染整层：聊天页输入卡祖先带
+           transform/contain 会把 position:fixed 困成局部绝对定位、往布局里溢
+           （文档被撑高 91px），而弹层在聊天页本来就没有入口可开——直接不挂。
+           也不把节点搬去 body：搬出去会脱离 React 根容器，事件委托全灭。 */
+        const inHero = document.querySelector('[class*="composerHero"]') !== null
+        if (!isEnabled() || !overviewEnabled() || !found || !inHero) return null
+        return h('div', { style: { display: 'contents' } },
+          h('button', {
+            type: 'button',
+            className: 'dsh-wb-ov-entry',
+            'data-has-data': '1',
+            title: '会话用量概览',
+            'aria-label': '会话用量概览',
+            'aria-haspopup': 'dialog',
+            'aria-expanded': open,
+            onClick: () => { setOpen(!open) },
+          }, OV_ICON),
+          h('div', { className: 'dsh-wb-ov-layer' + (open ? ' dsh-wb-ov-open' : '') },
+            h('div', { className: 'dsh-wb-ov-scrim', onClick: () => { setOpen(false) } }),
+            h(WbOverviewInner, {
+              open,
+              onClose: () => { setOpen(false) },
+              popRef,
+            })))
       }
     }
 
@@ -3630,18 +4919,6 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
         )
       }
 
-      function skinPreviewVars(preset) {
-        const surface = preset.surface ?? {}
-        return {
-          '--bk-bg': surface['--dsw-alias-bg-base'] ?? '#ffffff',
-          '--bk-side': surface['--dsw-specific-sidebar-fill'] ?? '#f7f7f7',
-          '--bk-card': surface['--dsw-alias-bg-layer-1'] ?? '#ffffff',
-          '--bk-bubble': preset.bubble?.light ?? '#f2f2f2',
-          '--bk-line': preset.border?.light ?? '#e6e6e6',
-          '--bk-accent': preset.accent?.['--wb-control-on']?.light ?? '#00c29a',
-        }
-      }
-
       return function WorkBuddySection() {
         const [on, setOn] = React.useState(isEnabled)
         const [bundledFont, setBundledFont] = React.useState(bundledFontEnabled)
@@ -3654,6 +4931,7 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
         const [petOn, setPetOn] = React.useState(petEnabled)
         const [codehl, setCodehl] = React.useState(codehlEnabled)
         const [surface, setSurface] = React.useState(surfaceEnabled)
+        const [menuEntry, setMenuEntry] = React.useState(menuEntryEnabled)
         const [advanced, setAdvanced] = React.useState(advancedOpen)
         const [motion, setMotion] = React.useState(motionEnabled)
         const [icons, setIcons] = React.useState(iconsEnabled)
@@ -3662,10 +4940,14 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
         const [bootSvgText, setBootSvgText] = React.useState('')
         const [bootSvgOpen, setBootSvgOpen] = React.useState(false)
         const [bootSvgStatus, setBootSvgStatus] = React.useState('')
-        const [bootText, setBootText] = React.useState(bootTextValue)
-        const [bootTextDraft, setBootTextDraft] = React.useState(bootTextValue)
-        const [bootTextStatus, setBootTextStatus] = React.useState('')
         const [turnModel, setTurnModel] = React.useState(turnModelEnabled)
+        const [overview, setOverview] = React.useState(overviewEnabled)
+        // 卡片右上角 × 关闭时走同一把 gate：设置行的分段控件要跟着跳到「关」。
+        React.useEffect(() => {
+          const fn = () => setOverview(overviewEnabled())
+          gateListeners.add(fn)
+          return () => { gateListeners.delete(fn) }
+        }, [])
         const [enhanceOn, setEnhanceOn] = React.useState(enhanceEnabled)
         const [enhanceModel, setEnhanceModelState] = React.useState(enhanceModelChoice)
         const [enhanceStyle, setEnhanceStyleState] = React.useState(enhanceStyleChoice)
@@ -3709,8 +4991,7 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
           refreshPets()
         }
         function pickSkin(id) {
-          skinPreviewId = null
-          if (skinPreviewTimer !== null) { clearTimeout(skinPreviewTimer); skinPreviewTimer = null }
+          clearSkinPreview()
           writeSkin(id)
           try {
             REAPPLY.call()
@@ -3719,13 +5000,85 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
           }
           setSkin(id)
         }
-        function saveBootText() {
-          const next = bootTextDraft.trim()
-          if (next.length > BOOT_TEXT_LIMIT) { setBootTextStatus('保存失败：最多 40 个字符'); return }
-          if (!writeBootText(next)) { setBootTextStatus('保存失败：本机存储不可写'); return }
-          setBootText(next)
-          setBootTextDraft(next)
-          setBootTextStatus(next === '' ? '已恢复默认文案（正在加载…）' : '已保存，下次启动生效')
+        /** 启动屏预览：克隆注入的 .wb-boot-splash 整屏显示——它的 CSS 与启动令牌
+         *  常驻在当前页面（html[data-dsh-wb-boot] 属性全程挂着），克隆出来跟真启动
+         *  的配色/皮肤/深浅/动画完全一致。编辑器打开且合法的草稿 SVG 优先于已保存
+         *  的自定义 SVG，都空就预览内置动画；文案从固定池随机挑（与启动一致）。
+         *  预览节点独立挂在 body，点击任意处/Esc 关闭，不影响页面本身。 */
+        function previewBootSplash() {
+          const source = document.querySelector('.wb-boot-splash')
+          if (!source) { setBootSvgStatus('预览失败：启动屏还没注入（index.js 改动需重启 DSH 后生效）'); return }
+          const draft = bootSvgOpen ? bootSvgText.trim() : ''
+          const customRaw = draft !== '' ? draft : bootSvg
+          if (draft !== '') {
+            const check = validateBootSvg(draft)
+            if (!check.ok) { setBootSvgStatus('预览失败：' + check.message); return }
+          }
+          const node = source.cloneNode(true)
+          node.removeAttribute('aria-hidden')
+          node.style.display = 'block'
+          node.style.pointerEvents = 'auto'
+          node.style.zIndex = '2147483646'
+          if (customRaw !== '') {
+            const parsed = new DOMParser().parseFromString(customRaw, 'image/svg+xml')
+            const root = parsed.documentElement
+            if (parsed.getElementsByTagName('parsererror').length === 0 && String(root.nodeName).toLowerCase() === 'svg') {
+              /* 与启动注入脚本同一套清洗：只留图形与样式 */
+              const bad = { script: 1, foreignobject: 1, iframe: 1, object: 1, embed: 1, audio: 1, video: 1 }
+              const walk = (el) => {
+                if (bad[String(el.nodeName).toLowerCase()]) {
+                  if (el.parentNode) el.parentNode.removeChild(el)
+                  return
+                }
+                for (const attr of [...(el.attributes || [])]) {
+                  const name = String(attr.name).toLowerCase()
+                  const val = String(attr.value || '')
+                  if (name.slice(0, 2) === 'on') el.removeAttribute(attr.name)
+                  else if (name === 'href' || name === 'xlink:href' || name === 'src') {
+                    const v = val.trim().toLowerCase()
+                    if (v.charAt(0) !== '#' && v.slice(0, 5) !== 'data:') el.removeAttribute(attr.name)
+                  }
+                }
+                for (const child of [...el.children]) walk(child)
+              }
+              walk(root)
+              const num = /^\s*([0-9.]+)(px)?\s*$/i
+              const mw = num.exec(root.getAttribute('width') || '')
+              const mh = num.exec(root.getAttribute('height') || '')
+              root.setAttribute('width', '100%')
+              root.setAttribute('height', '100%')
+              if (!root.getAttribute('viewBox') && mw && mh && parseFloat(mw[1]) > 0 && parseFloat(mh[1]) > 0) {
+                root.setAttribute('viewBox', '0 0 ' + parseFloat(mw[1]) + ' ' + parseFloat(mh[1]))
+              }
+              const art = node.querySelector('.wb-boot-splash-art')
+              if (art) {
+                art.textContent = ''
+                art.appendChild(document.importNode(root, true))
+                node.classList.add('wb-boot-splash-custom')
+              }
+            }
+          }
+          const hintText = pickBootText()
+          const hint = node.querySelector('.wb-boot-hint')
+          if (hint) hint.textContent = hintText
+          for (const el of node.querySelectorAll('.ws-hint')) el.textContent = hintText
+          const tip = document.createElement('div')
+          tip.textContent = '预览 · 点击任意处或按 Esc 退出'
+          tip.style.cssText = 'position:fixed;right:16px;bottom:16px;z-index:2147483647;background:#000000a6;color:#fff;font-size:12px;line-height:18px;padding:6px 12px;border-radius:999px'
+          node.appendChild(tip)
+          const onKey = (event) => {
+            if (event.key !== 'Escape') return
+            event.preventDefault()
+            event.stopPropagation()
+            node.remove()
+            document.removeEventListener('keydown', onKey, true)
+          }
+          node.addEventListener('click', () => {
+            node.remove()
+            document.removeEventListener('keydown', onKey, true)
+          }, { once: true })
+          document.addEventListener('keydown', onKey, true)
+          document.body.appendChild(node)
         }
         const groupTitle = (text) => h('div', { className: 'dsh-wb-group-title' }, text)
         return h('div', { className: 'dsh-wb-panel' },
@@ -3927,6 +5280,19 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
               },
             }),
           }),
+          h(Row, {
+            label: '账号菜单外观入口',
+            desc: '左下角账号菜单在「设置」下面多一条「外观」，点击弹出独立的外观设置弹窗（皮肤预览卡 + 主题色，悬停试穿、点击即生效，与设置页同款）；关掉后菜单保持宿主原样（下次弹出生效）。',
+            control: h(Segmented, {
+              value: menuEntry ? 'on' : 'off',
+              options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
+              onChange: (id) => {
+                const next = id === 'on'
+                writeMenuEntryEnabled(next)
+                setMenuEntry(next)
+              },
+            }),
+          }),
           groupTitle('启动'),
           h(Row, {
             label: '启动动画',
@@ -3968,6 +5334,11 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
                     setBootSvgStatus('')
                   },
                 }, bootSvg !== '' ? '更换 SVG' : '自定义 SVG'),
+                h('button', {
+                  type: 'button',
+                  className: 'dsh-wb-btn',
+                  onClick: () => previewBootSplash(),
+                }, '预览'),
                 bootSvg !== ''
                   ? h('button', {
                     type: 'button',
@@ -4013,6 +5384,11 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
               h('button', {
                 type: 'button',
                 className: 'dsh-wb-btn',
+                onClick: () => previewBootSplash(),
+              }, '预览'),
+              h('button', {
+                type: 'button',
+                className: 'dsh-wb-btn',
                 onClick: () => {
                   setBootSvgOpen(false)
                   setBootSvgText(bootSvg)
@@ -4021,33 +5397,6 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
               }, '取消'),
             ),
           ) : null,
-          h(Row, {
-            label: '启动文案',
-            desc: bootTextStatus !== ''
-              ? bootTextStatus
-              : bootText !== ''
-                ? '当前自定义文案：「' + bootText + '」。自定义 SVG 时显示在动画下方；下次启动生效。'
-                : '替换启动页的「正在加载…」；留空用内置提示。自定义 SVG 时显示在动画下方。下次启动生效。',
-            control: h('div', { className: 'dsh-wb-reset-actions' },
-              h('input', {
-                type: 'text',
-                className: 'dsh-wb-text-input',
-                maxLength: BOOT_TEXT_LIMIT,
-                placeholder: '正在加载…',
-                value: bootTextDraft,
-                onChange: (event) => {
-                  setBootTextDraft(event.target.value)
-                  if (bootTextStatus !== '') setBootTextStatus('')
-                },
-                onKeyDown: (event) => { if (event.key === 'Enter') saveBootText() },
-              }),
-              h('button', {
-                type: 'button',
-                className: 'dsh-wb-btn',
-                onClick: saveBootText,
-              }, '保存'),
-            ),
-          }),
           groupTitle('会话'),
           h(Row, {
             label: '每轮显示模型',
@@ -4059,6 +5408,19 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
                 const next = id === 'on'
                 writeTurnModel(next)
                 setTurnModel(next)
+              },
+            }),
+          }),
+          h(Row, {
+            label: '新会话概览',
+            desc: '新会话页底部挂一张概览卡：近一年会话 / Tokens 双视图热力图，悬停看单日明细；无活跃日的格子上有一颗像素苹果，点一下整卡变像素贪吃蛇（方向键或 WASD 移动、空格暂停、Esc 退出），活跃日格子是加分奖励格，最高分记本机。',
+            control: h(Segmented, {
+              value: overview ? 'on' : 'off',
+              options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
+              onChange: (id) => {
+                const next = id === 'on'
+                writeOverview(next)
+                setOverview(next)
               },
             }),
           }),
@@ -4225,10 +5587,8 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
                   setBootSvgOpen(false)
                   setBootSvgText('')
                   setBootSvgStatus('')
-                  setBootText(bootTextValue())
-                  setBootTextDraft(bootTextValue())
-                  setBootTextStatus('')
                   setTurnModel(turnModelEnabled())
+                  setOverview(overviewEnabled())
                   setEnhanceOn(enhanceEnabled())
                   setEnhanceModelState(enhanceModelChoice())
                   setEnhanceStyleState(enhanceStyleChoice())
@@ -4267,7 +5627,7 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
                   }
                   const IMPORT_KEYS = [
                     'enabled', 'bundled-font', 'accent', 'density', 'skin', 'pet', 'pet-id',
-                    'codehl', 'motion', 'icons', 'surface', 'boot-splash', 'boot-svg', 'boot-text', 'turnmodel', 'enhance', 'enhance-model', 'enhance-style',
+                    'codehl', 'motion', 'icons', 'surface', 'boot-splash', 'boot-svg', 'turnmodel', 'enhance', 'enhance-model', 'enhance-style', 'overview',
                   ]
                   let applied = 0
                   try {
@@ -4293,6 +5653,8 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
                     applyIconsGate()
                     applyTurnModelGate()
                     applyEnhanceGate()
+                    applyOverviewGate()
+                    notifyGate()
                   } catch { /* 单个 gate 失败不影响其余 */ }
                   try {
                     if (bundledFontEnabled()) installFontFace()
@@ -4313,10 +5675,8 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
                   setBootSvgOpen(false)
                   setBootSvgText('')
                   setBootSvgStatus('')
-                  setBootText(bootTextValue())
-                  setBootTextDraft(bootTextValue())
-                  setBootTextStatus('')
                   setTurnModel(turnModelEnabled())
+                  setOverview(overviewEnabled())
                   setEnhanceOn(enhanceEnabled())
                   setEnhanceModelState(enhanceModelChoice())
                   setEnhanceStyleState(enhanceStyleChoice())
@@ -4386,9 +5746,11 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
       if (React !== null && React !== undefined) {
         attach('sidebar.session.row.trailing', { id: 'workbuddy-dot', order: 10 }, makeTrailing(React))
         attach('conversation.session.header.utilities', { id: 'workbuddy-stat', order: 10 }, makeUtility(React))
+        attach('conversation.session.header.utilities', { id: 'workbuddy-search', order: 12 }, makeSearchButton(React))
         attach('conversation.input.dock', { id: 'workbuddy-actions', order: 30 }, makeDock(React))
         attach('conversation.input.right', { id: 'workbuddy-enhance', order: 10 }, makeEnhanceButton(React))
         attach('conversation.chat.turnTail', { id: 'workbuddy-turnmodel', order: 10 }, makeTurnModel(React))
+        attach('conversation.input.right', { id: 'workbuddy-overview-entry', order: 9 }, makeOverviewEntry(React))
       }
 
       // 整页设置：order 18 排在 agent-presets(20) 之前、plugins(15) 之后
@@ -4461,21 +5823,32 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
     }
 
     /** 悬停试穿：只改渲染（走 REAPPLY 重铺令牌与皮肤层），不写 localStorage。
-     *  null=未试穿；''＝试穿「系统」；其它=对应皮肤 id。2 秒后自动回落。 */
+     *  null=未试穿；''＝试穿「系统」；其它=对应皮肤 id。鼠标移开时回落。
+     *  不走 withFade：View Transition 会把真实 DOM 藏进快照层，悬停态丢失，
+     *  mouseleave/mouseenter 互相触发形成无限闪烁循环，必须同步换。 */
     let skinPreviewId = null
-    let skinPreviewTimer = null
+    let skinPreviewTimer = 0
+    /** 点击生效/弹窗关闭时立即放弃试穿并清掉待回落定时器。 */
+    function clearSkinPreview() {
+      if (skinPreviewTimer !== 0) { clearTimeout(skinPreviewTimer); skinPreviewTimer = 0 }
+      skinPreviewId = null
+    }
     function previewSkin(id) {
+      if (skinPreviewTimer !== 0) { clearTimeout(skinPreviewTimer); skinPreviewTimer = 0 }
       if (skinPreviewId === id) return
       skinPreviewId = id
-      if (skinPreviewTimer !== null) { clearTimeout(skinPreviewTimer); skinPreviewTimer = null }
-      skinPreviewTimer = setTimeout(() => { endSkinPreview() }, 2000)
-      try { REAPPLY.call() } catch { /* 主题未启用时保持现状 */ }
+      try { REAPPLY.call({ fade: false }) } catch { /* 主题未启用时保持现状 */ }
     }
+    /** 卡间有 12px 空隙：A→B 快速掠过时先 mouseleave 再 mouseenter，
+     *  立即回落会让已应用皮肤闪一下。延后 150ms，enter 下一张卡即取消。 */
     function endSkinPreview() {
-      if (skinPreviewId === null) return
-      skinPreviewId = null
-      if (skinPreviewTimer !== null) { clearTimeout(skinPreviewTimer); skinPreviewTimer = null }
-      try { REAPPLY.call() } catch { /* 忽略 */ }
+      if (skinPreviewId === null || skinPreviewTimer !== 0) return
+      skinPreviewTimer = setTimeout(() => {
+        skinPreviewTimer = 0
+        if (skinPreviewId === null) return
+        skinPreviewId = null
+        try { REAPPLY.call({ fade: false }) } catch { /* 忽略 */ }
+      }, 150)
     }
 
     function currentSkin() {
@@ -4490,6 +5863,19 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
       } catch { /* 隐私模式写不了，忽略 */ }
     }
 
+    /** 皮肤预览卡的配色变量（设置页与账号菜单「外观」弹窗共用）。 */
+    function skinPreviewVars(preset) {
+      const surface = preset.surface ?? {}
+      return {
+        '--bk-bg': surface['--dsw-alias-bg-base'] ?? '#ffffff',
+        '--bk-side': surface['--dsw-specific-sidebar-fill'] ?? '#f7f7f7',
+        '--bk-card': surface['--dsw-alias-bg-layer-1'] ?? '#ffffff',
+        '--bk-bubble': preset.bubble?.light ?? '#f2f2f2',
+        '--bk-line': preset.border?.light ?? '#e6e6e6',
+        '--bk-accent': preset.accent?.['--wb-control-on']?.light ?? '#00c29a',
+      }
+    }
+
     /** 宠物联动：素材来自 Codex 原生目录 ~/.codex/pets，宿主端负责列目录、
      *  客户端按名字展示并按本机记录选中。
      *  贴图是 8 列 × 9/11 行的精灵表，静态预览取第 0 帧（idle 第一格）。 */
@@ -4499,7 +5885,8 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
     let petRequest = null
     const petListeners = new Set()
     function jsonOrNull(url) {
-      return fetch(url).then((response) => (response.ok ? response.json() : null)).catch(() => null)
+      return fetch(url, { headers: { 'x-dsh-workbuddy': 'dsh' } })
+        .then((response) => (response.ok ? response.json() : null)).catch(() => null)
     }
     function petInfo() {
       if (petRequest === null) {
@@ -4556,6 +5943,23 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
     }
     function applySurfaceGate() {
       document.documentElement.setAttribute('data-dsh-wb-surface', isEnabled() && surfaceEnabled() ? 'on' : 'off')
+    }
+
+    /** 账号菜单「外观」入口开关：菜单每次弹出时现查现注入，开关即时生效（下次弹出）。 */
+    const MENU_ENTRY_KEY = 'dsh-workbuddy-theme:menu-entry'
+    /** lucide「palette」，viewBox 24 → 16px，stroke 1.3 对齐宿主 medium 描边。
+     *  路径逐字取自 WorkBuddy 5.12.3 安装包 renderer 的 palette 图标 chunk。 */
+    const PALETTE_ICON_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z"/><circle cx="13.5" cy="6.5" r=".5" fill="currentColor" stroke="none"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor" stroke="none"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor" stroke="none"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor" stroke="none"/></svg>'
+
+    function menuEntryEnabled() {
+      try { return localStorage.getItem(MENU_ENTRY_KEY) !== '0' } catch { return true }
+    }
+
+    function writeMenuEntryEnabled(on) {
+      try {
+        if (on) localStorage.removeItem(MENU_ENTRY_KEY)
+        else localStorage.setItem(MENU_ENTRY_KEY, '0')
+      } catch { /* 隐私模式写不了，忽略 */ }
     }
 
     /** 设置页「高级」组的折叠记忆：默认收起，展开状态存本机。 */
@@ -4618,18 +6022,21 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
       return { ok: true, message: '' }
     }
 
-    /** 启动文案：替换「正在加载…」/「Loading…」；空值用内置中英提示。 */
-    const BOOT_TEXT_KEY = 'dsh-workbuddy-theme:boot-text'
-    const BOOT_TEXT_LIMIT = 40
-    function bootTextValue() {
-      try { return localStorage.getItem(BOOT_TEXT_KEY) || '' } catch { return '' }
-    }
-    function writeBootText(text) {
-      try {
-        if (text === '') localStorage.removeItem(BOOT_TEXT_KEY)
-        else localStorage.setItem(BOOT_TEXT_KEY, text)
-        return true
-      } catch { return false }
+    /** 启动文案池：每次启动随机挑一条；预览也用同一池子。
+     *  index.js 的 BOOT_CUSTOM_SCRIPT 里有同一份池子的副本（启动时客户端还没跑），
+     *  改文案要两边同步。 */
+    const BOOT_TEXT_POOL = [
+      '🚀 小火箭正在加燃料',
+      '📡 正在连接信号',
+      '🚇 正在穿过隧道',
+      '🧺 正在把好东西捞出来',
+      '⛽ 燃料加注中，马上出发',
+      '🛰️ 正在追踪卫星信号',
+      '🌊 正在打捞网上的好东西',
+      '✨ 星星都已就位',
+    ]
+    function pickBootText() {
+      return BOOT_TEXT_POOL[Math.floor(Math.random() * BOOT_TEXT_POOL.length)]
     }
 
     /** WorkBuddy lucide 图标（工具行/发送/新建会话）：默认开；主题总开关关闭时一并撤掉。 */
@@ -4643,6 +6050,27 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
     }
     function applyIconsGate() {
       document.documentElement.setAttribute('data-dsh-wb-icons', isEnabled() && iconsEnabled() ? 'on' : 'off')
+    }
+
+    /** 用量概览（热力图 + 游戏）：默认开；主题总开关关闭时一并撤掉。
+     *  入口挂在输入框工具行，开关与主题状态变化通过 gateListeners 通知组件重判。 */
+    const OV_KEY = 'dsh-workbuddy-theme:overview'
+    const gateListeners = new Set()
+    function notifyGate() {
+      for (const fn of gateListeners) {
+        try { fn() } catch { /* 单个订阅方出错不影响其他 */ }
+      }
+    }
+    function overviewEnabled() {
+      try { return localStorage.getItem(OV_KEY) !== '0' } catch { return true }
+    }
+    function writeOverview(on) {
+      try { localStorage.setItem(OV_KEY, on ? '1' : '0') } catch { /* 隐私模式写不了，忽略 */ }
+      applyOverviewGate()
+      notifyGate()
+    }
+    function applyOverviewGate() {
+      document.documentElement.setAttribute('data-dsh-wb-overview', isEnabled() && overviewEnabled() ? 'on' : 'off')
     }
 
     /** 每轮底部模型标签：默认开。数据取宿主 turn-tail 的 routes（provider/model），
@@ -4660,6 +6088,377 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
     }
     function applyTurnModelGate() {
       document.documentElement.setAttribute('data-dsh-wb-turnmodel', isEnabled() && turnModelEnabled() ? 'on' : 'off')
+    }
+
+    /** 会话内搜索：常驻。Ctrl+F 或会话头「搜索」按钮唤起浮层，
+     *  在当前会话已加载的消息（[data-conversation-scroll] 内文本）里查找并高亮。
+     *  高亮用 <mark> 注入：拆文本节点包住命中（宿主 Chromium 实测 ::highlight()
+     *  不渲染），扫描前先还原旧 mark、扫描期间断开 MutationObserver 防自触发；
+     *  React 重渲染冲掉 mark 由重扫兜底。 */
+    const searchListeners = new Set()
+    /** 主题总开关关闭时收起还开着的浮层；快捷键与按钮本身按 isEnabled 门控。 */
+    function applySearchGate() {
+      if (isEnabled()) return
+      for (const fn of searchListeners) {
+        try { fn() } catch { /* 单个订阅方出错不影响其他 */ }
+      }
+    }
+
+    /** 拖拽分隔线主题化：常驻。侧栏/右栏把手补主题色细线、会话区把手换色，
+     *  纯 CSS 落在 data-dsh-wb-divider 属性上（只跟主题总开关），见 WIDGET_CSS 第 38 节。 */
+    function applyDividerGate() {
+      document.documentElement.setAttribute('data-dsh-wb-divider', isEnabled() ? 'on' : 'off')
+    }
+
+    const SEARCH = (() => {
+      const MARK_CLASS = 'dsh-wb-hit'
+      let root = null
+      let input = null
+      let count = null
+      let isOpen = false
+      let groups = []
+      let index = -1
+      let observer = null
+      let rescanTimer = null
+
+
+      /** 搜索范围：页面上可能同时挂着多个会话容器（后台会话），querySelector
+       *  拿第一个常是隐藏的空壳。挑可见且有消息内容的；都没有再退消息气泡的
+       *  公共祖先（容器锚点漂移时的兜底）。 */
+      function isVisible(el) {
+        if (typeof el.checkVisibility === 'function') {
+          try { return el.checkVisibility({ checkVisibilityCSS: true }) } catch { /* 老参数兜底 */ }
+        }
+        return el.getClientRects().length > 0
+      }
+      function hasMessages(el) {
+        return el.querySelector('[data-message-bubble],[class*="_markdown_"]') !== null
+      }
+      function scopeForSearch() {
+        const list = document.querySelectorAll('[data-conversation-scroll]')
+        for (const el of list) { if (isVisible(el) && hasMessages(el)) return el }
+        for (const el of list) { if (isVisible(el)) return el }
+        const bubbles = [...document.querySelectorAll('[data-message-bubble]')].filter(isVisible)
+        if (bubbles.length > 0) {
+          let ancestor = bubbles[0].parentElement
+          while (ancestor !== null && !ancestor.contains(bubbles[bubbles.length - 1])) ancestor = ancestor.parentElement
+          if (ancestor !== null) return ancestor
+        }
+        return list.length > 0 ? list[0] : null
+      }
+
+      /** 浮层定位到会话滚动容器顶部居中（不压标题栏），随会话切换/窗口变化重摆。 */
+      function positionBar() {
+        const scope = scopeForSearch()
+        if (scope === null || root === null) return
+        const rect = scope.getBoundingClientRect()
+        if (rect.width <= 0 && rect.height <= 0) return
+        root.style.left = String(rect.left + rect.width / 2) + 'px'
+        root.style.top = String(Math.max(rect.top + 10, 10)) + 'px'
+      }
+
+      /** 摘掉上一次注入的 mark（含 React 重渲染后的残留），文本节点放回原位；
+       *  不做 normalize —— 合并文本节点会让 React 持有的引用失效。 */
+      function unwrapMarks() {
+        const nodes = document.querySelectorAll('mark.' + MARK_CLASS)
+        for (const node of nodes) {
+          const parent = node.parentNode
+          if (parent === null) continue
+          while (node.firstChild) parent.insertBefore(node.firstChild, node)
+          node.remove()
+        }
+      }
+
+      function setCurrent() {
+        for (let i = 0; i < groups.length; i++) {
+          for (const mark of groups[i]) mark.classList.toggle('is-cur', i === index)
+        }
+        count.textContent = groups.length === 0 ? '无结果' : String(index + 1) + '/' + String(groups.length)
+      }
+
+      function jump() {
+        if (index < 0 || index >= groups.length) return
+        const el = groups[index][0]
+        if (typeof el.scrollIntoView === 'function') el.scrollIntoView({ block: 'center' })
+        setCurrent()
+      }
+
+      /** 全文拼接后跨节点查找：语法高亮/富文本会把一个词拆进多个文本节点，
+       *  单节点匹配会漏。相邻文本节点不同父元素时插入边界，避免跨消息误拼。
+       *  命中收集后按文档序倒序注入，同一文本节点内的偏移不会被前面的拆分打乱。 */
+      function run(autofocus) {
+        // 先断 observer 再动 DOM：拆 mark 的变更不能回流成下一次重扫（否则死循环闪烁）
+        if (observer !== null) observer.disconnect()
+        unwrapMarks()
+        const query = input.value.trim()
+        const prevIndex = index
+        groups = []
+        index = -1
+        if (query === '') { count.textContent = ''; return }
+        const scope = scopeForSearch()
+        if (scope === null) { count.textContent = '未找到会话区'; return }
+        const needle = query.toLowerCase()
+        const walker = document.createTreeWalker(scope, NodeFilter.SHOW_TEXT, {
+          acceptNode(node) {
+            const parent = node.parentElement
+            if (parent === null) return NodeFilter.FILTER_REJECT
+            const tag = parent.tagName
+            if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'NOSCRIPT' || tag === 'TEXTAREA' || tag === 'MARK') return NodeFilter.FILTER_REJECT
+            if (typeof parent.closest === 'function' && parent.closest('.dsh-wb-search') !== null) return NodeFilter.FILTER_REJECT
+            return NodeFilter.FILTER_ACCEPT
+          },
+        })
+        // 拼接全文并记录每个文本节点的全局偏移
+        const segments = []
+        let whole = ''
+        while (walker.nextNode()) {
+          const node = walker.currentNode
+          const text = node.nodeValue
+          if (!text) continue
+          const last = segments[segments.length - 1]
+          if (last !== undefined && last.node.parentElement !== node.parentElement) whole += '\n'
+          segments.push({ node, at: whole.length })
+          whole += text
+        }
+        const hits = []
+        let from = 0
+        for (;;) {
+          const at = whole.toLowerCase().indexOf(needle, from)
+          if (at < 0) break
+          hits.push([at, at + needle.length])
+          from = at + needle.length
+        }
+        for (let i = hits.length - 1; i >= 0; i--) {
+          const [hitStart, hitEnd] = hits[i]
+          const group = []
+          for (let s = segments.length - 1; s >= 0; s--) {
+            const seg = segments[s]
+            const nodeLen = seg.node.nodeValue.length
+            const segEnd = seg.at + nodeLen
+            if (segEnd <= hitStart || seg.at >= hitEnd) continue
+            const start = Math.max(seg.at, hitStart) - seg.at
+            const end = Math.min(segEnd, hitEnd) - seg.at
+            const mark = document.createElement('mark')
+            mark.className = MARK_CLASS
+            seg.node.splitText(end)
+            const mid = seg.node.splitText(start)
+            seg.node.parentElement.insertBefore(mark, mid)
+            mark.appendChild(mid)
+            group.push(mark)
+          }
+          group.reverse()
+          groups.push(group)
+        }
+        groups.reverse()
+        if (observer !== null) observer.observe(document.body, { childList: true, subtree: true, characterData: true })
+        if (groups.length > 0) {
+          index = autofocus ? 0 : Math.min(Math.max(prevIndex, 0), groups.length - 1)
+          if (autofocus) jump()
+          else setCurrent()
+        } else {
+          setCurrent()
+        }
+      }
+
+      function rescan() {
+        if (!isOpen || input.value.trim() === '') return
+        positionBar()
+        run(false)
+      }
+
+      function scheduleRescan() {
+        if (rescanTimer !== null) return
+        rescanTimer = setTimeout(() => { rescanTimer = null; rescan() }, 300)
+      }
+
+      function startWatch() {
+        if (typeof MutationObserver !== 'undefined' && observer === null) {
+          observer = new MutationObserver(scheduleRescan)
+          observer.observe(document.body, { childList: true, subtree: true, characterData: true })
+        }
+        window.addEventListener('scroll', scheduleRescan, true)
+        window.addEventListener('resize', positionBar)
+      }
+
+      function stopWatch() {
+        if (observer !== null) { observer.disconnect(); observer = null }
+        window.removeEventListener('scroll', scheduleRescan, true)
+        window.removeEventListener('resize', positionBar)
+        if (rescanTimer !== null) { clearTimeout(rescanTimer); rescanTimer = null }
+      }
+
+      function step(delta) {
+        if (groups.length === 0) { run(true); return }
+        index = (index + delta + groups.length) % groups.length
+        jump()
+      }
+
+      function ensureDom() {
+        if (root !== null) return
+        root = document.createElement('div')
+        root.className = 'dsh-wb-search'
+        root.setAttribute('role', 'search')
+        root.setAttribute('aria-label', '会话内搜索')
+        root.hidden = true
+        const icon = document.createElement('span')
+        icon.className = 'dsh-wb-search-icon'
+        icon.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>'
+        input = document.createElement('input')
+        input.className = 'dsh-wb-search-input'
+        input.type = 'text'
+        input.placeholder = '在会话中搜索'
+        input.spellcheck = false
+        count = document.createElement('span')
+        count.className = 'dsh-wb-search-count'
+        const sep = document.createElement('span')
+        sep.className = 'dsh-wb-search-sep'
+        const mkBtn = (act, title, svg) => {
+          const btn = document.createElement('button')
+          btn.type = 'button'
+          btn.className = 'dsh-wb-search-btn'
+          btn.title = title
+          btn.setAttribute('aria-label', title)
+          btn.innerHTML = svg
+          btn.addEventListener('click', () => {
+            if (act === 'close') close()
+            else { if (input.value.trim() === '') { run(true) } step(act === 'next' ? 1 : -1) }
+          })
+          return btn
+        }
+        const prev = mkBtn('prev', '上一个（Shift+Enter）', '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"/></svg>')
+        const next = mkBtn('next', '下一个（Enter）', '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>')
+        const closeBtn = mkBtn('close', '关闭（Esc）', '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>')
+        root.append(icon, input, count, sep, prev, next, closeBtn)
+        document.body.appendChild(root)
+        let inputTimer = null
+        input.addEventListener('input', () => {
+          if (inputTimer !== null) clearTimeout(inputTimer)
+          inputTimer = setTimeout(() => { inputTimer = null; index = -1; run(true) }, 200)
+        })
+        input.addEventListener('keydown', (event) => {
+          if (event.key === 'Enter') {
+            event.preventDefault()
+            step(event.shiftKey ? -1 : 1)
+          } else if (event.key === 'Escape') {
+            event.preventDefault()
+            event.stopPropagation()
+            close()
+          }
+        })
+      }
+
+      function open() {
+        if (isOpen) { input.select(); return }
+        ensureDom()
+        positionBar()
+        isOpen = true
+        root.hidden = false
+        input.focus()
+        input.select()
+        startWatch()
+        if (input.value.trim() !== '') run(true)
+      }
+
+      function close() {
+        if (!isOpen) return
+        isOpen = false
+        root.hidden = true
+        stopWatch()
+        unwrapMarks()
+        groups = []
+        index = -1
+        count.textContent = ''
+      }
+
+      function dispose() {
+        close()
+        if (root !== null) { root.remove(); root = null; input = null; count = null }
+        searchListeners.delete(gateWatcher)
+      }
+
+      /** 主题关掉时收起浮层、清高亮。 */
+      const gateWatcher = () => { if (!isEnabled()) close() }
+      searchListeners.add(gateWatcher)
+
+      return { open, close, dispose }
+    })()
+
+    /** 全局快捷键：Ctrl+F / Cmd+F 唤起（capture 拦截，避免宿主与浏览器内置查找抢占）。 */
+    function installSearchHooks() {
+      const onKey = (event) => {
+        if (!isEnabled()) return
+        if ((event.ctrlKey || event.metaKey) && !event.altKey && String(event.key).toLowerCase() === 'f') {
+          event.preventDefault()
+          event.stopPropagation()
+          SEARCH.open()
+        }
+      }
+      window.addEventListener('keydown', onKey, true)
+      return () => window.removeEventListener('keydown', onKey, true)
+    }
+
+    /** 模型思考文案：宿主思考中状态行（div[data-chat-running]，鲸鱼尾 + shimmer 文字
+     *  「深度求索中，用时 Xs」）替换为启动文案池随机一条 + 实时耗时；无开关，主题开着即生效。
+     *  渲染走 CSS 接管（WIDGET_CSS 39 节）：宿主的 shimmer 双层文字（底层+流光装饰层，
+     *  span[data-shimmer]）整体 font-size:0 藏掉，::after 用 --wb-think-line 变量渲染
+     *  我们的文案——React 每秒重渲染只能改它自己的文字节点，碰不到 CSS 变量，
+     *  不会出现两份文字互相拉扯的重影/闪烁（12-04 直接写文字节点的方案实测踩坑）。
+     *  JS 无状态+确定性：选词按时间窗取模（插件重载攒下多个旧实例也会写出同一个词），
+     *  耗时优先读宿主读屏 span（role=status）里的原文字（自带权威计时），
+     *  解析失败再兜底自计时。 */
+    const THINK_ROTATE_MS = 6000
+    function formatThinkElapsed(ms) {
+      return formatThinkSeconds(Math.max(1, Math.floor(ms / 1000)))
+    }
+    function formatThinkSeconds(total) {
+      if (total < 60) return total + 's'
+      const m = Math.floor(total / 60)
+      const s = total % 60
+      if (m < 60) return m + 'm ' + s + 's'
+      return Math.floor(m / 60) + 'h ' + (m % 60) + 'm'
+    }
+    function parseThinkSeconds(text) {
+      if (!text) return null
+      const re = /(\d+(?:\.\d+)?)\s*(ms|s|秒|m|min|分|h|hr|小时|时)?/g
+      let total = 0
+      let matched = false
+      let m
+      while ((m = re.exec(text)) !== null) {
+        const unit = m[2] || 's'
+        const mul = unit === 'ms' ? 0.001
+          : unit === 'm' || unit === 'min' || unit === '分' ? 60
+          : unit === 'h' || unit === 'hr' || unit === '小时' || unit === '时' ? 3600
+          : 1
+        total += parseFloat(m[1]) * mul
+        matched = true
+      }
+      return matched ? Math.max(1, Math.round(total)) : null
+    }
+    function installThinkingHooks() {
+      let start = 0
+      const timer = setInterval(() => {
+        const html = document.documentElement
+        const row = document.querySelector('[data-chat-running]:not([data-holding])')
+        if (row === null || !isEnabled()) {
+          start = 0
+          html.style.removeProperty('--wb-think-line')
+          return
+        }
+        const now = Date.now()
+        const a11y = row.querySelector('[role="status"]')
+        const seconds = parseThinkSeconds(a11y === null ? '' : a11y.textContent)
+        let shown
+        if (seconds === null) {
+          if (start === 0) start = now
+          shown = formatThinkElapsed(now - start)
+        } else {
+          start = 0
+          shown = formatThinkSeconds(seconds)
+        }
+        const line = BOOT_TEXT_POOL[Math.floor(now / THINK_ROTATE_MS) % BOOT_TEXT_POOL.length]
+        html.style.setProperty('--wb-think-line', JSON.stringify(line + ' · ' + shown))
+      }, 1000)
+      return () => clearInterval(timer)
     }
 
     /** 增强提示词：默认开。按钮挂 conversation.input.right（发送钮左侧），
@@ -4783,9 +6582,10 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
       return false
     }
 
-    /** 账号菜单里的「设置」项；菜单项可能带快捷键后缀，按前缀匹配各语言文案。 */
-    function findSettingsMenuEntry() {
-      for (const item of document.querySelectorAll('[role="menuitem"]')) {
+    /** 账号菜单里的「设置」项；菜单项可能带快捷键后缀，按前缀匹配各语言文案。
+     *  传 scope 时只在那一棵菜单子树里找（种子注入用），默认全文档。 */
+    function findSettingsMenuEntry(scope) {
+      for (const item of (scope ?? document).querySelectorAll('[role="menuitem"]')) {
         const text = item.textContent.trim()
         if (SETTINGS_MENU_LABELS.some((label) => text.startsWith(label))) return item
       }
@@ -4846,6 +6646,281 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
         if (++tries < 30) setTimeout(clickSettingsEntry, 16)
       }
       setTimeout(clickSettingsEntry, 16)
+    }
+
+    /** ---------------- 账号菜单「外观」入口 ----------------
+     *  左下角账号菜单弹出时，把「设置」项克隆一条「外观」插在它下面，
+     *  点击复用宠物同款路径：触发宿主「设置」项打开设置弹窗并切到本插件分区。
+     *  菜单是 React 每次弹出重新挂载的 portal，注入的节点不归它管，
+     *  所以靠 MutationObserver 在每次挂出后补种；菜单关闭即随宿主一起卸载。 */
+    /** 账号菜单「外观」入口：菜单每次弹出时现查现注入，开关即时生效（下次弹出）。
+     *  键与读写函数见上方 SURFACE_KEY 之后的 menuEntry 组。 */
+    function seedMenuEntry(menu) {
+      if (menu.querySelector('[data-dsh-wb-menu-entry]') !== null) return
+      const settingsItem = findSettingsMenuEntry(menu)
+      if (settingsItem === null) return
+      const wrap = settingsItem.parentElement
+      if (wrap === null) return
+      const anchor = wrap.getAttribute('role') === 'menu' ? settingsItem : wrap
+      const clone = anchor.cloneNode(true)
+      clone.setAttribute('data-dsh-wb-menu-entry', '')
+      // 快捷键提示只属于「设置」；id 是 React 管理的，克隆里必须去掉。
+      for (const el of clone.querySelectorAll('[class*="shortcut"], kbd')) el.remove()
+      for (const el of clone.querySelectorAll('[aria-keyshortcuts]')) el.removeAttribute('aria-keyshortcuts')
+      for (const el of clone.querySelectorAll('[id]')) el.removeAttribute('id')
+      let labeled = false
+      for (const el of clone.querySelectorAll('[class*="itemLabel"]')) {
+        el.textContent = '外观'
+        labeled = true
+      }
+      if (!labeled) {
+        // 兜底：拿不到标签容器时直接替换匹配「设置」的文本节点。
+        const walker = document.createTreeWalker(clone, NodeFilter.SHOW_TEXT)
+        for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+          const text = node.textContent.trim()
+          if (SETTINGS_MENU_LABELS.some((label) => text.startsWith(label))) {
+            node.textContent = '外观'
+            labeled = true
+            break
+          }
+        }
+      }
+      if (!labeled) return
+      // 图标：宿主 sprite 没有画盘类字形（personalization 渲染成滑杆列表），
+      // 直接内嵌 lucide 调色盘，描边粗细与宿主 16px medium 图标一致、随 currentColor。
+      for (const iconWrap of clone.querySelectorAll('[class*="itemIcon"]')) iconWrap.innerHTML = PALETTE_ICON_SVG
+      clone.addEventListener('click', (event) => {
+        event.preventDefault()
+        event.stopPropagation()
+        // 借宿主菜单自己的 Escape 处理关掉它，再弹出独立的外观设置弹窗。
+        document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+        openAppearanceDialog()
+      })
+      anchor.after(clone)
+    }
+
+    function installMenuEntryHooks() {
+      const observer = new MutationObserver((records) => {
+        if (!isEnabled() || !menuEntryEnabled()) return
+        for (const record of records) {
+          for (const node of record.addedNodes) {
+            if (!(node instanceof Element)) continue
+            const targets = new Set()
+            const own = node.closest('[role="menu"]')
+            if (own !== null) targets.add(own)
+            for (const el of node.querySelectorAll('[role="menu"]')) targets.add(el)
+            for (const menu of targets) seedMenuEntry(menu)
+          }
+        }
+      })
+      observer.observe(document.body, { childList: true, subtree: true })
+      return () => observer.disconnect()
+    }
+
+    /** ---------------- 外观设置弹窗 ----------------
+     *  「外观」入口点开的是一个独立的外观设置弹窗：外观皮肤预览卡 + 主题色，
+     *  控件与行为跟设置页同款 —— 悬停试穿、点击即生效。纯 DOM 构建，
+     *  直接复用常驻层 .dsh-wb-skins / .dsh-wb-skin-card / .dsh-wb-segmented 的样式。 */
+    const ACCENT_LABELS = { mint: '薄荷绿', indigo: '靛蓝', amber: '琥珀' }
+    let appearDialog = null
+    let appearDialogCleanup = null
+
+    function closeAppearanceDialog() {
+      // 关弹窗时指针可能还停在卡上（Esc/点遮罩），不补回落会一直停在试穿色。
+      if (skinPreviewId !== null) {
+        clearSkinPreview()
+        try { REAPPLY.call() } catch { /* 忽略 */ }
+      }
+      if (appearDialogCleanup !== null) {
+        appearDialogCleanup()
+        appearDialogCleanup = null
+      }
+      if (appearDialog !== null) {
+        appearDialog.remove()
+        appearDialog = null
+      }
+    }
+
+    /** 复刻设置页 SkinCard 的缩略图结构，类名同一套，样式走常驻层。 */
+    function buildSkinCard(id, name, sub, vars) {
+      const card = document.createElement('button')
+      card.type = 'button'
+      card.dataset.skinId = id
+      card.className = 'dsh-wb-skin-card'
+      card.setAttribute('role', 'radio')
+      for (const [key, value] of Object.entries(vars)) card.style.setProperty(key, value)
+      const thumb = document.createElement('div')
+      thumb.className = 'dsh-wb-skin-thumb'
+      const win = document.createElement('div')
+      win.className = 'dsh-wb-skin-win'
+      const bar = document.createElement('div')
+      bar.className = 'dsh-wb-skin-bar'
+      for (let i = 0; i < 3; i++) bar.append(document.createElement('i'))
+      const body = document.createElement('div')
+      body.className = 'dsh-wb-skin-body'
+      const side = document.createElement('div')
+      side.className = 'dsh-wb-skin-side'
+      side.append(document.createElement('span'))
+      for (let i = 0; i < 3; i++) side.append(document.createElement('i'))
+      side.firstElementChild.className = 'dsh-wb-skin-ava'
+      const main = document.createElement('div')
+      main.className = 'dsh-wb-skin-main'
+      const bub = document.createElement('div')
+      bub.className = 'dsh-wb-skin-bub'
+      const l1 = document.createElement('i')
+      l1.className = 'l1'
+      const l2 = document.createElement('i')
+      l2.className = 'l2'
+      const composer = document.createElement('div')
+      composer.className = 'dsh-wb-skin-composer'
+      composer.append(document.createElement('span'))
+      main.append(bub, l1, l2, composer)
+      body.append(side, main)
+      win.append(bar, body)
+      thumb.append(win)
+      const cap = document.createElement('div')
+      cap.className = 'dsh-wb-skin-cap'
+      const nameEl = document.createElement('span')
+      nameEl.className = 'dsh-wb-skin-name'
+      nameEl.textContent = name
+      cap.append(nameEl)
+      if (sub !== '') {
+        const subEl = document.createElement('span')
+        subEl.className = 'dsh-wb-skin-sub'
+        subEl.textContent = sub
+        cap.append(subEl)
+      }
+      const check = document.createElement('span')
+      check.className = 'dsh-wb-skin-check'
+      check.textContent = '✓'
+      card.append(thumb, cap, check)
+      return card
+    }
+
+    function openAppearanceDialog() {
+      closeAppearanceDialog()
+      const current = () => {
+        const id = skinPreviewId !== null ? skinPreviewId : skinChoice()
+        return id === '' ? '' : id
+      }
+      const overlay = document.createElement('div')
+      overlay.className = 'dsh-wb-appear-overlay'
+      const panel = document.createElement('div')
+      panel.className = 'dsh-wb-appear'
+      panel.setAttribute('role', 'dialog')
+      panel.setAttribute('aria-label', '外观')
+      const head = document.createElement('div')
+      head.className = 'dsh-wb-appear-head'
+      const title = document.createElement('span')
+      title.textContent = '外观'
+      const close = document.createElement('button')
+      close.type = 'button'
+      close.className = 'dsh-wb-appear-close'
+      close.setAttribute('aria-label', '关闭')
+      close.textContent = '×'
+      head.append(title, close)
+      const body = document.createElement('div')
+      body.className = 'dsh-wb-appear-body'
+
+      const skinLabel = document.createElement('div')
+      skinLabel.className = 'dsh-wb-appear-label'
+      skinLabel.textContent = '外观皮肤'
+      const skins = document.createElement('div')
+      skins.className = 'dsh-wb-skins'
+      skins.setAttribute('role', 'radiogroup')
+      skins.setAttribute('aria-label', '外观皮肤')
+      const accentLabel = document.createElement('div')
+      accentLabel.className = 'dsh-wb-appear-label'
+      accentLabel.textContent = '主题色'
+      const segmented = document.createElement('div')
+      segmented.className = 'dsh-wb-segmented'
+      const note = document.createElement('div')
+      note.className = 'dsh-wb-appear-note'
+      note.textContent = '当前皮肤接管了主题色，切回「系统」皮肤后可在此切换。'
+      note.hidden = true
+
+      // 皮肤卡：悬停试穿（走设置页同一条预览通道），点击生效。
+      for (const preset of [{ id: '', name: '系统（默认）', sub: '薄荷绿' }, ...SKIN_PRESETS]) {
+        const vars = preset.id === ''
+          ? {
+            '--bk-bg': 'var(--dsw-alias-bg-base)',
+            '--bk-side': 'var(--dsw-specific-sidebar-fill)',
+            '--bk-card': 'var(--dsw-alias-bg-layer-1)',
+            '--bk-bubble': 'var(--wb-bubble-fill)',
+            '--bk-line': 'var(--wb-border)',
+            '--bk-accent': (ACCENTS[accentChoice()] ?? ACCENTS.mint)['--wb-control-on'].light,
+          }
+          : skinPreviewVars(preset)
+        const card = buildSkinCard(preset.id, preset.name, preset.sub ?? '', vars)
+        card.addEventListener('mouseenter', () => previewSkin(preset.id))
+        card.addEventListener('mouseleave', () => endSkinPreview())
+        card.addEventListener('click', () => {
+          clearSkinPreview()
+          writeSkin(preset.id)
+          try {
+            REAPPLY.call()
+          } catch (error) {
+            console.warn('[dsh-workbuddy-theme] 切换皮肤失败：', error)
+          }
+          refresh()
+        })
+        skins.append(card)
+      }
+
+      // 主题色：皮肤接管时整组禁用，口径与设置页一致。
+      for (const id of Object.keys(ACCENTS)) {
+        const btn = document.createElement('button')
+        btn.type = 'button'
+        btn.dataset.accentId = id
+        btn.textContent = ACCENT_LABELS[id] ?? id
+        btn.addEventListener('click', () => {
+          writeAccent(id)
+          try {
+            REAPPLY.call()
+          } catch (error) {
+            console.warn('[dsh-workbuddy-theme] 切换主题色失败：', error)
+          }
+          refresh()
+        })
+        segmented.append(btn)
+      }
+
+      function refresh() {
+        const selected = current()
+        const locked = skinChoice() !== ''
+        for (const card of skins.children) {
+          const on = card.dataset.skinId === selected
+          card.classList.toggle('is-on', on)
+          card.setAttribute('aria-checked', on ? 'true' : 'false')
+        }
+        // 「系统」预览卡的主色跟随当前主题色。
+        const systemCard = skins.querySelector('[data-skin-id=""]')
+        if (systemCard !== null) {
+          systemCard.style.setProperty('--bk-accent', (ACCENTS[accentChoice()] ?? ACCENTS.mint)['--wb-control-on'].light)
+        }
+        for (const btn of segmented.children) {
+          const id = btn.dataset.accentId
+          btn.setAttribute('aria-pressed', id === accentChoice() ? 'true' : 'false')
+          btn.disabled = locked
+        }
+        note.hidden = !locked
+      }
+      refresh()
+
+      body.append(skinLabel, skins, accentLabel, segmented, note)
+      panel.append(head, body)
+      overlay.append(panel)
+      overlay.addEventListener('pointerdown', (event) => {
+        if (event.target === overlay) closeAppearanceDialog()
+      })
+      const onKey = (event) => {
+        if (event.key === 'Escape') closeAppearanceDialog()
+      }
+      document.addEventListener('keydown', onKey, true)
+      appearDialogCleanup = () => document.removeEventListener('keydown', onKey, true)
+      close.addEventListener('click', closeAppearanceDialog)
+      document.body.append(overlay)
+      appearDialog = overlay
     }
 
     /** 皮肤只覆盖浅色：选择器带 :not([data-ds-dark-theme])，
@@ -4959,20 +7034,27 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
           applyIconsGate()
           applyEnhanceGate()
           applyTurnModelGate()
+          applySearchGate()
+          applyDividerGate()
+          applyOverviewGate()
+          notifyGate()
         })
       }
 
-      /** 交互色/密度/皮肤切换的落点：不动开关状态，只按新档位重铺令牌、密度属性与皮肤层。 */
-      REAPPLY.call = () => {
+      /** 交互色/密度/皮肤切换的落点：不动开关状态，只按新档位重铺令牌、密度属性与皮肤层。
+       *  opts.fade=false 时跳过 View Transition（悬停试穿用：过渡会弄丢悬停态引发闪烁循环）。 */
+      REAPPLY.call = (opts = {}) => {
         if (!isEnabled()) return
-        withFade(() => {
+        const reapply = () => {
           handles.tokens()
           handles.tokens = () => {}
           handles.tokens = theme.overrideTokens(SOURCE, buildTokens())
           document.documentElement.setAttribute('data-dsh-wb-density', densityChoice())
           handles.skin()
           handles.skin = installSkinStyle()
-        })
+        }
+        if (opts.fade === false) reapply()
+        else withFade(reapply)
       }
 
       // 字体开关可能在主题关闭期间一直开着：每次开主题都要补装 @font-face，
@@ -5020,8 +7102,14 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
       applyIconsGate()
       applyEnhanceGate()
       applyTurnModelGate()
+      applySearchGate()
+      applyDividerGate()
+      applyOverviewGate()
       applyTheme()
       track(installPetHooks())
+      track(installSearchHooks())
+      track(installThinkingHooks())
+      track(installMenuEntryHooks())
 
       // 3. 设置页那一行：用 enabled 决定是否叠加令牌层，而不是靠点主题。
       //    宿主的主题偏好只认 light / dark / system，

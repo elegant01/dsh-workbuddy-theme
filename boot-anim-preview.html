@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>启动动画 · 二选一</title>
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0;background:#f3f4f6;font-family:"Microsoft YaHei",system-ui,sans-serif;color:#1a1a1a}
+  .wrap{display:grid;grid-template-columns:1fr 1fr;gap:18px;padding:18px;max-width:1320px;margin:0 auto}
+  .panel{background:#fff;border:1px solid #e5e7eb;border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+  .stage{height:620px;display:grid;place-items:center}
+  .cap{padding:12px 16px;border-top:1px solid #f0f1f3;font-size:12px;color:#6b7280;display:flex;gap:8px;align-items:baseline}
+  .cap b{font-size:13px;color:#111827}
+  .boot{display:flex;flex-direction:column;align-items:center;gap:18px}
+  .word{font-size:13px;line-height:20px;font-weight:600;letter-spacing:.16em;color:#1a1a1a}
+  .hint{font-size:11px;line-height:16px;color:#5c5c5c}
+  .anim{position:relative;border:0;border-radius:0;background-repeat:no-repeat;background-position:center;background-size:contain}
+  .spark{width:48px;height:48px;background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%2210%22%20y1%3D%228%22%20x2%3D%2254%22%20y2%3D%2256%22%20gradientUnits%3D%22userSpaceOnUse%22%3E%3Cstop%20stop-color%3D%22%2345d6b4%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2300a885%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Cpath%20fill%3D%22url(%23g)%22%20d%3D%22M32%204c1.9%2014.3%2011.7%2024.1%2026%2026-14.3%201.9-24.1%2011.7-26%2026-1.9-14.3-11.7-24.1-26-26%2014.3-1.9%2024.1-11.7%2026-26Z%22%2F%3E%3C%2Fsvg%3E");filter:drop-shadow(0 0 10px rgba(0,194,154,.3));animation:breathe 1.8s ease-in-out infinite,drift 18s linear infinite}
+  .comet{width:54px;height:54px;background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%20fill%3D%22none%22%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2232%22%20r%3D%2225%22%20stroke%3D%22%23e8e9eb%22%20stroke-width%3D%222.5%22%2F%3E%3Cg%20stroke%3D%22%2300c29a%22%20stroke-width%3D%222.5%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M23.45%2055.5A25%2025%200%200%201%2032%207%22%20stroke-opacity%3D%22.14%22%2F%3E%3Cpath%20d%3D%22M7.4%2027.7A25%2025%200%200%201%2032%207%22%20stroke-opacity%3D%22.32%22%2F%3E%3Cpath%20d%3D%22M10.35%2019.5A25%2025%200%200%201%2032%207%22%20stroke-opacity%3D%22.95%22%2F%3E%3C%2Fg%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%227%22%20r%3D%225%22%20fill%3D%22%2300c29a%22%20fill-opacity%3D%22.22%22%2F%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%227%22%20r%3D%222.4%22%20fill%3D%22%2300c29a%22%2F%3E%3C%2Fsvg%3E");filter:drop-shadow(0 0 8px rgba(0,194,154,.18));animation:spin 1.15s linear infinite}
+  @keyframes breathe{0%,100%{scale:.92}50%{scale:1.05}}
+  @keyframes drift{to{rotate:360deg}}
+  @keyframes spin{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="panel">
+    <div class="stage"><div class="boot"><div class="word">HARNESS</div><div class="anim spark"></div><div class="hint">正在加载…</div></div></div>
+    <div class="cap"><b>B · 星芒呼吸</b><span>四角星 + 品牌柔光，缓慢呼吸、极慢自转；最像「AI 正在思考」</span></div>
+  </div>
+  <div class="panel">
+    <div class="stage"><div class="boot"><div class="word">HARNESS</div><div class="anim comet"></div><div class="hint">正在加载…</div></div></div>
+    <div class="cap"><b>E · 彗星环</b><span>三段渐隐尾巴 + 亮头绕圈，细轨道托底；最像「系统级加载」</span></div>
+  </div>
+</div>
+</body>
+</html>
