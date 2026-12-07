@@ -1,0 +1,96 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  :root {
+    --text-1:#0f1115; --text-2:#61666b; --text-3:#81858c; --line:#e6e6e6;
+    --hover:#ebebeb; --accent:#00c29a;
+    --ui:-apple-system,"Segoe UI","Microsoft YaHei","PingFang SC",sans-serif;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:26px 32px 30px; background:#fff; color:var(--text-1); font-family:var(--ui); }
+  h1 { margin:0 0 4px; font-size:17px; font-weight:600; }
+  .sub { margin:0 0 22px; font-size:12px; color:var(--text-3); }
+  .row { display:flex; gap:40px; }
+  .col { flex:1 1 0; min-width:0; }
+  .tag { display:inline-block; margin-bottom:10px; padding:2px 10px; border-radius:999px; font-size:12px; line-height:18px; background:#f2f2f2; color:var(--text-2); }
+  .tag.skin { background:color-mix(in srgb, var(--accent) 12%, transparent); color:#009c7b; }
+
+  /* 场景：输入卡 + 上方 @ 引用浮层 */
+  .scene { position:relative; padding-top:258px; }
+  .menu {
+    position:absolute; left:0; right:0; top:0; padding:4px;
+    border-radius:var(--dsw-radius-lg, 12px); overflow:hidden;
+  }
+  /* 现状：MenuSurface 材质 = 70% 白 + 磨砂 */
+  .now .menu {
+    background:rgba(252,253,254,.7);
+    box-shadow:0 8px 24px rgba(0,0,0,.14), 0 0 0 1px rgba(0,0,0,.04);
+  }
+  /* 改后：实白 + 12px 圆角 + 软影 */
+  .skin .menu {
+    background:#fff;
+    box-shadow:0 10px 30px rgba(0,0,0,.14), 0 0 0 1px rgba(0,0,0,.03);
+  }
+  .section-title { padding:5px 8px 2px; font-size:11px; line-height:16px; font-weight:500; color:var(--text-3); }
+  .item {
+    display:flex; align-items:center; gap:6px; min-height:34px;
+    padding:6px 8px; border-radius:6px; font-size:13px; line-height:20px;
+  }
+  .item .icon { width:14px; height:14px; flex:none; display:inline-flex; color:#81858c; }
+  .item .name { flex:none; max-width:40%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .item .alias { flex:none; max-width:20%; font-size:12px; line-height:18px; color:var(--text-3); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .item .desc { flex:1; min-width:0; text-align:right; font-size:12px; line-height:18px; color:var(--text-3); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .drill-hint { display:none; margin-left:auto; padding:0 4px; border-radius:2px; background:var(--hover); font-size:10px; line-height:16px; color:var(--text-3); }
+  .drill { width:18px; height:18px; margin-left:auto; display:none; }
+  .item.on .drill-hint, .item.on .drill { display:inline-flex; align-items:center; }
+  /* 现状选中：宿主 interactive-bg-hover（灰） */
+  .now .item.on { background:var(--hover); }
+  /* 改后选中：10% 品牌绿 */
+  .skin .item.on { background:color-mix(in srgb, var(--accent) 10%, transparent); }
+
+  .composer {
+    height:96px; border:.5px solid var(--line); border-radius:24px; padding:16px 18px;
+    font-size:14px; color:var(--text-3); background:#fff;
+    box-shadow:0 1px 2px rgba(0,0,0,.03);
+  }
+  .note { margin:24px 0 0; font-size:12px; line-height:20px; color:var(--text-3); }
+  .note b { color:var(--text-2); font-weight:500; }
+</style>
+</head>
+<body>
+  <h1>@ 引用文件菜单 · 皮肤对照</h1>
+  <p class="sub">输入框里敲 @ 后弹出的建议浮层（宿主 MenuSurface）。左现状，右改后。</p>
+  <div class="row">
+    <div class="col now">
+      <span class="tag">现状</span>
+      <div class="scene">
+        <div class="menu">
+          <div class="section-title">工作区文件</div>
+          <div class="item"><span class="icon">▤</span><span class="name">client.js</span><span class="desc">dsh-workbuddy-theme</span></div>
+          <div class="item on"><span class="icon">▸</span><span class="name">src/</span><span class="desc">12 个文件</span><span class="drill-hint">进入 ↵</span></div>
+          <div class="item"><span class="icon">▸</span><span class="name">docs/</span><span class="desc">4 个文件</span></div>
+          <div class="item"><span class="icon">▤</span><span class="name">README.md</span><span class="desc">项目说明</span></div>
+        </div>
+        <div class="composer">输入消息，@ 引用文件…</div>
+      </div>
+    </div>
+
+    <div class="col skin">
+      <span class="tag skin">改后</span>
+      <div class="scene">
+        <div class="menu">
+          <div class="section-title">工作区文件</div>
+          <div class="item"><span class="icon">▤</span><span class="name">client.js</span><span class="desc">dsh-workbuddy-theme</span></div>
+          <div class="item on"><span class="icon">▸</span><span class="name">src/</span><span class="desc">12 个文件</span><span class="drill-hint">进入 ↵</span></div>
+          <div class="item"><span class="icon">▸</span><span class="name">docs/</span><span class="desc">4 个文件</span></div>
+          <div class="item"><span class="icon">▤</span><span class="name">README.md</span><span class="desc">项目说明</span></div>
+        </div>
+        <div class="composer">输入消息，@ 引用文件…</div>
+      </div>
+    </div>
+  </div>
+  <p class="note"><b>差异：</b>选中行由宿主灰底改为 10% 品牌绿；浮层材质从「70% 白 + 磨砂」换成实白 + 12px 圆角软影（白底页面上材质差异很小，选中色是主要区别）。</p>
+</body>
+</html>

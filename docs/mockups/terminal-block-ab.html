@@ -1,0 +1,210 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>终端输出块皮肤 · 对照</title>
+<style>
+  :root {
+    --bg: #ffffff;
+    --blk: #f7f7f7;
+    --text-1: #0f1115;
+    --text-2: #61666b;
+    --text-3: #81858c;
+    --line: #e6e6e6;
+    --red: #ec1313;
+    --green: #31a354;
+    --ui: -apple-system, "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+    --code: "Cascadia Code", Consolas, "SFMono-Regular", Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 28px 36px 36px;
+    background: var(--bg); color: var(--text-1);
+    font-family: var(--ui); font-size: 14px; line-height: 22px;
+  }
+  h1 { margin: 0 0 6px; font-size: 18px; font-weight: 600; }
+  .sub { margin: 0 0 26px; font-size: 12.5px; color: var(--text-3); }
+  .row { display: flex; gap: 36px; align-items: flex-start; }
+  .col { flex: 1 1 0; min-width: 0; }
+  .tag {
+    display: inline-block; margin-bottom: 10px; padding: 2px 10px;
+    border-radius: 999px; font-size: 12px; line-height: 18px;
+    background: #f2f2f2; color: var(--text-2);
+  }
+  .tag.skin { background: color-mix(in srgb, #00c29a 12%, transparent); color: #009c7b; }
+  .tag.ref { background: #fff7e8; color: #b45309; }
+
+  /* ============ 宿主终端块（现状）============ */
+  .term {
+    position: relative; margin: 0 0 14px; padding-left: 30px;
+    background: var(--blk); border-radius: 12px; overflow: hidden;
+  }
+  .term-header {
+    display: flex; align-items: flex-start; gap: 12px;
+    margin-left: -30px; padding: 9px 14px 9px 30px; max-height: 150px;
+    border-bottom: .5px solid var(--line);
+  }
+  .runstate {
+    position: absolute; left: 8px; top: 11px;
+    width: 10px; height: 10px; border-radius: 50%;
+    background: var(--green);
+  }
+  .prompt { flex-direction: column; min-width: 0; flex: 1; font-family: var(--code); font-size: 13px; line-height: 22px; }
+  .prompt-line { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+  .cwd { flex: none; color: var(--text-3); }
+  .command { color: var(--text-1); }
+  .copy-text {
+    flex: none; border: 0; background: var(--blk); color: var(--text-2);
+    padding: 0; font-family: var(--ui); font-size: 13px; line-height: 22px; cursor: pointer;
+  }
+  .term-output {
+    padding: 12px 14px 12px 0; font-family: var(--code); font-size: 13px; line-height: 22px;
+    overflow-x: auto;
+  }
+  .line { min-height: 22px; white-space: pre; }
+  .line.err { color: var(--red); }
+  .expand {
+    display: block; width: 100%; padding: 0 0 10px;
+    border: 0; background: transparent; color: var(--text-3);
+    font-family: var(--ui); font-size: 12px; line-height: 18px;
+    text-align: left; cursor: pointer;
+  }
+
+  /* ============ 皮肤化（目标）============ */
+  .skin .term { border-radius: 12px; }
+  .skin .term-header {
+    padding: 8px 12px 8px 30px;
+    background: var(--blk);
+    border-bottom: .5px solid var(--line);
+  }
+  .skin .runstate { top: 13px; width: 8px; height: 8px; }
+  .skin .cwd { font-size: 12px; }
+  .skin .command { font-weight: 500; }
+  .copy-icon {
+    flex: none; width: 24px; height: 24px; margin-top: -1px;
+    display: inline-flex; align-items: center; justify-content: center;
+    border: 0; border-radius: 6px; background: transparent;
+    color: var(--text-3); cursor: pointer;
+  }
+  .copy-icon svg { display: block; }
+  .skin .term-output { font-size: 12.5px; line-height: 20px; padding: 10px 14px 10px 0; }
+  .skin .line { min-height: 20px; }
+  .skin .expand {
+    padding: 0 0 9px; text-align: center; font-size: 12px; color: var(--text-3);
+  }
+  .skin .expand:hover { color: var(--text-2); }
+
+  /* ============ 代码块参照 ============ */
+  .code {
+    margin: 0; background: var(--blk); border-radius: 12px; overflow: hidden;
+    font-family: var(--code);
+  }
+  .code-banner {
+    display: flex; justify-content: space-between; align-items: center; gap: 12px;
+    padding: 9px 14px; border-bottom: .5px solid var(--line);
+  }
+  .code-name { font-family: var(--ui); font-size: 11px; line-height: 18px; color: var(--text-2); }
+  .code pre {
+    margin: 0; padding: 14px 16px; font-size: 12.5px; line-height: 22px;
+    overflow-x: auto;
+  }
+  .kw { color: #0550ae; }
+  .str { color: #0a3069; }
+  .cmt { color: #6e7781; font-style: italic; }
+  .note { margin: 26px 0 0; font-size: 12px; line-height: 20px; color: var(--text-3); }
+  .note b { color: var(--text-2); font-weight: 500; }
+</style>
+</head>
+<body>
+  <h1>终端 / 命令输出块 · 皮肤化对照</h1>
+  <p class="sub">同一段 Bash 输出，左侧为宿主现状，右侧为皮肤化后（仅 L1 CSS，不动 DOM）。最下方是代码块参照。</p>
+
+  <div class="row">
+    <div class="col">
+      <span class="tag">现状</span>
+      <div class="term">
+        <div class="term-header">
+          <span class="runstate"></span>
+          <div class="prompt">
+            <div class="prompt-line">
+              <span class="cwd">~/workbuddy</span>
+              <span class="command">npm run build</span>
+            </div>
+          </div>
+          <button class="copy-text">复制</button>
+        </div>
+        <div class="term-output">
+          <div class="line">&gt; build</div>
+          <div class="line">&gt; vite build</div>
+          <div class="line">vite v5.4.2 building for production...</div>
+          <div class="line">✓ 132 modules transformed.</div>
+          <div class="line">dist/index.html&nbsp;&nbsp;0.46 kB</div>
+          <div class="line">dist/assets/index.js 48.21 kB</div>
+          <div class="line err">error TS2304: Cannot find name 'foo'.</div>
+          <div class="line">✓ built in 1.42s</div>
+        </div>
+        <button class="expand">展开全部 ▾</button>
+      </div>
+    </div>
+
+    <div class="col skin">
+      <span class="tag skin">皮肤化</span>
+      <div class="term">
+        <div class="term-header">
+          <span class="runstate"></span>
+          <div class="prompt">
+            <div class="prompt-line">
+              <span class="cwd">~/workbuddy</span>
+              <span class="command">npm run build</span>
+            </div>
+          </div>
+          <button class="copy-icon" title="复制">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3">
+              <rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/>
+              <path d="M10.5 3.5v-1a1 1 0 0 0-1-1h-7a1 1 0 0 0-1 1v7a1 1 0 0 0 1 1h1"/>
+            </svg>
+          </button>
+        </div>
+        <div class="term-output">
+          <div class="line">&gt; build</div>
+          <div class="line">&gt; vite build</div>
+          <div class="line">vite v5.4.2 building for production...</div>
+          <div class="line">✓ 132 modules transformed.</div>
+          <div class="line">dist/index.html&nbsp;&nbsp;0.46 kB</div>
+          <div class="line">dist/assets/index.js 48.21 kB</div>
+          <div class="line err">error TS2304: Cannot find name 'foo'.</div>
+          <div class="line">✓ built in 1.42s</div>
+        </div>
+        <button class="expand">展开全部 ▾</button>
+      </div>
+    </div>
+  </div>
+
+  <div style="margin-top: 8px;">
+    <span class="tag ref">代码块参照</span>
+    <div class="code">
+      <div class="code-banner">
+        <span class="code-name">vite.config.ts</span>
+        <span class="copy-icon" style="margin: -5px -6px -5px 0;">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="#81858c" stroke-width="1.3">
+            <rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/>
+            <path d="M10.5 3.5v-1a1 1 0 0 0-1-1h-7a1 1 0 0 0-1 1v7a1 1 0 0 0 1 1h1"/>
+          </svg>
+        </span>
+      </div>
+      <pre><span class="cmt">// 这是一段示例代码</span>
+<span class="kw">export</span> <span class="kw">default</span> {
+  <span class="str">'base'</span>: <span class="str">'./'</span>,
+  build: { outDir: <span class="str">'dist'</span> },
+}</pre>
+    </div>
+  </div>
+
+  <p class="note">
+    <b>改 4 处：</b>① 头部底色与代码块 banner 同族、内边距收紧（左 gutter 保留给状态点）；
+    ② 复制按钮从常驻文字改为 24px 图标圆钮（与代码块工具条同款）；
+    ③ 输出区字号 13/22 → 12.5/20，跟代码块正文一致；
+    ④ 底部「展开全部」居中、字号对齐代码块。错误行沿用宿主语义红，不换色。
+  </p>
+</body>
+</html>
