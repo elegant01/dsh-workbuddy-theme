@@ -2076,6 +2076,49 @@ html[data-dsh-wb] [data-row-key^="session:"]:has([data-state="warning"]) .dsh-wb
   border-radius: 4px;
   border: .5px solid rgb(128 128 128 / 30%);
 }
+/* 页脚：版本号 + GitHub 仓库 + Star。外链交给宿主 setWindowOpenHandler 弹系统浏览器。 */
+.dsh-wb-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: .5px solid var(--dsw-alias-border-l2);
+}
+.dsh-wb-footer-meta { display: flex; align-items: center; gap: 8px; min-width: 0; flex-wrap: wrap; }
+.dsh-wb-footer-name { font-size: 13px; line-height: 20px; color: var(--dsw-alias-label-secondary); }
+.dsh-wb-footer-version {
+  flex: none;
+  padding: 0 8px;
+  border-radius: 999px;
+  background-color: var(--dsw-alias-interactive-bg-hover);
+  font-size: 12px;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+  color: var(--dsw-alias-label-secondary);
+}
+.dsh-wb-footer-actions { display: inline-flex; gap: 8px; flex: none; }
+/* GitHub · Star 胶囊：GitHub 图标 + 星形，悬停时星星变金色 */
+.dsh-wb-github {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 999px;
+  background-color: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-primary);
+  font-size: 13px;
+  line-height: 20px;
+  text-decoration: none;
+}
+.dsh-wb-github:hover { background-color: var(--dsw-alias-interactive-bg-hover); }
+.dsh-wb-github > svg { flex: none; }
+.dsh-wb-github-sep { color: var(--dsw-alias-label-tertiary); }
+.dsh-wb-github-star { transition: color 120ms ease; }
+.dsh-wb-github:hover .dsh-wb-github-star { color: #e3b341; }
 
 /* ============ 32. 宠物联动 ============
    宠物图由本插件宿主端直接从 ~/.codex/pets 读出，主题只负责摆位：
@@ -4942,6 +4985,12 @@ html:not(:has([class*="composerHero"])) .dsh-wb-ov-entry { display: none; }
         const [bootSvgStatus, setBootSvgStatus] = React.useState('')
         const [turnModel, setTurnModel] = React.useState(turnModelEnabled)
         const [overview, setOverview] = React.useState(overviewEnabled)
+        const [meta, setMeta] = React.useState(null)
+        React.useEffect(() => {
+          let live = true
+          pluginInfo().then((info) => { if (live) setMeta(info) })
+          return () => { live = false }
+        }, [])
         // 卡片右上角 × 关闭时走同一把 gate：设置行的分段控件要跟着跳到「关」。
         React.useEffect(() => {
           const fn = () => setOverview(overviewEnabled())
@@ -5726,6 +5775,33 @@ html:not(:has([class*="composerHero"])) .dsh-wb-ov-entry { display: none; }
               h('span', { style: { color: 'var(--dsw-alias-label-tertiary)' } }, '三'),
             ),
           ),
+          h('div', { className: 'dsh-wb-footer' },
+            h('div', { className: 'dsh-wb-footer-meta' },
+              h('span', { className: 'dsh-wb-footer-name' }, 'WorkBuddy 主题'),
+              meta !== null && meta.version !== ''
+                ? h('span', { className: 'dsh-wb-footer-version' }, 'v' + meta.version)
+                : null,
+            ),
+            h('div', { className: 'dsh-wb-footer-actions' },
+              h('a', {
+                className: 'dsh-wb-github',
+                href: meta !== null && meta.repo !== '' ? meta.repo : REPO_URL,
+                target: '_blank',
+                rel: 'noreferrer noopener',
+                title: '打开 GitHub 仓库，点个 Star 支持一下',
+              },
+                h('svg', { viewBox: '0 0 16 16', width: 14, height: 14, 'aria-hidden': 'true', style: { fill: 'currentColor' } },
+                  h('path', { d: 'M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.42 7.42 0 0 1 2-.27c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z' }),
+                ),
+                'GitHub',
+                h('span', { className: 'dsh-wb-github-sep', 'aria-hidden': 'true' }, '·'),
+                h('svg', { className: 'dsh-wb-github-star', viewBox: '0 0 24 24', width: 14, height: 14, 'aria-hidden': 'true', style: { fill: 'currentColor' } },
+                  h('path', { d: 'M12 17.27 18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z' }),
+                ),
+                'Star',
+              ),
+            ),
+          ),
           ),
         )
       }
@@ -5916,6 +5992,21 @@ html:not(:has([class*="composerHero"])) .dsh-wb-ov-entry { display: none; }
     /** 宠物样式属于主题的一部分：主题总开关关闭时一并收起，避免只残留一只浮宠。 */
     function applyPetGate() {
       document.documentElement.setAttribute('data-dsh-wb-pet', isEnabled() && petEnabled() ? 'on' : 'off')
+    }
+
+    /** 插件元信息：版本号与仓库地址由宿主读 package.json 提供，设置页页脚展示。 */
+    const META_API = '/dsh-workbuddy-theme/meta/state'
+    const REPO_URL = 'https://github.com/elegant01/dsh-workbuddy-theme'
+    let metaRequest = null
+    function pluginInfo() {
+      if (metaRequest === null) {
+        metaRequest = jsonOrNull(META_API).then((info) => {
+          if (info !== null && typeof info.version === 'string' && info.version !== '') return info
+          metaRequest = null // 宿主路由未就绪（只热换了 client）时下次挂载再试
+          return null
+        })
+      }
+      return metaRequest
     }
 
     /** 代码语法高亮：默认开；主题总开关关闭时一并撤掉（量自 WorkBuddy --wb-code-syntax-*）。 */

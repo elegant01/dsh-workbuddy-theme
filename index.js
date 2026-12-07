@@ -94,6 +94,27 @@ const BASE = '/dsh-workbuddy-theme/pet'
 const CLEAN_ID = /^[a-zA-Z0-9][a-zA-Z0-9 _-]{0,63}$/
 const ENHANCE_BASE = '/dsh-workbuddy-theme/enhance'
 
+/* ---- 设置页页脚：版本号/仓库地址直接读插件自己的 package.json，
+   发布新版本后不用再手工同步任何常量。 ---- */
+const META_BASE = '/dsh-workbuddy-theme/meta'
+const PLUGIN_META_URL = new URL('./package.json', import.meta.url)
+let pluginMetaCache = null
+async function pluginMeta() {
+  if (pluginMetaCache !== null) return pluginMetaCache
+  try {
+    const pkg = JSON.parse(await readFile(PLUGIN_META_URL, 'utf8'))
+    pluginMetaCache = {
+      name: String(pkg.name ?? 'dsh-workbuddy-theme'),
+      version: String(pkg.version ?? ''),
+      repo: String(pkg.repository?.url ?? '').replace(/^git\+/, '').replace(/\.git$/, ''),
+      homepage: String(pkg.homepage ?? ''),
+    }
+  } catch {
+    pluginMetaCache = { name: 'dsh-workbuddy-theme', version: '', repo: '', homepage: '' }
+  }
+  return pluginMetaCache
+}
+
 /* ---- 会话用量聚合：扫 ~/.dsh/sessions/*.jsonl.zstd，按本地日期汇总 token/会话数。
    只读数据，不持久化；按文件 mtime+size 缓存解析结果，重复请求只重扫改动过的文件。 */
 const USAGE_BASE = '/dsh-workbuddy-theme/usage'
@@ -862,6 +883,24 @@ export function apply(ctx) {
   })
   // 增强提示词走独立前缀：webServer 的 prefix 路由只认注册的那一段路径，
   // 挂在 /pet 前缀下的话 /enhance/* 会落到宿主兜底（POST 直接 405）。
+  add({
+    kind: 'prefix',
+    path: META_BASE,
+    handler: (req, res) => {
+      void (async () => {
+        const url = new URL(req.url ?? '/', 'http://localhost')
+        if (req.method === 'GET' && url.pathname === `${META_BASE}/state`) {
+          if (!guarded(req, res)) return
+          sendJson(res, 200, await pluginMeta())
+          return
+        }
+        sendJson(res, 404, { error: 'not found' })
+      })().catch(() => {
+        if (!res.headersSent) sendJson(res, 500, { error: 'meta read failed' })
+        else res.end()
+      })
+    },
+  })
   add({
     kind: 'prefix',
     path: ENHANCE_BASE,
