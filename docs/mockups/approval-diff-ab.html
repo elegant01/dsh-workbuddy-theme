@@ -1,0 +1,130 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  :root {
+    --text-1:#0f1115; --text-2:#61666b; --text-3:#81858c; --line:#e6e6e6;
+    --blk:#f7f7f7; --accent:#00c29a;
+    --ui:-apple-system,"Segoe UI","Microsoft YaHei","PingFang SC",sans-serif;
+    --code:"Cascadia Code",Consolas,Menlo,monospace;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:26px 32px 30px; background:#fff; color:var(--text-1); font-family:var(--ui); }
+  h1 { margin:0 0 4px; font-size:17px; font-weight:600; }
+  .sub { margin:0 0 20px; font-size:12px; color:var(--text-3); }
+  h2 { margin:26px 0 10px; font-size:14px; font-weight:600; }
+  .row { display:flex; gap:36px; align-items:flex-start; }
+  .col { flex:1 1 0; min-width:0; }
+  .tag { display:inline-block; margin-bottom:10px; padding:2px 10px; border-radius:999px; font-size:12px; line-height:18px; background:#f2f2f2; color:var(--text-2); }
+  .tag.skin { background:color-mix(in srgb, var(--accent) 12%, transparent); color:#009c7b; }
+
+  /* ============ 审批卡 ============ */
+  .approve {
+    border:1px solid #f9b35b; background:#fff; overflow:hidden;
+  }
+  .now .approve { border-radius:12px; box-shadow:0 4px 12px rgba(0,0,0,.10); }
+  .skin .approve { border-radius:14px; box-shadow:0 10px 30px rgba(0,0,0,.10); }
+  .strip {
+    display:flex; align-items:center; gap:8px; padding:10px 16px;
+    background:#ffecd9; color:#f59e0b; font-size:13px; line-height:18px;
+  }
+  .body { display:flex; flex-direction:column; gap:6px; padding:12px 16px 0; }
+  .headline { font-size:15px; font-weight:500; line-height:24px; }
+  .desc { margin:0; font-size:13px; line-height:20px; color:var(--text-2); }
+  .command {
+    font:13px var(--code); line-height:20px; color:var(--text-3); word-break:break-all;
+  }
+  .action-row { display:flex; justify-content:flex-end; gap:8px; padding:14px 16px; }
+  .btn { padding:6px 16px; border-radius:8px; font:13px var(--ui); line-height:20px; cursor:pointer; }
+  .btn.ghost { border:.5px solid var(--line); background:#fff; color:var(--text-1); }
+  .btn.primary { border:0; background:#141414; color:#fff; }
+
+  /* ============ diff 代码块 ============ */
+  .diff {
+    border-radius:12px; overflow:hidden; background:var(--blk); font-family:var(--code);
+  }
+  .banner {
+    display:flex; justify-content:space-between; padding:9px 14px;
+    border-bottom:.5px solid var(--line); font:11px var(--ui); color:var(--text-2);
+  }
+  .diff pre { margin:0; padding:8px 0; font-size:12.5px; line-height:22px; overflow-x:auto; }
+  .dl { display:flex; white-space:pre; }
+  .dl .gutter { flex:none; width:38px; text-align:right; color:var(--text-3); padding-right:10px; user-select:none; }
+  .dl .txt { flex:1; padding-right:16px; }
+  .dl.add .txt, .dl.del .txt { box-decoration-break:clone; }
+  .now .dl.add .txt { background:rgb(230,244,231); box-shadow:inset 3px 0 0 rgb(1,162,65); }
+  .now .dl.del .txt { background:rgb(252,230,226); box-shadow:inset 3px 0 0 rgb(186,39,35); }
+  .skin .dl.add .txt { background:#d9eddc; box-shadow:inset 3px 0 0 #31a354; }
+  .skin .dl.del .txt { background:#ffd9d3; box-shadow:inset 3px 0 0 #ec1313; }
+  .dl.hunk .txt { color:var(--text-2); }
+  .dl.meta .txt { color:var(--text-3); }
+  .marker-add { color:#31a354; }
+  .marker-del { color:#ec1313; }
+  .now .marker-add { color:rgb(1,162,65); }
+  .now .marker-del { color:rgb(186,39,35); }
+
+  .note { margin:22px 0 0; font-size:12px; line-height:20px; color:var(--text-3); }
+  .note b { color:var(--text-2); font-weight:500; }
+</style>
+</head>
+<body>
+  <h1>审批卡与 diff 代码块 · 皮肤对照</h1>
+  <p class="sub">左现状，右改后。两处改动都很细，主要看圆角/阴影和 diff 语义色。</p>
+
+  <h2>审批 / 权限确认卡</h2>
+  <div class="row">
+    <div class="col now">
+      <span class="tag">现状</span>
+      <div class="approve">
+        <div class="strip">⚠ 需要你的批准</div>
+        <div class="body">
+          <div class="headline">运行命令</div>
+          <p class="desc">AI 想在你的工作区执行以下命令：</p>
+          <div class="command">rm -rf dist &amp;&amp; npm run build</div>
+        </div>
+        <div class="action-row">
+          <button class="btn ghost">拒绝</button>
+          <button class="btn primary">允许</button>
+        </div>
+      </div>
+    </div>
+    <div class="col skin">
+      <span class="tag skin">改后</span>
+      <div class="approve">
+        <div class="strip">⚠ 需要你的批准</div>
+        <div class="body">
+          <div class="headline">运行命令</div>
+          <p class="desc">AI 想在你的工作区执行以下命令：</p>
+          <div class="command">rm -rf dist &amp;&amp; npm run build</div>
+        </div>
+        <div class="action-row">
+          <button class="btn ghost">拒绝</button>
+          <button class="btn primary">允许</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <h2>diff 代码块</h2>
+  <div class="row">
+    <div class="col now">
+      <span class="tag">现状</span>
+      <div class="diff">
+        <div class="banner"><span>src/app.ts</span><span>复制</span></div>
+        <pre><div class="dl meta"><span class="gutter"></span><span class="txt">@@ -12,4 +12,4 @@</span></div><div class="dl"><span class="gutter">12</span><span class="txt">  const config = {</span></div><div class="dl del"><span class="gutter">13</span><span class="txt"><span class="marker-del">-</span>  mode: 'dev',</span></div><div class="dl add"><span class="gutter">13</span><span class="txt"><span class="marker-add">+</span>  mode: 'prod',</span></div><div class="dl"><span class="gutter">14</span><span class="txt">  build: true,</span></div><div class="dl"><span class="gutter">15</span><span class="txt">}</span></div></pre>
+      </div>
+    </div>
+    <div class="col skin">
+      <span class="tag skin">改后</span>
+      <div class="diff">
+        <div class="banner"><span>src/app.ts</span><span>复制</span></div>
+        <pre><div class="dl meta"><span class="gutter"></span><span class="txt">@@ -12,4 +12,4 @@</span></div><div class="dl"><span class="gutter">12</span><span class="txt">  const config = {</span></div><div class="dl del"><span class="gutter">13</span><span class="txt"><span class="marker-del">-</span>  mode: 'dev',</span></div><div class="dl add"><span class="gutter">13</span><span class="txt"><span class="marker-add">+</span>  mode: 'prod',</span></div><div class="dl"><span class="gutter">14</span><span class="txt">  build: true,</span></div><div class="dl"><span class="gutter">15</span><span class="txt">}</span></div></pre>
+      </div>
+    </div>
+  </div>
+
+  <p class="note"><b>审批卡：</b>只改圆角 12→14 与软影；琥珀语义色本来就跟随主题色阶（图上是 WB 琥珀）。<br>
+  <b>diff：</b>行底色从宿主写死 rgb 换成 WB 绿/红 100 档，左侧标记线换成 WB 绿 500 / 红 500。</p>
+</body>
+</html>

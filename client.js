@@ -237,6 +237,15 @@ window.__ModuleLoader__.load({
          这里把交互色单独拆出来，供第 18 节的自绘控件使用。 */
       '--wb-control-on': { light: BRAND.light, dark: BRAND.dark },
       '--wb-control-on-hover': { light: BRAND_HOVER.light, dark: BRAND_HOVER.dark },
+      /* diff 代码块的六个色是宿主写死的 rgb，不派生静态色阶，
+         不覆盖的话改主题后仍是宿主的绿/红。浅色换成 WorkBuddy 的
+         green/red 色阶；暗色沿用宿主原值。 */
+      '--dsw-alias-file-diff-added-bg': { light: '#d9eddc', dark: 'rgb(31, 49, 36)' },
+      '--dsw-alias-file-diff-added-gutter': { light: '#e4f2e6', dark: 'rgb(19, 32, 22)' },
+      '--dsw-alias-file-diff-added-marker': { light: '#31a354', dark: 'rgb(65, 201, 119)' },
+      '--dsw-alias-file-diff-deleted-bg': { light: '#ffd9d3', dark: 'rgb(60, 31, 27)' },
+      '--dsw-alias-file-diff-deleted-gutter': { light: '#ffe4df', dark: 'rgb(40, 19, 14)' },
+      '--dsw-alias-file-diff-deleted-marker': { light: '#ec1313', dark: 'rgb(250, 66, 62)' },
     }
 
     // <dsh-workbuddy-skins:begin> 由 scripts/build-skins.mjs 生成，勿手改。
@@ -1557,6 +1566,122 @@ html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [data-shortcut-mod
 }
 html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [data-shortcut-modal="settings"] nav button:is([aria-current="true"], [aria-current="page"], [aria-selected="true"]) {
   background: rgba(0, 0, 0, .06);
+}
+/* 设置弹窗「外观」主题立方体：宿主选中 = 灰底 + 灰描边（派生自静态色阶），
+   WorkBuddy 是品牌绿描边 + 8% 绿底。类名用 *_selected_* 前缀，只在设置弹窗内的
+   button 上匹配（导航选中走 aria-current，不会误伤）。 */
+html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [data-shortcut-modal="settings"] button[class*="_selected_"] {
+  border-color: var(--wb-control-on);
+  background: color-mix(in srgb, var(--wb-control-on) 8%, transparent);
+}
+
+/* 输入浮层（@ 引用菜单 / 命令面板）与右键菜单/模型下拉共用 MenuSurface。
+   宿主材质是「70% 白 + 磨砂」，WorkBuddy 是实白；落点用 data-menu-material
+   （宿主发布的稳定属性），子层类名 _material_* 做兜底。外壳圆角/软影同样
+   挂这个属性，覆盖没有 role=menu 的 @ 菜单与命令面板。 */
+html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [data-menu-material] > [class*="_material_"] {
+  background: #ffffff;
+  backdrop-filter: none;
+}
+html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [data-menu-material] {
+  border-radius: 12px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .14), 0 0 0 1px rgba(0, 0, 0, .03);
+}
+/* 行选中：命令面板的选项在 role=listbox 里（MenuSurface 外壳本身无 role），
+   @ 菜单是 item+active 双类。10% 品牌绿（color-mix 跟皮肤走）。 */
+html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [role="listbox"] [role="option"][aria-selected="true"],
+html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [class*="pc3rQa_item"][class*="pc3rQa_active"] {
+  background: color-mix(in srgb, var(--wb-control-on) 10%, transparent);
+}
+/* 命令面板：勾选图标用品牌色，搜索框圆角对齐菜单行、聚焦给淡底。 */
+html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [class*="j99sVW_check"] {
+  color: var(--wb-control-on);
+}
+html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [class*="j99sVW_search"] {
+  border-radius: 8px;
+  background: rgba(0, 0, 0, .025);
+  border-color: transparent;
+}
+html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [class*="j99sVW_search"]:focus {
+  background: #ffffff;
+  border-color: color-mix(in srgb, var(--wb-control-on) 45%, transparent);
+}
+/* 审批/权限确认卡：琥珀语义色由静态色阶重排跟随，这里只对齐形状——
+   宿主 radius-xl + 警告描边，WB 弹卡是 14px 圆角 + 软影。 */
+html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [class*="Zf6DNq_card"] {
+  border-radius: 14px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .10);
+}
+
+/* 终端/命令输出块（_block_15hvo_*）：底色和圆角本来就与代码块同令牌，
+   缺的是头部节奏、字号和复制钮样式。四处对齐代码块：
+   ① 头部与 banner 同底、上下 8px；② 输出 12.5/20（行高变量同步，
+   runState 定位跟着走）；③ 复制钮从常驻文字变 24px 图标圆钮，
+   复制成功后由 JS 挂 .dsh-wb-copied 短暂恢复「已复制」文字反馈；
+   ④ 底部「展开全部」居中、12px。错误状态色沿用宿主语义红。 */
+html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [class*="_block_15hvo"] {
+  --dsl-terminal-line-height: 20px;
+}
+html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [class*="_header_15hvo"] {
+  padding-top: 8px;
+  padding-bottom: 8px;
+  background: var(--dsw-alias-markdown-code-block-banner);
+}
+html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [class*="_output_15hvo"],
+html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [class*="_prompt_15hvo"] {
+  font-size: 12.5px;
+}
+html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [class*="_cwd_15hvo"] {
+  font-size: 12px;
+}
+html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [class*="_command_15hvo"] {
+  font-weight: 500;
+}
+html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [class*="_expand_15hvo"] {
+  text-align: center;
+  font-size: 12px;
+}
+html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [class*="_copyButton_15hvo"] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: 24px;
+  height: 24px;
+  margin-top: -1px;
+  padding: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 0;
+  line-height: 0;
+  white-space: nowrap;
+  overflow: hidden;
+}
+html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [class*="_copyButton_15hvo"]::before {
+  content: "";
+  flex: none;
+  width: 14px;
+  height: 14px;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.4'%3E%3Crect x='5.5' y='5.5' width='8' height='8' rx='1.5'/%3E%3Cpath d='M10.5 3.5v-1a1 1 0 0 0-1-1h-7a1 1 0 0 0-1 1v7a1 1 0 0 0 1 1h1'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+@media (hover: hover) {
+  html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [class*="_copyButton_15hvo"]:hover {
+    background: rgba(0, 0, 0, .05);
+    color: var(--dsw-alias-label-secondary);
+  }
+}
+/* 复制成功：宿主把文字切成「已复制」，这里把按钮展开成 图标+文字。 */
+html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [class*="_copyButton_15hvo"].dsh-wb-copied {
+  width: auto;
+  padding: 0 7px;
+  font-size: 12px;
+  line-height: 20px;
+  color: var(--dsw-alias-label-secondary);
+}
+html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [class*="_copyButton_15hvo"].dsh-wb-copied::before {
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.8'%3E%3Cpath d='M3 8.5l3.3 3.3L13 5'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 
 `
@@ -3923,6 +4048,30 @@ html:not(:has([class*="composerHero"])) .dsh-wb-ov-entry { display: none; }
           perch.removeEventListener('animationend', done)
         }
         perch.addEventListener('animationend', done)
+      }
+      document.addEventListener('click', onClick, true)
+      return () => document.removeEventListener('click', onClick, true)
+    }
+
+    /** 终端/命令输出块的复制钮：宿主是纯文字按钮（复制 → 已复制）。
+     *  皮肤把它做成 24px 图标钮，复制成功后挂 .dsh-wb-copied 短暂恢复
+     *  「已复制」文字反馈，1.6s 后回到图标。类在 setTimeout(0) 里补挂——
+     *  宿主点击后会重渲染按钮并重置 className，同步挂会被抹掉。 */
+    function installTerminalCopyHooks() {
+      const timers = new WeakMap()
+      const onClick = (event) => {
+        const target = event.target instanceof Element ? event.target : null
+        const btn = target?.closest('[class*="_copyButton_15hvo"]')
+        if (!btn) return
+        setTimeout(() => {
+          btn.classList.add('dsh-wb-copied')
+          const prev = timers.get(btn)
+          if (prev) clearTimeout(prev)
+          timers.set(btn, setTimeout(() => {
+            btn.classList.remove('dsh-wb-copied')
+            timers.delete(btn)
+          }, 1600))
+        }, 0)
       }
       document.addEventListener('click', onClick, true)
       return () => document.removeEventListener('click', onClick, true)
@@ -7198,6 +7347,7 @@ html:not(:has([class*="composerHero"])) .dsh-wb-ov-entry { display: none; }
       applyOverviewGate()
       applyTheme()
       track(installPetHooks())
+      track(installTerminalCopyHooks())
       track(installSearchHooks())
       track(installThinkingHooks())
       track(installMenuEntryHooks())

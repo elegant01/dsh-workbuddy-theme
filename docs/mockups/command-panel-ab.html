@@ -1,0 +1,93 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  :root {
+    --text-1:#0f1115; --text-2:#61666b; --text-3:#81858c; --line:#e6e6e6;
+    --hover:#ebebeb; --accent:#00c29a;
+    --ui:-apple-system,"Segoe UI","Microsoft YaHei","PingFang SC",sans-serif;
+    --code:"Cascadia Code",Consolas,Menlo,monospace;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:26px 32px 30px; background:#fff; color:var(--text-1); font-family:var(--ui); }
+  h1 { margin:0 0 4px; font-size:17px; font-weight:600; }
+  .sub { margin:0 0 22px; font-size:12px; color:var(--text-3); }
+  .row { display:flex; gap:40px; }
+  .col { flex:1 1 0; min-width:0; }
+  .tag { display:inline-block; margin-bottom:10px; padding:2px 10px; border-radius:999px; font-size:12px; line-height:18px; background:#f2f2f2; color:var(--text-2); }
+  .tag.skin { background:color-mix(in srgb, var(--accent) 12%, transparent); color:#009c7b; }
+
+  .scene { position:relative; padding-top:246px; }
+  .panel { position:absolute; left:0; right:0; top:0; padding:4px; border-radius:12px; }
+  .now .panel {
+    background:rgba(252,253,254,.7);
+    box-shadow:0 8px 24px rgba(0,0,0,.14), 0 0 0 1px rgba(0,0,0,.04);
+  }
+  .skin .panel {
+    background:#fff;
+    box-shadow:0 10px 30px rgba(0,0,0,.14), 0 0 0 1px rgba(0,0,0,.03);
+  }
+  .search {
+    width:100%; margin:2px 2px 4px; padding:6px 8px;
+    font:12px var(--ui); color:var(--text-3);
+    background:transparent; border:.5px solid transparent; border-radius:6px; outline:none;
+  }
+  .skin .search { background:rgba(0,0,0,.025); border-radius:8px; }
+  .search.focus { color:var(--text-1); }
+  .skin .search.focus { background:#fff; border-color:color-mix(in srgb, var(--accent) 45%, transparent); }
+  .opt { display:flex; align-items:center; gap:6px; padding:5px 7px; border-radius:6px; font-size:12px; line-height:20px; }
+  .opt .label { flex:0 auto; display:flex; align-items:baseline; gap:4px; }
+  .opt .badge { font-size:8px; line-height:10px; font-weight:600; color:var(--text-3); margin-top:-1px; }
+  .opt .detail { flex:1; min-width:0; font-size:11px; color:var(--text-3); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .opt .check { flex:none; margin-left:auto; width:14px; height:14px; display:none; }
+  .opt.on .check { display:inline-flex; }
+  .now .opt.on { background:var(--hover); }
+  .now .opt .check { color:var(--text-1); }
+  .skin .opt.on { background:color-mix(in srgb, var(--accent) 10%, transparent); }
+  .skin .opt .check { color:var(--accent); }
+  .opt code { font-family:var(--code); font-size:12px; }
+
+  .composer {
+    height:92px; border:.5px solid var(--line); border-radius:24px; padding:16px 18px;
+    font-size:14px; color:var(--text-3); background:#fff;
+  }
+  .note { margin:24px 0 0; font-size:12px; line-height:20px; color:var(--text-3); }
+  .note b { color:var(--text-2); font-weight:500; }
+</style>
+</head>
+<body>
+  <h1>命令面板（输入卡「+」/ 斜杠命令）· 皮肤对照</h1>
+  <p class="sub">输入框下方「+」弹出的命令列表（宿主 PopupSelectView）。左现状，右改后。</p>
+  <div class="row">
+    <div class="col now">
+      <span class="tag">现状</span>
+      <div class="scene">
+        <div class="panel">
+          <input class="search focus" value="/comp" readonly>
+          <div class="opt"><span class="label"><code>/clear</code></span><span class="detail">清空当前会话</span></div>
+          <div class="opt on"><span class="label"><code>/compact</code></span><span class="detail">压缩上下文</span><span class="check">✓</span></div>
+          <div class="opt"><span class="label"><code>/model</code><span class="badge">BETA</span></span><span class="detail">切换模型</span></div>
+          <div class="opt"><span class="label"><code>/help</code></span><span class="detail">查看全部命令</span></div>
+        </div>
+        <div class="composer">输入消息…</div>
+      </div>
+    </div>
+
+    <div class="col skin">
+      <span class="tag skin">改后</span>
+      <div class="scene">
+        <div class="panel">
+          <input class="search focus" value="/comp" readonly>
+          <div class="opt"><span class="label"><code>/clear</code></span><span class="detail">清空当前会话</span></div>
+          <div class="opt on"><span class="label"><code>/compact</code></span><span class="detail">压缩上下文</span><span class="check">✓</span></div>
+          <div class="opt"><span class="label"><code>/model</code><span class="badge">BETA</span></span><span class="detail">切换模型</span></div>
+          <div class="opt"><span class="label"><code>/help</code></span><span class="detail">查看全部命令</span></div>
+        </div>
+        <div class="composer">输入消息…</div>
+      </div>
+    </div>
+  </div>
+  <p class="note"><b>差异：</b>选中行 灰 → 10% 品牌绿；勾选图标 黑 → 品牌绿；搜索框 透明无边 → 8px 圆角淡底、聚焦品牌绿描边；外壳实白 + 软影。</p>
+</body>
+</html>
