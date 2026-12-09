@@ -9,7 +9,6 @@ contextBridge.exposeInMainWorld('wbPet', {
   bubbleSize: (height) => ipcRenderer.send('wb-pet:bubble-size', height),
   activityShow: () => ipcRenderer.send('wb-pet:activity-show'),
   activityHide: () => ipcRenderer.send('wb-pet:activity-hide'),
-  activitySize: (height) => ipcRenderer.send('wb-pet:activity-size', height),
   focusMain: () => ipcRenderer.send('wb-pet:focus-main'),
   setScale: (scale) => ipcRenderer.send('wb-pet:scale', scale),
   menu: (state) => ipcRenderer.send('wb-pet:menu', state),

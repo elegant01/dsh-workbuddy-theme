@@ -11,6 +11,7 @@ public class WBFocusDsh {
   [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll")] public static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool fAttach);
   [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int n);
+  [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
   [DllImport("user32.dll")] public static extern bool BringWindowToTop(IntPtr h);
   [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
@@ -46,7 +47,9 @@ $attached = $false
 if ($fgThread -ne 0 -and $fgThread -ne $targetThread) {
   $attached = [WBFocusDsh]::AttachThreadInput($fgThread, $targetThread, $true)
 }
-[void][WBFocusDsh]::ShowWindow($h, 9)
+# 只在最小化时还原（SW_RESTORE）：可见窗口（含全屏/最大化）绝不能动，
+# 否则全屏的 DSH 会被强制还原成小窗。
+if ([WBFocusDsh]::IsIconic($h)) { [void][WBFocusDsh]::ShowWindow($h, 9) }
 # HWND_TOPMOST(-1) then HWND_NOTOPMOST(-2) to raise without pinning
 [void][WBFocusDsh]::SetWindowPos($h, [IntPtr](-1), 0, 0, 0, 0, 0x0003)
 [void][WBFocusDsh]::SetForegroundWindow($h)

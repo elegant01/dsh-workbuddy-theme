@@ -7,7 +7,7 @@
 //   2. 增强提示词接口：借 ctx.llm 调一次辅助模型（同标题生成那条通道），
 //      prompt 约束照 WorkBuddy 的增强功能等价重写（语言一致、只出增强文本）；
 //   3. 可选字体：客户端开启时，把仓库/CDN 上的 HarmonyOS Sans SC 拉一次到 profile 私有目录。
-import { mkdir, readdir, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises'
+import { mkdir, opendir, readdir, readFile, rename, stat, unlink, writeFile, open as fsOpen } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
@@ -368,7 +368,38 @@ function petWindowOpen() {
   return petWindowChild !== null && petWindowChild.exitCode === null && !petWindowChild.killed
 }
 
+/* 宿主被强杀/非正常退出时，杀宠物进程的 exit 钩子不会执行，旧宠物会滞留
+   （心跳 45s 内新宿主起来甚至会一直赖着）。新宿主拉起宠物前按 PID 锁文件清掉旧的：
+   tasklist 确认 pid 存在且确实是 electron.exe 再杀，防止 pid 被复用误伤别人。 */
+function killStalePetWindow() {
+  try {
+    const home = process.env.DSH_HOME ?? join(homedir(), '.dsh')
+    const pidFile = join(home, 'workbuddy-theme', 'pet-window.pid')
+    readFile(pidFile, 'utf8').then((raw) => {
+      const pid = parseInt(String(raw).trim(), 10)
+      if (!Number.isFinite(pid) || pid <= 0) return
+      if (petWindowOpen() && petWindowChild.pid === pid) return
+      probeTasklist(pid).then((image) => {
+        if (!/electron\.exe/i.test(image)) return
+        const killer = spawn('taskkill', ['/PID', String(pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true })
+        killer.on('error', () => { /* 没有 taskkill 就放弃 */ })
+      }).catch(() => { /* 旧锁文件无效，忽略 */ })
+    }).catch(() => { /* 没有锁文件=没有旧宠物 */ })
+  } catch { /* 忽略 */ }
+}
+
+function probeTasklist(pid) {
+  return new Promise((resolve, reject) => {
+    const probe = spawn('tasklist', ['/FI', `PID eq ${pid}`, '/FO', 'CSV', '/NH'], { windowsHide: true })
+    let out = ''
+    probe.stdout.on('data', (chunk) => { out += chunk })
+    probe.on('error', reject)
+    probe.on('close', () => resolve(out))
+  })
+}
+
 function startPetWindow(ctx, petId) {
+  killStalePetWindow()
   if (typeof petId === 'string' && petId !== '') petWindowPetId = petId
   if (petWindowOpen()) return { ok: true, open: true, petId: petWindowPetId }
   const electron = electronRuntimePath()
@@ -973,17 +1004,21 @@ function sendJson(res, status, value) {
 }
 
 async function petDirs() {
-  const root = join(homedir(), '.codex', 'pets')
+  const home = process.env.DSH_HOME ?? join(homedir(), '.dsh')
+  // 主题自己的宠物库（内置 Codex 宠物导入处）优先，Codex 用户 drop-in 目录其次。
+  const roots = [join(home, 'workbuddy-theme', 'pets'), join(homedir(), '.codex', 'pets')]
   const seen = new Map()
-  let names
-  try {
-    names = await readdir(root, { withFileTypes: true })
-  } catch {
-    return seen
-  }
-  for (const entry of names) {
-    if (!entry.isDirectory() || !CLEAN_ID.test(entry.name) || seen.has(entry.name)) continue
-    seen.set(entry.name, join(root, entry.name))
+  for (const root of roots) {
+    let names
+    try {
+      names = await readdir(root, { withFileTypes: true })
+    } catch {
+      continue
+    }
+    for (const entry of names) {
+      if (!entry.isDirectory() || !CLEAN_ID.test(entry.name) || seen.has(entry.name)) continue
+      seen.set(entry.name, join(root, entry.name))
+    }
   }
   return seen
 }
@@ -995,23 +1030,139 @@ async function readManifest(dir, id) {
     return {
       id,
       name: typeof json.displayName === 'string' && json.displayName !== '' ? json.displayName : id,
-      version: Number(json.version) || 1,
+      // Codex 契约清单写的是 spriteVersionNumber，自造清单可能写 version；两者都认。
+      version: Number(json.version ?? json.spriteVersionNumber) || 1,
     }
   } catch {
     return null
   }
 }
 
+/* ---- Codex 内置宠物导入：Codex 桌面版把内置宠物精灵表打包在 app.asar 里。
+   定位 asar → 从 header 找 <id>-spritesheet-vN.<hash>.webp → 抽到主题数据目录
+   workbuddy-theme/pets/<id>/（不写 ~/.codex/pets，不替用户改 Codex 的宠物库）。
+   导出结果按「文件大小变化」增量更新，Codex 升级换新精灵表会自动重导。 ---- */
+const CODEX_SPRITE_ENTRY = /^([a-z0-9][a-z0-9-]*)-spritesheet-v\d+\.([0-9a-f]+)\.webp$/
+
+function codexPetDisplayName(id) {
+  return id.replace(/(^|-)([a-z])/g, (m, head, ch) => head + ch.toUpperCase())
+}
+
+function appxInstallLocation() {
+  return new Promise((resolve) => {
+    const child = spawn('powershell', ['-NoProfile', '-NonInteractive', '-Command', '(Get-AppxPackage OpenAI.Codex).InstallLocation'], { stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true })
+    let out = ''
+    child.stdout.on('data', (chunk) => { out += chunk })
+    child.on('error', () => resolve(null))
+    child.on('close', () => resolve(out.trim() || null))
+  })
+}
+
+async function locateCodexAsar() {
+  const override = process.env.DSH_WORKBUDDY_CODEX_ASAR
+  if (override && existsSync(override)) return override
+  if (process.platform !== 'win32') return null
+  const winApps = 'C:\\Program Files\\WindowsApps'
+  let dirs = []
+  try {
+    dirs = (await readdir(winApps)).filter((n) => /^OpenAI\.Codex_/i.test(n))
+  } catch { /* WindowsApps 通常禁止列目录，退回 Appx 接口 */ }
+  if (dirs.length === 0) {
+    const location = await appxInstallLocation()
+    if (location) dirs = [basename(location)]
+  }
+  for (const name of dirs) {
+    const asar = join(winApps, name, 'app', 'resources', 'app.asar')
+    if (existsSync(asar)) return asar
+  }
+  return null
+}
+
+async function extractCodexBuiltinsFromAsar(asarPath) {
+  const fh = await fsOpen(asarPath, 'r')
+  try {
+    const head = Buffer.alloc(16)
+    await fh.read(head, 0, 16, 0)
+    const headerSize = head.readUInt32LE(4)
+    const jsonLen = head.readUInt32LE(12)
+    const headerBuf = Buffer.alloc(jsonLen)
+    await fh.read(headerBuf, 0, jsonLen, 16)
+    const header = JSON.parse(headerBuf.toString('utf8'))
+    const base = 8 + headerSize
+    const entries = []
+    const walk = (node) => {
+      for (const [key, value] of Object.entries(node.files ?? {})) {
+        if (value.files) walk(value)
+        else entries.push([key, value])
+      }
+    }
+    walk(header)
+    const home = process.env.DSH_HOME ?? join(homedir(), '.dsh')
+    const outRoot = join(home, 'workbuddy-theme', 'pets')
+    const out = []
+    for (const [name, entry] of entries) {
+      const match = CODEX_SPRITE_ENTRY.exec(name)
+      if (!match) continue
+      const id = match[1]
+      const dir = join(outRoot, id)
+      const target = join(dir, 'spritesheet.webp')
+      let stale = true
+      try {
+        stale = (await stat(target)).size !== entry.size
+      } catch { /* 首次导入 */ }
+      if (!stale) {
+        out.push(id)
+        continue
+      }
+      const slice = Buffer.alloc(entry.size)
+      await fh.read(slice, 0, entry.size, base + Number(entry.offset))
+      await mkdir(dir, { recursive: true })
+      await writeFile(target, slice)
+      await writeFile(join(dir, 'pet.json'), JSON.stringify({
+        id,
+        displayName: codexPetDisplayName(id),
+        spriteVersionNumber: 2,
+        spritesheetPath: 'spritesheet.webp',
+      }, null, 2) + '\n', 'utf8')
+      out.push(id)
+    }
+    return out
+  } finally {
+    await fh.close()
+  }
+}
+
+let codexPetExtract = null
+function extractCodexBuiltins() {
+  if (codexPetExtract) return codexPetExtract
+  codexPetExtract = (async () => {
+    try {
+      const asar = await locateCodexAsar()
+      if (!asar) return []
+      return await extractCodexBuiltinsFromAsar(asar)
+    } catch { /* 没装 Codex / 版本不兼容：宠物列表照常，只是没有内置那只批 */
+      return []
+    }
+  })()
+  return codexPetExtract
+}
+
 async function listPets() {
+  try { await extractCodexBuiltins() } catch { /* 导入失败不阻塞列表 */ }
   const out = []
   for (const [id, dir] of await petDirs()) {
     const meta = await readManifest(dir, id)
     if (meta === null) continue
-    try {
-      await readFile(join(dir, 'spritesheet.webp'))
-    } catch {
-      continue
+    // 精灵表支持 webp 与 png（契约两者都允许；技能生成的通常是 png）。
+    let sheet = null
+    for (const name of ['spritesheet.webp', 'spritesheet.png']) {
+      try {
+        await readFile(join(dir, name))
+        sheet = name
+        break
+      } catch { /* 试下一种 */ }
     }
+    if (sheet === null) continue
     meta.url = `${BASE}/asset/${encodeURIComponent(id)}`
     out.push(meta)
   }
@@ -1123,9 +1274,41 @@ export function apply(ctx) {
             sendJson(res, 404, { error: 'pet not found' })
             return
           }
-          const bytes = await readFile(join(dir, 'spritesheet.webp'))
-          res.writeHead(200, { 'content-type': 'image/webp', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' })
+          let bytes = null
+          let type = 'image/webp'
+          for (const [name, type_] of [['spritesheet.webp', 'image/webp'], ['spritesheet.png', 'image/png']]) {
+            try {
+              bytes = await readFile(join(dir, name))
+              type = type_
+              break
+            } catch { /* 试下一种 */ }
+          }
+          if (bytes === null) {
+            sendJson(res, 404, { error: 'pet not found' })
+            return
+          }
+          res.writeHead(200, { 'content-type': type, 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' })
           res.end(bytes)
+          return
+        }
+        // 打开宠物目录（自制宠物放这里）：只允许本机回环请求触发 explorer。
+        if (req.method === 'POST' && path === `${BASE}/open-dir`) {
+          const remote = req.socket.remoteAddress ?? ''
+          if (!['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(remote)) {
+            sendJson(res, 403, { ok: false, error: '只允许本机打开文件夹' })
+            return
+          }
+          if (!guarded(req, res)) return
+          const home = process.env.DSH_HOME ?? join(homedir(), '.dsh')
+          const dir = join(home, 'workbuddy-theme', 'pets')
+          await mkdir(dir, { recursive: true })
+          try {
+            const child = spawn('explorer', [dir], { stdio: 'ignore', windowsHide: true })
+            child.on('error', () => { /* explorer 打不开就忽略 */ })
+            sendJson(res, 200, { ok: true, dir })
+          } catch (error) {
+            sendJson(res, 500, { ok: false, error: String(error?.message ?? error) })
+          }
           return
         }
         sendJson(res, 404, { error: 'not found' })
