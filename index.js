@@ -8,8 +8,11 @@
 //      prompt 约束照 WorkBuddy 的增强功能等价重写（语言一致、只出增强文本）；
 //   3. 可选字体：客户端开启时，把仓库/CDN 上的 HarmonyOS Sans SC 拉一次到 profile 私有目录。
 import { mkdir, readdir, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
+import { spawn } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
 import { zstdDecompressSync } from 'node:zlib'
 
 export const name = 'dsh-workbuddy-theme'
@@ -290,6 +293,276 @@ async function usageHeatmapScan(ctx) {
   let streak = 0
   for (let i = days.length - 1; i >= 0; i--) { if (days[i].r > 0) streak += 1; else break }
   return { total, fresh, streak, activeDays, days }
+}
+
+/* ---- 会话活动：宠物旁活动框的只读数据源。
+   会话日志是逐帧追加的 zstd，和用量聚合共用同一批文件；这里只取最近
+   24 个改动过的会话，解压后还原标题、状态、最后一条消息。 */
+const ACTIVITY_BASE = '/dsh-workbuddy-theme/activity'
+const ACTIVITY_LIMIT = 8
+const ACTIVITY_SCAN_LIMIT = 24
+const ACTIVITY_RUNNING_FRESH_MS = 30 * 60 * 1000
+const ACTIVITY_CACHE_TTL_MS = 2_000
+const activityFileCache = new Map()
+let activityInflight = null
+let activitySnapshotCache = null
+
+/* ---- 桌面宠物窗：DSH 桌面主窗之外的一只独立透明置顶宠物。
+   宿主进程本身是 Electron 的 Node 模式，拿不到 BrowserWindow，所以借本机
+   现成的 Electron 运行时拉起 pet-window/ 这个小应用；页面与数据都走回环接口，
+   点「打开会话」只把会话 id 排进队列，主窗里的主题客户端轮询后调 openSession。 */
+const PET_WINDOW_BASE = '/dsh-workbuddy-theme/deskpet'
+const PET_PAGE_DIR = join(dirname(fileURLToPath(import.meta.url)), 'pet-window')
+let petWindowChild = null
+let petWindowError = ''
+let petWindowPetId = ''
+let pendingOpenSessionId = null
+let pendingOpenSessionAt = 0
+let pendingOpenSessionWorkspace = ''
+let petWindowExitHooked = false
+let petWindowScale = null
+
+function clampPetScale(value) {
+  const n = Number(value)
+  if (!Number.isFinite(n)) return 1
+  return Math.max(0.75, Math.min(1.5, Math.round(n * 100) / 100))
+}
+
+async function loadPetWindowScale() {
+  if (petWindowScale !== null) return petWindowScale
+  try {
+    const home = process.env.DSH_HOME ?? join(homedir(), '.dsh')
+    const raw = await readFile(join(home, 'workbuddy-theme', 'pet-window.json'), 'utf8')
+    petWindowScale = clampPetScale(JSON.parse(raw)?.scale)
+  } catch { petWindowScale = 1 }
+  return petWindowScale
+}
+
+function hookPetWindowExit() {
+  if (petWindowExitHooked) return
+  petWindowExitHooked = true
+  process.once('exit', () => {
+    try { petWindowChild?.kill() } catch { /* 已退出 */ }
+  })
+}
+
+function electronRuntimePath() {
+  const exe = process.platform === 'win32' ? 'electron.exe' : 'electron'
+  const home = homedir()
+  const candidates = [
+    process.env.DSH_WORKBUDDY_PET_ELECTRON,
+    join(home, '.dsh', 'workbuddy-theme', 'runtime', 'electron', exe),
+    join(home, '.agent-acta', 'widget-runtime', 'node_modules', 'electron', 'dist', exe),
+    process.env.LOCALAPPDATA ? join(process.env.LOCALAPPDATA, 'electron', 'dist', exe) : '',
+    process.env.APPDATA ? join(process.env.APPDATA, 'npm', 'node_modules', 'electron', 'dist', exe) : '',
+    join(home, 'node_modules', 'electron', 'dist', exe),
+  ]
+  for (const candidate of candidates) {
+    if (!candidate) continue
+    try { if (existsSync(candidate)) return candidate } catch { /* 忽略不可读路径 */ }
+  }
+  return null
+}
+
+function petWindowOpen() {
+  return petWindowChild !== null && petWindowChild.exitCode === null && !petWindowChild.killed
+}
+
+function startPetWindow(ctx, petId) {
+  if (typeof petId === 'string' && petId !== '') petWindowPetId = petId
+  if (petWindowOpen()) return { ok: true, open: true, petId: petWindowPetId }
+  const electron = electronRuntimePath()
+  if (!electron) {
+    petWindowError = '缺少 Electron 运行时：可安装任意 Electron（如 npm i -g electron），或设置环境变量 DSH_WORKBUDDY_PET_ELECTRON 指向 electron.exe；装了 agent-acta 插件也会自动复用它的运行时。'
+    return { ok: false, open: false, error: petWindowError }
+  }
+  let port = 0
+  try { port = ctx.get('webServer')?.port ?? 0 } catch { /* 未就绪 */ }
+  if (!port) {
+    petWindowError = '宿主 webServer 还未就绪'
+    return { ok: false, open: false, error: petWindowError }
+  }
+  const url = new URL(`http://127.0.0.1:${port}${PET_WINDOW_BASE}/page`)
+  if (petWindowPetId) url.searchParams.set('pet', petWindowPetId)
+  let launchUrl = url.href
+  try {
+    const connection = ctx.get('connection')
+    if (connection !== undefined && connection !== null && typeof connection.authenticatedUrl === 'function') {
+      launchUrl = connection.authenticatedUrl(url.href)
+    }
+  } catch { /* 老宿主没有 connection，裸回环也能取到页面 */ }
+  const env = { ...process.env, DSH_WB_PET_URL: launchUrl, DSH_HOME: process.env.DSH_HOME ?? join(homedir(), '.dsh') }
+  delete env.ELECTRON_RUN_AS_NODE
+  hookPetWindowExit()
+  let child
+  try {
+    child = spawn(electron, [PET_PAGE_DIR], { env, stdio: 'ignore', windowsHide: true })
+  } catch (error) {
+    petWindowError = '宠物窗启动失败：' + String(error?.message ?? error)
+    return { ok: false, open: false, error: petWindowError }
+  }
+  petWindowChild = child
+  petWindowError = ''
+  child.once('error', (error) => {
+    petWindowError = '宠物窗进程出错：' + String(error?.message ?? error)
+    if (petWindowChild === child) petWindowChild = null
+  })
+  child.once('exit', () => { if (petWindowChild === child) petWindowChild = null })
+  return { ok: true, open: true, petId: petWindowPetId }
+}
+
+function stopPetWindow() {
+  const child = petWindowChild
+  petWindowChild = null
+  if (!child) return
+  try { child.kill() } catch { /* 已退出 */ }
+}
+
+function decompressSessionLog(buf) {
+  // zstd 帧头 0x28b52ffd：日志是逐帧追加的，按 magic 切帧逐段解压。
+  const offs = []
+  for (let i = 0; i < buf.length - 3; i++) {
+    if (buf[i] === 0x28 && buf[i + 1] === 0xb5 && buf[i + 2] === 0x2f && buf[i + 3] === 0xfd) offs.push(i)
+  }
+  let text = ''
+  for (let k = 0; k < offs.length; k++) {
+    const end = k + 1 < offs.length ? offs[k + 1] : buf.length
+    try { text += zstdDecompressSync(buf.subarray(offs[k], end)).toString('utf8') } catch { /* 跳过坏帧 */ }
+  }
+  return text
+}
+
+function cleanSessionText(text) {
+  return text
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/`([^`]*)`/g, '$1')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/[*>#]+/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+function sessionTextOf(content) {
+  if (!Array.isArray(content)) return ''
+  const parts = []
+  for (const block of content) {
+    if (block && block.type === 'text' && typeof block.text === 'string' && block.text !== '') parts.push(block.text)
+  }
+  return parts.join(' ').trim()
+}
+
+function activityStatus(openTurn, lastReason, fresh) {
+  if (openTurn) return fresh ? 'running' : 'interrupted'
+  if (lastReason === 'failed' || lastReason === 'error') return 'failed'
+  if (lastReason === 'interrupted' || lastReason === 'canceled' || lastReason === 'cancelled') return 'interrupted'
+  if (lastReason === 'completed') return 'completed'
+  return 'idle'
+}
+
+async function parseActivityFile(path, info) {
+  const cached = activityFileCache.get(path)
+  if (cached !== undefined && cached.mtimeMs === info.mtimeMs && cached.size === info.size) return cached.record
+  let buf
+  try { buf = await readFile(path) } catch { return null }
+  const text = decompressSessionLog(buf)
+  let meta = null
+  let title = ''
+  let openTurn = false
+  let lastReason
+  let lastTime = 0
+  let lastUserText = ''
+  let lastAssistantText = ''
+  let turnAssistantText = ''
+  for (const line of text.split('\n')) {
+    if (!line) continue
+    let event
+    try { event = JSON.parse(line) } catch { continue }
+    const time = Number(event.time)
+    if (Number.isFinite(time) && time > lastTime) lastTime = time
+    if (event.type === 'session') {
+      meta = event
+      if (Number.isFinite(Number(event.createdAt)) && lastTime === 0) lastTime = Number(event.createdAt)
+      continue
+    }
+    if (event.type === 'session/title' && event.data && typeof event.data.title === 'string') {
+      title = event.data.title.trim()
+      continue
+    }
+    if (event.type === 'turn/start') {
+      openTurn = true
+      lastReason = undefined
+      turnAssistantText = ''
+      continue
+    }
+    if (event.type === 'turn/end') {
+      openTurn = false
+      lastReason = event.data && event.data.reason && typeof event.data.reason.kind === 'string' ? event.data.reason.kind : 'completed'
+      continue
+    }
+    if (event.type === 'user/message') {
+      const value = sessionTextOf(event.data && event.data.content)
+      if (value !== '') lastUserText = value
+      continue
+    }
+    if (event.type === 'assistant/message') {
+      const value = sessionTextOf(event.data && event.data.message && event.data.message.content)
+      if (value !== '') {
+        lastAssistantText = value
+        turnAssistantText = value
+      }
+    }
+  }
+  const id = meta && typeof meta.id === 'string' ? meta.id : basename(dirname(path))
+  const cwd = meta && typeof meta.cwd === 'string' ? meta.cwd : ''
+  if (meta !== null && Number(meta.delegationDepth) > 0) {
+    activityFileCache.set(path, { mtimeMs: info.mtimeMs, size: info.size, record: null })
+    return null
+  }
+  const firstUserLine = cleanSessionText(lastUserText.split('\n').map((line) => line.trim()).find(Boolean) ?? '')
+  if (title === '') title = firstUserLine.length > 60 ? firstUserLine.slice(0, 60) : firstUserLine
+  const detail = cleanSessionText((openTurn ? turnAssistantText : lastAssistantText) || lastUserText)
+  if (title === '' && detail === '') {
+    activityFileCache.set(path, { mtimeMs: info.mtimeMs, size: info.size, record: null })
+    return null
+  }
+  const fresh = Date.now() - info.mtimeMs < ACTIVITY_RUNNING_FRESH_MS
+  const record = {
+    id,
+    title: title === '' ? '未命名会话' : title,
+    workspace: cwd === '' ? '' : basename(cwd),
+    status: activityStatus(openTurn, lastReason, fresh),
+    detail: detail.length > 180 ? detail.slice(0, 180) + '…' : detail,
+    updatedAt: lastTime > 0 ? lastTime : Math.trunc(info.mtimeMs),
+  }
+  activityFileCache.set(path, { mtimeMs: info.mtimeMs, size: info.size, record })
+  return record
+}
+
+async function activitySnapshot() {
+  const now = Date.now()
+  if (activitySnapshotCache !== null && now - activitySnapshotCache.at < ACTIVITY_CACHE_TTL_MS) {
+    return activitySnapshotCache.value
+  }
+  if (activityInflight !== null) return activityInflight
+  activityInflight = (async () => {
+    const files = await sessionFiles()
+    const stats = await Promise.all(files.map(async (path) => {
+      try {
+        const info = await stat(path)
+        return { path, mtimeMs: info.mtimeMs, size: info.size }
+      } catch { return null }
+    }))
+    const recent = stats
+      .filter((item) => item !== null)
+      .sort((a, b) => b.mtimeMs - a.mtimeMs)
+      .slice(0, ACTIVITY_SCAN_LIMIT)
+    const records = (await Promise.all(recent.map((item) => parseActivityFile(item.path, item)))).filter((item) => item !== null)
+    records.sort((a, b) => b.updatedAt - a.updatedAt)
+    const value = { sessions: records.slice(0, ACTIVITY_LIMIT), scannedAt: Date.now() }
+    activitySnapshotCache = { at: Date.now(), value }
+    return value
+  })().finally(() => { activityInflight = null })
+  return activityInflight
 }
 
 const ENHANCE_MAX_INPUT = 20_000
@@ -881,6 +1154,131 @@ export function apply(ctx) {
       })
     },
   })
+  // 宠物活动框：最近会话的只读投影，异常一律降级为空列表（入口不报错）。
+  add({
+    kind: 'prefix',
+    path: ACTIVITY_BASE,
+    handler: (req, res) => {
+      void (async () => {
+        const url = new URL(req.url ?? '/', 'http://localhost')
+        if (req.method === 'GET' && url.pathname === `${ACTIVITY_BASE}/state`) {
+          if (!guarded(req, res)) return
+          try {
+            sendJson(res, 200, await activitySnapshot())
+          } catch {
+            sendJson(res, 200, { sessions: [], scannedAt: Date.now() })
+          }
+          return
+        }
+        if (req.method === 'POST' && url.pathname === `${ACTIVITY_BASE}/open-session`) {
+          if (!guarded(req, res)) return
+          let payload
+          try {
+            payload = await readJsonBody(req, 4096)
+          } catch {
+            sendJson(res, 400, { error: 'bad request' })
+            return
+          }
+          if (typeof payload?.id !== 'string' || payload.id === '') {
+            sendJson(res, 400, { error: 'session id required' })
+            return
+          }
+          pendingOpenSessionId = payload.id
+          pendingOpenSessionAt = Date.now()
+          pendingOpenSessionWorkspace = typeof payload.workspace === 'string' ? payload.workspace : ''
+          sendJson(res, 200, { ok: true })
+          return
+        }
+        if (req.method === 'GET' && url.pathname === `${ACTIVITY_BASE}/pending`) {
+          if (!guarded(req, res)) return
+          // 隐藏页也会轮询。队列不设「先到先得」，而是在 10 秒内对所有声明可见的页面重复投递，
+          // 客户端自己做去重；这样即使后台页先拿到，前台页也一定会在下一轮拿到。
+          if (url.searchParams.get('visible') !== '1' || pendingOpenSessionId === null || Date.now() - pendingOpenSessionAt > 10_000) {
+            pendingOpenSessionId = null
+            pendingOpenSessionWorkspace = ''
+            sendJson(res, 200, { id: null })
+            return
+          }
+          sendJson(res, 200, { id: pendingOpenSessionId, workspace: pendingOpenSessionWorkspace })
+          return
+        }
+        sendJson(res, 404, { error: 'not found' })
+      })().catch(() => {
+        if (!res.headersSent) sendJson(res, 500, { error: 'activity route failed' })
+        else res.end()
+      })
+    },
+  })
+  // 桌面宠物窗：页面本体 + 开关/状态。页面无敏感数据，浏览器直接取；状态接口只给应用内。
+  add({
+    kind: 'prefix',
+    path: PET_WINDOW_BASE,
+    handler: (req, res) => {
+      void (async () => {
+        const url = new URL(req.url ?? '/', 'http://localhost')
+        const path = url.pathname
+        if (req.method === 'GET' && path === `${PET_WINDOW_BASE}/page`) {
+          let html
+          try {
+            html = await readFile(join(PET_PAGE_DIR, 'index.html'))
+          } catch {
+            sendJson(res, 500, { error: 'pet window page missing' })
+            return
+          }
+          res.writeHead(200, {
+            'content-type': 'text/html; charset=utf-8',
+            'cache-control': 'no-store',
+            'x-content-type-options': 'nosniff',
+          })
+          res.end(html)
+          return
+        }
+        if (req.method === 'GET' && path === `${PET_WINDOW_BASE}/state`) {
+          if (!guarded(req, res)) return
+          sendJson(res, 200, { open: petWindowOpen(), petId: petWindowPetId, error: petWindowError, scale: await loadPetWindowScale() })
+          return
+        }
+        if (req.method === 'POST' && path === `${PET_WINDOW_BASE}/scale`) {
+          if (!guarded(req, res)) return
+          let payload
+          try { payload = await readJsonBody(req, 4096) } catch { payload = null }
+          const n = Number(payload?.scale)
+          if (!Number.isFinite(n)) {
+            sendJson(res, 400, { error: 'scale required' })
+            return
+          }
+          petWindowScale = clampPetScale(n)
+          sendJson(res, 200, { ok: true, scale: petWindowScale })
+          return
+        }
+        if (req.method === 'POST' && path === `${PET_WINDOW_BASE}/open`) {
+          if (!guarded(req, res)) return
+          let payload
+          try { payload = await readJsonBody(req, 4096) } catch { payload = null }
+          sendJson(res, 200, startPetWindow(ctx, payload?.pet))
+          return
+        }
+        if (req.method === 'POST' && path === `${PET_WINDOW_BASE}/close`) {
+          if (!guarded(req, res)) return
+          stopPetWindow()
+          sendJson(res, 200, { ok: true, open: false })
+          return
+        }
+        if (req.method === 'POST' && path === `${PET_WINDOW_BASE}/pet`) {
+          if (!guarded(req, res)) return
+          let payload
+          try { payload = await readJsonBody(req, 4096) } catch { payload = null }
+          if (typeof payload?.pet === 'string' && payload.pet !== '') petWindowPetId = payload.pet
+          sendJson(res, 200, { ok: true, petId: petWindowPetId })
+          return
+        }
+        sendJson(res, 404, { error: 'not found' })
+      })().catch(() => {
+        if (!res.headersSent) sendJson(res, 500, { error: 'pet window route failed' })
+        else res.end()
+      })
+    },
+  })
   // 增强提示词走独立前缀：webServer 的 prefix 路由只认注册的那一段路径，
   // 挂在 /pet 前缀下的话 /enhance/* 会落到宿主兜底（POST 直接 405）。
   add({
@@ -967,6 +1365,7 @@ export function apply(ctx) {
     // 冷扫描在启动后自动预热：首次打开概览卡就是缓存好的结果，不用等几十秒。
     setTimeout(() => { void usageHeatmap(ctx).catch(() => {}) }, 3000)
     return () => {
+      stopPetWindow()
       for (const dispose of disposers) {
         try { dispose?.() } catch { /* 已注销 */ }
       }

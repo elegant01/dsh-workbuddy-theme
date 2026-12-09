@@ -1752,6 +1752,25 @@ html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [class*="_copyButt
 .dsh-wb-row:not(.dsh-wb-row-stack) > :not(.dsh-wb-row-main) { flex: none; margin-left: auto; }
 .dsh-wb-row-label { font-size: 14px; line-height: 22px; color: var(--dsw-alias-label-primary); }
 .dsh-wb-row-desc { font-size: 12px; line-height: 20px; color: var(--dsw-alias-label-tertiary); }
+.dsh-wb-pet-scale {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+}
+.dsh-wb-pet-scale input[type="range"] {
+  width: 176px;
+  accent-color: var(--wb-control-on, #2fbf71);
+  cursor: pointer;
+}
+.dsh-wb-pet-scale-num {
+  min-width: 40px;
+  text-align: right;
+  font-size: 12px;
+  line-height: 20px;
+  color: var(--dsw-alias-label-secondary);
+  font-variant-numeric: tabular-nums;
+}
 .dsh-wb-segmented {
   display: inline-flex;
   flex: none;
@@ -2289,7 +2308,6 @@ html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch.is-hop {
   html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch:focus-visible { animation: none; }
 }
 html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch { display: block; }
-
 
 /* ============ 33. 模型品牌图标 ============
    DSH 模型菜单在名字 span 上带 data-provider-id / data-model-id（ModelSelect
@@ -4975,6 +4993,21 @@ html:not(:has([class*="composerHero"])) .dsh-wb-ov-entry { display: none; }
         )
       }
 
+      function PetScaleSlider(props) {
+        return h('div', { className: 'dsh-wb-pet-scale' },
+          h('input', {
+            type: 'range',
+            min: '75',
+            max: '150',
+            step: '5',
+            value: String(props.value),
+            'aria-label': '宠物大小',
+            onChange: (event) => props.onChange(Number(event.target.value)),
+          }),
+          h('span', { className: 'dsh-wb-pet-scale-num' }, props.value + '%'),
+        )
+      }
+
       function PreviewItem(props) {
         return h('div', { className: 'dsh-wb-preview-item' },
           h('div', { className: 'dsh-wb-preview-label' }, props.label),
@@ -5134,6 +5167,10 @@ html:not(:has([class*="composerHero"])) .dsh-wb-ov-entry { display: none; }
         const [bootSvgStatus, setBootSvgStatus] = React.useState('')
         const [turnModel, setTurnModel] = React.useState(turnModelEnabled)
         const [overview, setOverview] = React.useState(overviewEnabled)
+        const [petWindowOn, setPetWindowOn] = React.useState(petWindowEnabled)
+        const [petWinError, setPetWinError] = React.useState(petWindowErrorText)
+        const [petWinScale, setPetWinScale] = React.useState(100)
+        const scaleBusy = React.useRef(0)
         const [meta, setMeta] = React.useState(null)
         React.useEffect(() => {
           let live = true
@@ -5146,6 +5183,32 @@ html:not(:has([class*="composerHero"])) .dsh-wb-ov-entry { display: none; }
           gateListeners.add(fn)
           return () => { gateListeners.delete(fn) }
         }, [])
+        React.useEffect(() => {
+          const fn = () => {
+            setPetWindowOn(petWindowEnabled())
+            setPetWinError(petWindowErrorText)
+          }
+          gateListeners.add(fn)
+          return () => { gateListeners.delete(fn) }
+        }, [])
+        // 宠物窗开着时从宿主取当前缩放，滑块跟宠物窗保持一致（右键菜单调过也能同步回来）。
+        React.useEffect(() => {
+          if (!petWindowOn) return undefined
+          let live = true
+          const pull = () => {
+            fetch(`${PET_WINDOW_API}/state`, { headers: { 'x-dsh-workbuddy': 'dsh' }, cache: 'no-store' })
+              .then((response) => (response.ok ? response.json() : null))
+              .then((state) => {
+                if (!live || state === null || typeof state.scale !== 'number') return
+                if (Date.now() < scaleBusy.current) return
+                setPetWinScale(Math.round(state.scale * 100))
+              })
+              .catch(() => { /* 下一轮再试 */ })
+          }
+          pull()
+          const timer = setInterval(pull, 1500)
+          return () => { live = false; clearInterval(timer) }
+        }, [petWindowOn])
         const [enhanceOn, setEnhanceOn] = React.useState(enhanceEnabled)
         const [enhanceModel, setEnhanceModelState] = React.useState(enhanceModelChoice)
         const [enhanceStyle, setEnhanceStyleState] = React.useState(enhanceStyleChoice)
@@ -5187,6 +5250,7 @@ html:not(:has([class*="composerHero"])) .dsh-wb-ov-entry { display: none; }
           if (pet !== null && pet.id === id) return
           try { localStorage.setItem(PET_ID_KEY, id) } catch { /* 隐私模式写不了，忽略 */ }
           refreshPets()
+          void petWindowRequest('pet', { pet: id })
         }
         function pickSkin(id) {
           clearSkinPreview()
@@ -5623,6 +5687,32 @@ html:not(:has([class*="composerHero"])) .dsh-wb-ov-entry { display: none; }
             }),
           }),
           h(Row, {
+            label: '桌面宠物窗',
+            desc: '在应用外开一只独立透明置顶的宠物，可拖到窗口外。单击挥手、双击跳跃、拖动跑动、右键菜单；气泡只在右键「查看会话」且确有会话时出现。气泡右上角 × 关掉宠物窗后，这个开关会自动回到「关」。默认关。'
+              + (petWinError ? ' ⚠ ' + petWinError : ''),
+            control: h(Segmented, {
+              value: petWindowOn ? 'on' : 'off',
+              options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
+              onChange: (id) => {
+                const next = id === 'on'
+                writePetWindowEnabled(next)
+                setPetWindowOn(next)
+              },
+            }),
+          }),
+          petWindowOn ? h(Row, {
+            label: '宠物大小',
+            desc: '拖动滑块实时调整桌面宠物的大小（75%～150%）；在宠物上右键菜单也能调。',
+            control: h(PetScaleSlider, {
+              value: petWinScale,
+              onChange: (value) => {
+                scaleBusy.current = Date.now() + 700
+                setPetWinScale(value)
+                petWindowScaleRequest(value)
+              },
+            }),
+          }) : null,
+          h(Row, {
             label: '增强提示词',
             desc: '输入框发送钮左侧加魔法棒：点一下把草稿扩写成更完整的提示词，完成后可撤销，手改即失效；每次点击消耗所选模型额度。',
             control: h(Segmented, {
@@ -5768,6 +5858,7 @@ html:not(:has([class*="composerHero"])) .dsh-wb-ov-entry { display: none; }
                     }
                   } catch { /* 隐私模式写不了，忽略 */ }
                   try { ON_SWITCH.call(true) } catch { /* 宿主拒绝时保持现状 */ }
+                  void syncPetWindow()
                   setOn(true)
                   setBundledFont(bundledFontEnabled())
                   setFontStatus('')
@@ -5787,6 +5878,8 @@ html:not(:has([class*="composerHero"])) .dsh-wb-ov-entry { display: none; }
                   setBootSvgStatus('')
                   setTurnModel(turnModelEnabled())
                   setOverview(overviewEnabled())
+                  setPetWindowOn(petWindowEnabled())
+                  setPetWinError(petWindowErrorText)
                   setEnhanceOn(enhanceEnabled())
                   setEnhanceModelState(enhanceModelChoice())
                   setEnhanceStyleState(enhanceStyleChoice())
@@ -5825,7 +5918,7 @@ html:not(:has([class*="composerHero"])) .dsh-wb-ov-entry { display: none; }
                   }
                   const IMPORT_KEYS = [
                     'enabled', 'bundled-font', 'accent', 'density', 'skin', 'pet', 'pet-id',
-                    'codehl', 'motion', 'icons', 'surface', 'boot-splash', 'boot-svg', 'turnmodel', 'enhance', 'enhance-model', 'enhance-style', 'overview',
+                    'codehl', 'motion', 'icons', 'surface', 'boot-splash', 'boot-svg', 'turnmodel', 'enhance', 'enhance-model', 'enhance-style', 'overview', 'pet-window',
                   ]
                   let applied = 0
                   try {
@@ -5854,6 +5947,7 @@ html:not(:has([class*="composerHero"])) .dsh-wb-ov-entry { display: none; }
                     applyOverviewGate()
                     notifyGate()
                   } catch { /* 单个 gate 失败不影响其余 */ }
+                  void syncPetWindow()
                   try {
                     if (bundledFontEnabled()) installFontFace()
                     else removeFontFace()
@@ -5875,6 +5969,8 @@ html:not(:has([class*="composerHero"])) .dsh-wb-ov-entry { display: none; }
                   setBootSvgStatus('')
                   setTurnModel(turnModelEnabled())
                   setOverview(overviewEnabled())
+                  setPetWindowOn(petWindowEnabled())
+                  setPetWinError(petWindowErrorText)
                   setEnhanceOn(enhanceEnabled())
                   setEnhanceModelState(enhanceModelChoice())
                   setEnhanceStyleState(enhanceStyleChoice())
@@ -6141,6 +6237,178 @@ html:not(:has([class*="composerHero"])) .dsh-wb-ov-entry { display: none; }
     /** 宠物样式属于主题的一部分：主题总开关关闭时一并收起，避免只残留一只浮宠。 */
     function applyPetGate() {
       document.documentElement.setAttribute('data-dsh-wb-pet', isEnabled() && petEnabled() ? 'on' : 'off')
+    }
+
+    /** 桌面宠物窗：应用外独立透明置顶宠物（可拖出窗口），点气泡里的会话回主窗。
+     *  窗口由宿主拉起；主窗只负责开关、把当前宠物告诉窗口、轮询会话跳转队列。 */
+    const PET_WINDOW_SWITCH_KEY = 'dsh-workbuddy-theme:pet-window'
+    const PET_WINDOW_API = '/dsh-workbuddy-theme/deskpet'
+    const ACTIVITY_PENDING_API = '/dsh-workbuddy-theme/activity/pending'
+    let petWindowErrorText = ''
+    let pendingTimer = null
+    let pendingTick = 0
+    // 窗口右上角 × 会退出宠物进程；只有先见过「开着」才把开关翻回关，
+    // 避免拉起后那几秒 open=false 被误判。
+    let petWindowSeenOpen = false
+    let petWindowOpenedAt = 0
+    // 宿主才是窗口开关的真相：重启竞态里开关可能被误置成 0，宠物窗还活着也得继续接气泡跳转。
+    let petWindowOpenKnown = false
+    function petWindowEnabled() {
+      try { return localStorage.getItem(PET_WINDOW_SWITCH_KEY) === '1' } catch { return false }
+    }
+    function petWindowRequest(action, payload) {
+      return fetch(`${PET_WINDOW_API}/${action}`, {
+        method: 'POST',
+        headers: { 'x-dsh-workbuddy': 'dsh', 'content-type': 'application/json' },
+        body: JSON.stringify(payload || {}),
+        cache: 'no-store',
+      })
+        .then((response) => (response.ok ? response.json() : null))
+        .catch(() => null)
+    }
+    function currentPetId() {
+      return petInfo()
+        .then((info) => {
+          const pet = selectedPet(info)
+          return pet !== null ? pet.id : ''
+        })
+        .catch(() => '')
+    }
+    // 开关/主题切换可能连着触发；串行执行，避免 open 与 close 乱序留下幽灵窗口。
+    let petWindowQueue = Promise.resolve()
+    function syncPetWindow() {
+      petWindowQueue = petWindowQueue.then(applyPetWindowState, applyPetWindowState)
+      return petWindowQueue
+    }
+    function petWindowState() {
+      return fetch(`${PET_WINDOW_API}/state`, { headers: { 'x-dsh-workbuddy': 'dsh' }, cache: 'no-store' })
+        .then((response) => (response.ok ? response.json() : null))
+        .catch(() => null)
+    }
+    async function applyPetWindowState() {
+      if (!isEnabled()) {
+        petWindowSeenOpen = false
+        await petWindowRequest('close')
+        petWindowOpenKnown = false
+        return
+      }
+      if (!petWindowEnabled()) {
+        // 宿主说窗口还活着，就别按陈旧开关误杀：重启竞态会把开关置成 0。把开关修回开。
+        const state = await petWindowState()
+        if (state === null || state.open !== true) {
+          petWindowSeenOpen = false
+          await petWindowRequest('close')
+          petWindowOpenKnown = false
+          return
+        }
+        try { localStorage.setItem(PET_WINDOW_SWITCH_KEY, '1') } catch { /* 忽略 */ }
+        notifyGate()
+      }
+      const pet = await currentPetId()
+      const result = await petWindowRequest('open', { pet })
+      if (result === null) petWindowErrorText = '宠物窗接口未就绪：宿主端改动需重启 DSH 后生效。'
+      else if (result.ok === false) petWindowErrorText = String(result.error || '宠物窗启动失败')
+      else {
+        petWindowErrorText = ''
+        if (result.open === true) {
+          petWindowSeenOpen = true
+          petWindowOpenedAt = Date.now()
+          petWindowOpenKnown = true
+        }
+      }
+      notifyGate()
+    }
+    function writePetWindowEnabled(on) {
+      try { localStorage.setItem(PET_WINDOW_SWITCH_KEY, on ? '1' : '0') } catch { /* 隐私模式写不了，忽略 */ }
+      if (!on) petWindowSeenOpen = false
+      notifyGate()
+      void syncPetWindow()
+    }
+    let petWindowScaleTimer = null
+    function petWindowScaleRequest(percent) {
+      if (petWindowScaleTimer !== null) clearTimeout(petWindowScaleTimer)
+      petWindowScaleTimer = setTimeout(() => {
+        petWindowScaleTimer = null
+        fetch(`${PET_WINDOW_API}/scale`, {
+          method: 'POST',
+          headers: { 'x-dsh-workbuddy': 'dsh', 'content-type': 'application/json' },
+          body: JSON.stringify({ scale: percent / 100 }),
+          cache: 'no-store',
+        })
+          .catch(() => { /* 宿主未就绪时下一轮再试 */ })
+      }, 60)
+    }
+    function watchPendingSessions() {
+      if (pendingTimer !== null) clearInterval(pendingTimer)
+      pendingTimer = setInterval(() => {
+        if (!isEnabled()) return
+        pendingTick += 1
+        const pollPending = () => {
+          // 宿主说窗口开着也算在用：重启竞态会把开关误置成 0，但宠物窗还活着。
+          if (!petWindowEnabled() && !petWindowOpenKnown) return
+          // 隐藏页也跑着同一份客户端，会抢先把队列吃掉再切到自己看不见的页面。
+          // 只让「最近获得过焦点」的页面领任务：隐藏页拿不到焦点，点气泡时会先把 DSH 抢到前台。
+          if (Date.now() - lastFocusAt > 30000) return
+          fetch(ACTIVITY_PENDING_API + '?visible=1', { headers: { 'x-dsh-workbuddy': 'dsh' }, cache: 'no-store' })
+            .then((response) => (response.ok ? response.json() : null))
+            .then((info) => {
+              if (info === null || typeof info.id !== 'string' || info.id === '') return
+              // 宿主会对多个页面重复投递同一 id：同一页只执行一次，避免重复打开。
+              if (info.id === lastPendingOpen.id && Date.now() - lastPendingOpen.at < 12_000) return
+              lastPendingOpen = { id: info.id, at: Date.now() }
+              openChatSession(info.id, typeof info.workspace === 'string' ? info.workspace : '')
+            })
+            .catch(() => { /* 偶发失败下一轮再试 */ })
+        }
+        if (pendingTick % 3 !== 1) {
+          pollPending()
+          return
+        }
+        petWindowState()
+          .then((state) => {
+            if (state === null) return
+            if (state.open === true) {
+              petWindowOpenKnown = true
+              pollPending()
+              return
+            }
+            petWindowOpenKnown = false
+            if (!petWindowSeenOpen) return
+            // 拉起后十几秒内退出多半是重启竞态（旧宠物进程还占着配置目录），别把开关误关。
+            if (Date.now() - petWindowOpenedAt < 15_000) return
+            petWindowSeenOpen = false
+            try { localStorage.setItem(PET_WINDOW_SWITCH_KEY, '0') } catch { /* 忽略 */ }
+            notifyGate()
+          })
+          .catch(() => { /* 忽略 */ })
+      }, 600)
+    }
+    // openSession 只切主视图，不展开侧栏树；分组被手动折叠过时宿主不会自动展开。
+    // 等渲染完找不到会话行，就按工作区名把折叠的分组头点开。
+    function revealSessionInTree(sessionId, workspaceHint) {
+      if (workspaceHint === '') return
+      setTimeout(() => {
+        try {
+          if (document.querySelector(`[data-row-key="session:${sessionId}"]`) !== null) return
+          const folded = [...document.querySelectorAll('[data-row-key^="workspace:"][aria-expanded="false"]')]
+          const texts = folded.map((row) => row.textContent.trim())
+          const exact = texts.indexOf(workspaceHint)
+          const prefix = texts.findIndex((t) => t.startsWith(workspaceHint))
+          const target = folded[exact !== -1 ? exact : prefix]
+          if (target !== undefined) target.click()
+        } catch { /* 树结构随宿主版本变化时放弃展开 */ }
+      }, 250)
+    }
+    function openChatSession(sessionId, workspaceHint) {
+      try {
+        const uiWorkspace = HOST_CTX?.get?.('uiWorkspace')
+        if (uiWorkspace !== null && uiWorkspace !== undefined && typeof uiWorkspace.openSession === 'function') {
+          uiWorkspace.openSession(sessionId)
+          revealSessionInTree(sessionId, workspaceHint)
+          return true
+        }
+      } catch { /* 宿主还没提供导航服务时落回失败提示 */ }
+      return false
     }
 
     /** 插件元信息：版本号与仓库地址由宿主读 package.json 提供，设置页页脚展示。 */
@@ -6753,6 +7021,8 @@ html:not(:has([class*="composerHero"])) .dsh-wb-ov-entry { display: none; }
     /** 宿主客户端 ctx：错误通知要借 conversation.input.for(actx).notify()，
      *  和 /commands 的提示走同一条通道（输入卡旁浮出，不依赖 hover）。 */
     let HOST_CTX = null
+    let lastFocusAt = 0
+    let lastPendingOpen = { id: '', at: 0 }
     function notifyEnhanceError(sessionId, message) {
       try {
         const sessions = HOST_CTX?.get?.('sessions')
@@ -7235,6 +7505,10 @@ html:not(:has([class*="composerHero"])) .dsh-wb-ov-entry { display: none; }
     function apply(ctx) {
       teardown()
       HOST_CTX = ctx
+      try {
+        lastFocusAt = document.hasFocus() ? Date.now() : lastFocusAt
+        window.addEventListener('focus', () => { lastFocusAt = Date.now() })
+      } catch { /* 忽略 */ }
 
       // 3'. 常驻小部件层：不随主题开关装卸（见 WIDGET_CSS 顶部说明）。
       track(installWidgetStyle())
@@ -7278,6 +7552,7 @@ html:not(:has([class*="composerHero"])) .dsh-wb-ov-entry { display: none; }
           applyDividerGate()
           applyOverviewGate()
           notifyGate()
+          void syncPetWindow()
         })
       }
 
@@ -7346,6 +7621,8 @@ html:not(:has([class*="composerHero"])) .dsh-wb-ov-entry { display: none; }
       applyDividerGate()
       applyOverviewGate()
       applyTheme()
+      watchPendingSessions()
+      void syncPetWindow()
       track(installPetHooks())
       track(installTerminalCopyHooks())
       track(installSearchHooks())

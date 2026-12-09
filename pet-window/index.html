@@ -1,0 +1,605 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>WorkBuddy 宠物</title>
+<style>
+  :root {
+    --pet: 120px;
+    --pet-h: 130px; /* 120 * 208 / 192，与 Codex 8 列精灵格一致 */
+    --rows: 9;
+    --card: #ffffff;
+    --text: #1f2329;
+    --muted: #6b7280;
+    --line: rgba(15, 23, 42, .14);
+    --chip: rgba(15, 23, 42, .06);
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%; overflow: hidden; background: transparent;
+    font: 12px/1.45 "Segoe UI", system-ui, -apple-system, sans-serif;
+    color: var(--text);
+    -webkit-user-select: none; user-select: none;
+  }
+  #stage { position: fixed; inset: 0; }
+
+  /* ---- 宠物本体：固定在窗口右下角，窗口留出动作余量，透明区点击穿透 ---- */
+  #pet {
+    position: absolute; right: 10px; bottom: 10px;
+    width: var(--pet); height: var(--pet-h);
+    cursor: grab; touch-action: none;
+    filter: drop-shadow(0 3px 4px rgba(0, 0, 0, .18));
+    transform-origin: 50% 100%;
+  }
+  #pet.dragging { cursor: grabbing; }
+  #sprite {
+    position: absolute; inset: 0;
+    background-repeat: no-repeat;
+    background-size: calc(var(--pet) * 8) calc(var(--pet-h) * var(--rows));
+    background-position: 0 0;
+  }
+  #sprite.pose-rest { background-position: 0 0; }
+  #sprite.breathe { animation: frame-idle 1.16s steps(6, end) 1; }
+  #sprite.pose-running { animation: frame-run .72s steps(6, end) infinite; }
+  #sprite.pose-waiting { animation: frame-wait 1s steps(6, end) infinite; }
+  #sprite.pose-failed { animation: frame-fail .88s steps(8, end) infinite; }
+  @keyframes frame-idle { from { background-position: 0 0; } to { background-position: calc(var(--pet) * -6) 0; } }
+  @keyframes frame-run { from { background-position: 0 calc(var(--pet-h) * -7); } to { background-position: calc(var(--pet) * -6) calc(var(--pet-h) * -7); } }
+  @keyframes frame-wait { from { background-position: 0 calc(var(--pet-h) * -6); } to { background-position: calc(var(--pet) * -6) calc(var(--pet-h) * -6); } }
+  @keyframes frame-fail { from { background-position: 0 calc(var(--pet-h) * -5); } to { background-position: calc(var(--pet) * -8) calc(var(--pet-h) * -5); } }
+
+  /* 交互动作：与 codex-pet 一致——单击挥手、双击跳跃、拖动跑动（右跑 row1 / 左跑 row2） */
+  #sprite.wave { animation: frame-wave .58s steps(4, end) 1; }
+  #sprite.hop { animation: frame-hop .72s steps(5, end) 1; }
+  #sprite.drag-run-right { animation: frame-run-right .96s steps(8, end) infinite; }
+  #sprite.drag-run-left { animation: frame-run-left .96s steps(8, end) infinite; }
+  @keyframes frame-wave { from { background-position: 0 calc(var(--pet-h) * -3); } to { background-position: calc(var(--pet) * -4) calc(var(--pet-h) * -3); } }
+  @keyframes frame-hop { from { background-position: 0 calc(var(--pet-h) * -4); } to { background-position: calc(var(--pet) * -5) calc(var(--pet-h) * -4); } }
+  @keyframes frame-run-right { from { background-position: 0 calc(var(--pet-h) * -1); } to { background-position: calc(var(--pet) * -8) calc(var(--pet-h) * -1); } }
+  @keyframes frame-run-left { from { background-position: 0 calc(var(--pet-h) * -2); } to { background-position: calc(var(--pet) * -8) calc(var(--pet-h) * -2); } }
+
+  /* ---- 会话气泡：codex-pet 托盘风格，只在气泡窗里显示 ---- */
+  #bubble {
+    position: absolute; right: 12px; bottom: calc(var(--pet-h) + 24px);
+    width: 332px;
+    max-height: 500px;
+    display: none; flex-direction: column; padding: 6px;
+    overflow: auto; scrollbar-width: none;
+  }
+  #bubble::-webkit-scrollbar { display: none; }
+  body.mode-bubble #bubble {
+    display: flex;
+    top: 12px; left: 12px; right: 12px; bottom: auto;
+    width: auto; max-height: 620px;
+  }
+  body.mode-bubble #pet { display: none; }
+  #activity { display: none; }
+  body.mode-activity #activity {
+    display: flex; align-items: center; gap: 7px;
+    margin: 6px; padding: 0 10px; height: 34px;
+    background: #fff; border: 1px solid var(--line); border-radius: 12px;
+    box-shadow: 0 6px 18px rgba(15, 23, 42, .18);
+    cursor: pointer;
+  }
+  body.mode-activity #pet, body.mode-activity #bubble { display: none; }
+  .act-dot {
+    width: 7px; height: 7px; border-radius: 50%; flex: none;
+    background: #2fbf71; box-shadow: 0 0 0 3px rgba(47, 191, 113, .16);
+  }
+  .st-failed .act-dot { background: #d92d20; box-shadow: 0 0 0 3px rgba(217, 45, 32, .15); }
+  .st-interrupted .act-dot { background: #d97706; box-shadow: 0 0 0 3px rgba(217, 119, 6, .15); }
+  .act-state { flex: none; font-size: 10px; color: var(--muted); }
+  .act-title { min-width: 0; font-size: 11px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 24px; padding: 0 3px 3px; }
+  .head-left { display: flex; align-items: center; gap: 4px; }
+  .toggle {
+    display: inline-flex; align-items: center; gap: 6px;
+    border: 0; padding: 3px 5px; background: transparent;
+    color: var(--muted); font: inherit; font-size: 11px; cursor: pointer;
+  }
+  .toggle:hover { color: var(--text); }
+  .count { font-size: 10px; }
+  .toggle svg { width: 12px; height: 12px; opacity: .65; transition: transform 120ms ease; }
+  .toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+  .icon-btn {
+    display: flex; align-items: center; justify-content: center;
+    width: 24px; height: 24px; padding: 0; border: 0; border-radius: 7px;
+    background: transparent; color: var(--muted); cursor: pointer;
+  }
+  .icon-btn:hover { background: var(--chip); color: var(--text); }
+  .icon-btn svg { width: 13px; height: 13px; }
+  .list { display: flex; flex-direction: column; min-height: 0; }
+  .item { position: relative; margin: 5px 0 10px; }
+  .item:last-child { margin-bottom: 0; }
+  .card {
+    display: flex; align-items: center; gap: 5px; min-height: 54px;
+    padding: 7px 10px 7px 19px; border-radius: 28px;
+    border: 1px solid var(--line);
+    background: linear-gradient(180deg, rgba(255, 255, 255, .9), rgba(255, 255, 255, .98)), var(--card);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .8), 0 6px 18px rgba(15, 23, 42, .18);
+  }
+  .open {
+    display: block; flex: 1; min-width: 0; padding: 0; border: 0;
+    background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;
+  }
+  .title { display: block; font-size: 12px; font-weight: 600; line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .detail { display: block; margin-top: 1px; font-size: 11px; line-height: 1.4; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .actions { display: flex; align-items: center; flex-shrink: 0; gap: 6px; }
+  .action {
+    display: flex; align-items: center; justify-content: center;
+    width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%;
+    background: var(--chip); color: var(--muted); cursor: pointer;
+  }
+  .action:hover { background: rgba(15, 23, 42, .14); color: var(--text); }
+  .action svg { width: 15px; height: 15px; }
+  .dismiss {
+    position: absolute; z-index: 1; left: -3px; top: -3px;
+    display: flex; align-items: center; justify-content: center;
+    width: 19px; height: 19px; padding: 0;
+    border: 1px solid rgba(15, 23, 42, .22); border-radius: 50%;
+    background: #fff; color: var(--muted); cursor: pointer;
+  }
+  .dismiss svg { width: 10px; height: 10px; }
+  .dismiss:hover { color: var(--text); background: #f3f4f6; }
+  .more { align-self: flex-start; border: 0; padding: 4px 6px; background: transparent; color: var(--muted); font: inherit; font-size: 11px; cursor: pointer; }
+  .more:hover { color: var(--text); }
+  .empty {
+    margin: 4px; padding: 12px; border-radius: 16px;
+    background: rgba(255, 255, 255, .96); border: 1px solid var(--line);
+    color: var(--muted); font-size: 11px; line-height: 18px;
+    box-shadow: 0 6px 18px rgba(15, 23, 42, .14);
+  }
+  .empty.error { color: #d92d20; }
+
+</style>
+</head>
+<body>
+  <div id="stage">
+    <div id="bubble" role="dialog" aria-label="最近会话"></div>
+    <div id="activity" role="status"></div>
+    <div id="pet" title="拖动移动；单击挥手；双击跳跃；右键菜单">
+      <div id="sprite" class="pose-rest"></div>
+    </div>
+  </div>
+<script>
+(() => {
+  const params = new URLSearchParams(location.search)
+  const rawMode = params.get('mode')
+  const mode = rawMode === 'bubble' ? 'bubble' : rawMode === 'activity' ? 'activity' : 'pet'
+  document.body.classList.add('mode-' + mode)
+
+  const API = {
+    state: '/dsh-workbuddy-theme/activity/state',
+    openSession: '/dsh-workbuddy-theme/activity/open-session',
+    pets: '/dsh-workbuddy-theme/pet/state',
+    winState: '/dsh-workbuddy-theme/deskpet/state',
+    scale: '/dsh-workbuddy-theme/deskpet/scale',
+  }
+  const HEADERS = { 'x-dsh-workbuddy': 'dsh' }
+  const bubble = document.getElementById('bubble')
+  const activityEl = document.getElementById('activity')
+  const pet = document.getElementById('pet')
+  const sprite = document.getElementById('sprite')
+
+  let petId = params.get('pet') || ''
+  let sessions = []
+  let dismissed = new Set()
+  let listExpanded = false
+  let loading = false
+  let errorText = ''
+  let scale = 1
+  let actionTimer = null
+  let sizeTimer = null
+  let actSizeTimer = null
+  let dragging = false
+  let moved = false
+  let startX = 0
+  let startY = 0
+  const SCALE_MIN = 0.75
+  const SCALE_MAX = 1.5
+
+  const icons = {
+    chevron: '<svg viewBox="0 0 16 16" fill="none"><path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    refresh: '<svg viewBox="0 0 16 16" fill="none"><path d="M13 8a5 5 0 1 1-1.6-3.7M13 2.5V6h-3.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    open: '<svg viewBox="0 0 16 16" fill="none"><path d="M5 11l6-6M6 5h5v5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    cross: '<svg viewBox="0 0 16 16" fill="none"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>',
+    close: '<svg viewBox="0 0 16 16" fill="none"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
+  }
+
+  async function getJson(url, options) {
+    const response = await fetch(url, { cache: 'no-store', headers: HEADERS, ...(options || {}) })
+    if (!response.ok) throw new Error('HTTP ' + response.status)
+    return response.json()
+  }
+
+  function statusLabel(status) {
+    if (status === 'running') return '正在工作'
+    if (status === 'completed') return '已完成'
+    if (status === 'failed') return '失败'
+    if (status === 'interrupted') return '已中断'
+    return '空闲'
+  }
+
+  function activeSession() {
+    return sessions.find((s) => s.status === 'running')
+      || sessions.find((s) => s.status === 'interrupted')
+      || sessions.find((s) => s.status === 'failed')
+      || null
+  }
+
+  function stateLabel(status) {
+    if (status === 'running') return '正在工作'
+    if (status === 'interrupted') return '已中断'
+    if (status === 'failed') return '失败'
+    return '空闲'
+  }
+
+  // 姿态只看「正在发生的事」：最近一条会话还在跑/等你/刚失败才动，
+  // 其余时间安静待着（旧逻辑只要历史里有一条 completed 就一直循环翻页动作）。
+  // 活动接口对停写的日志 30 分钟内仍报 running（强退会话会假跑），宠物这边收紧到 2 分钟内有写入才算真在跑。
+  function poseClass() {
+    if (sessions.some((s) => s.status === 'running' && Date.now() - s.updatedAt < 2 * 60_000)) return 'pose-running'
+    const latest = sessions.length > 0 ? sessions[0] : null
+    if (latest !== null && Date.now() - latest.updatedAt < 5 * 60_000) {
+      if (latest.status === 'interrupted') return 'pose-waiting'
+      if (latest.status === 'failed') return 'pose-failed'
+    }
+    return 'pose-rest'
+  }
+
+  function applyPose() {
+    const extras = sprite.className.split(' ').filter((c) => c === 'wave' || c === 'hop' || c === 'breathe' || c === 'drag-run-left' || c === 'drag-run-right')
+    sprite.className = [poseClass(), ...extras].join(' ')
+  }
+
+  // 安静时不动，隔 14~20 秒随机轻轻呼吸一次（原样播一轮待机帧），让它还活着但不吵。
+  function startBreatheLoop() {
+    const tick = () => {
+      setTimeout(() => {
+        if (!dragging && poseClass() === 'pose-rest'
+          && !sprite.classList.contains('wave') && !sprite.classList.contains('hop') && !sprite.classList.contains('breathe')) {
+          sprite.classList.add('breathe')
+          setTimeout(() => sprite.classList.remove('breathe'), 1250)
+        }
+        tick()
+      }, 14_000 + Math.random() * 6_000)
+    }
+    tick()
+  }
+
+  function applyScale(next, notify) {
+    const n = Number(next)
+    const value = Number.isFinite(n) ? Math.max(SCALE_MIN, Math.min(SCALE_MAX, n)) : 1
+    scale = value
+    document.documentElement.style.setProperty('--pet', Math.round(120 * value) + 'px')
+    document.documentElement.style.setProperty('--pet-h', Math.round(130 * value) + 'px')
+    if (notify && window.wbPet) {
+      window.wbPet.setScale(value)
+      void fetch(API.scale, {
+        method: 'POST',
+        headers: { ...HEADERS, 'content-type': 'application/json' },
+        body: JSON.stringify({ scale: value }),
+      }).catch(() => {})
+    }
+  }
+
+  function playAction(name) {
+    sprite.classList.remove('wave', 'hop')
+    void sprite.offsetWidth
+    sprite.classList.add(name)
+    clearTimeout(actionTimer)
+    actionTimer = setTimeout(() => sprite.classList.remove('wave', 'hop'), name === 'hop' ? 760 : 620)
+  }
+
+  function setRunning(on, left) {
+    sprite.classList.toggle('drag-run-right', on === true && left !== true)
+    sprite.classList.toggle('drag-run-left', on === true && left === true)
+  }
+
+  function escapeHtml(text) {
+    return String(text).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]))
+  }
+
+  function renderBubble() {
+    if (mode !== 'bubble') return
+    const visible = sessions.filter((item) => !dismissed.has(item.id))
+    const shown = listExpanded ? visible : visible.slice(0, 1)
+    const parts = []
+    if (visible.length > 1) {
+      parts.push('<div class="head"><div class="head-left">' +
+        '<button type="button" class="toggle" data-act="toggle" aria-expanded="' + (listExpanded ? 'true' : 'false') + '">' +
+        '<span>会话</span><span class="count">' + visible.length + '</span>' + icons.chevron + '</button></div>' +
+        '<div class="head-left">' +
+        '<button type="button" class="icon-btn" data-act="refresh" title="刷新" aria-label="刷新">' + icons.refresh + '</button>' +
+        '<button type="button" class="icon-btn" data-act="close" title="收起气泡" aria-label="收起气泡">' + icons.close + '</button>' +
+        '</div></div>')
+    } else {
+      parts.push('<div class="head"><div class="head-left"></div><div class="head-left">' +
+        '<button type="button" class="icon-btn" data-act="refresh" title="刷新" aria-label="刷新">' + icons.refresh + '</button>' +
+        '<button type="button" class="icon-btn" data-act="close" title="收起气泡" aria-label="收起气泡">' + icons.close + '</button>' +
+        '</div></div>')
+    }
+    if (errorText) {
+      parts.push('<div class="empty error">' + escapeHtml(errorText) + '</div>')
+    }
+    if (loading && visible.length === 0 && !errorText) {
+      parts.push('<div class="empty">正在读取会话…</div>')
+    } else if (visible.length === 0 && errorText === '') {
+      parts.push('<div class="empty">' + (sessions.length > 0 ? '已关闭本轮提醒，刷新可重新显示。' : '最近没有会话。发一条消息后，这里会显示运行状态。') + '</div>')
+    }
+    parts.push('<div class="list">')
+    for (const item of shown) {
+      const line = item.detail ? statusLabel(item.status) + ' · ' + item.detail : statusLabel(item.status)
+      parts.push('<div class="item" data-id="' + escapeHtml(item.id) + '">' +
+        '<button type="button" class="dismiss" data-act="dismiss" title="关闭本轮提醒" aria-label="关闭本轮提醒">' + icons.cross + '</button>' +
+        '<div class="card">' +
+        '<button type="button" class="open" data-act="open" title="' + escapeHtml(item.title + ' · ' + (item.workspace || '未知工作区')) + '">' +
+        '<span class="title">' + escapeHtml(item.title) + '</span>' +
+        '<span class="detail">' + escapeHtml(line) + '</span></button>' +
+        '<div class="actions"><button type="button" class="action" data-act="open" title="打开会话" aria-label="打开会话">' + icons.open + '</button></div>' +
+        '</div></div>')
+    }
+    parts.push('</div>')
+    if (!listExpanded && visible.length > 1) {
+      parts.push('<button type="button" class="more" data-act="expand-list">还有 ' + (visible.length - 1) + ' 个会话</button>')
+    }
+    bubble.innerHTML = parts.join('')
+    scheduleBubbleSize()
+  }
+
+  function renderActivity() {
+    if (mode !== 'activity' || !window.wbPet) return
+    const s = activeSession()
+    if (!s) { window.wbPet.activityHide(); return }
+    activityEl.className = 'st-' + s.status
+    activityEl.innerHTML = '<span class="act-dot"></span>' +
+      '<span class="act-state">' + escapeHtml(stateLabel(s.status)) + '</span>' +
+      '<span class="act-title">' + escapeHtml(s.title) + '</span>'
+    if (actSizeTimer !== null) clearTimeout(actSizeTimer)
+    actSizeTimer = setTimeout(() => {
+      actSizeTimer = null
+      const rect = activityEl.getBoundingClientRect()
+      window.wbPet.activitySize(Math.ceil(rect.height + 12))
+    }, 30)
+  }
+
+  function syncActivityVisibility() {
+    if (mode !== 'pet' || !window.wbPet) return
+    if (activeSession()) window.wbPet.activityShow()
+    else window.wbPet.activityHide()
+  }
+
+  function scheduleBubbleSize() {
+    if (mode !== 'bubble' || !window.wbPet) return
+    if (sizeTimer !== null) clearTimeout(sizeTimer)
+    sizeTimer = setTimeout(() => {
+      sizeTimer = null
+      const rect = bubble.getBoundingClientRect()
+      window.wbPet.bubbleSize(Math.ceil(rect.height + 24))
+    }, 40)
+  }
+
+  async function loadActivity(force) {
+    loading = true
+    renderBubble()
+    try {
+      const state = await getJson(API.state + (force ? '?t=' + Date.now() : ''))
+      sessions = Array.isArray(state.sessions) ? state.sessions : []
+      errorText = ''
+    } catch (error) {
+      errorText = '活动接口未就绪：宿主端需要重启后生效。'
+    } finally {
+      loading = false
+      if (mode === 'bubble') {
+        const visible = sessions.filter((item) => !dismissed.has(item.id))
+        // 没有会话就不该有气泡：直接收起，不显示空卡片。
+        if (errorText === '' && visible.length === 0) {
+          if (window.wbPet) window.wbPet.closeBubble()
+          return
+        }
+        renderBubble()
+      } else if (mode === 'activity') {
+        renderActivity()
+      } else {
+        applyPose()
+        syncActivityVisibility()
+      }
+    }
+  }
+
+  async function openSession(item) {
+    // 先把 DSH 抢回前台：client 只领「30 秒内有过焦点」的页面的任务，
+    // 焦点先行能让下一轮轮询立刻领走，点下去主窗马上响应。
+    if (window.wbPet && window.wbPet.focusMain) window.wbPet.focusMain()
+    try {
+      await getJson(API.openSession, {
+        method: 'POST',
+        headers: { ...HEADERS, 'content-type': 'application/json' },
+        // 带上工作区名：主窗切过去后要靠它把折叠的侧栏分组点开。
+        body: JSON.stringify({ id: item.id, workspace: item.workspace || '' }),
+      })
+      if (mode === 'bubble') {
+        if (window.wbPet) window.wbPet.closeBubble()
+      } else if (mode === 'pet') {
+        playAction('wave')
+      }
+    } catch {
+      errorText = '打不开会话：主应用未连接。'
+      renderBubble()
+    }
+  }
+
+  function bindBubble() {
+    bubble.addEventListener('click', (event) => {
+      const target = event.target.closest('[data-act]')
+      if (!target) return
+      const act = target.dataset.act
+      if (act === 'toggle' || act === 'expand-list') {
+        listExpanded = act === 'expand-list' ? true : !listExpanded
+        renderBubble()
+        return
+      }
+      if (act === 'refresh') {
+        loadActivity(true)
+        return
+      }
+      if (act === 'close') {
+        if (window.wbPet) window.wbPet.closeBubble()
+        return
+      }
+      const itemEl = target.closest('.item')
+      const id = itemEl && itemEl.dataset.id
+      const item = sessions.find((s) => s.id === id)
+      if (!item) return
+      if (act === 'dismiss') {
+        dismissed.add(id)
+        renderBubble()
+      } else if (act === 'open') {
+        void openSession(item)
+      }
+    })
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && window.wbPet) window.wbPet.closeBubble()
+    })
+  }
+
+  function bindPet() {
+    pet.addEventListener('pointerdown', (event) => {
+      if (event.button !== 0) return
+      startX = event.screenX
+      startY = event.screenY
+      moved = false
+      dragging = true
+      pet.classList.add('dragging')
+      try { pet.setPointerCapture(event.pointerId) } catch { /* 合成事件没有活跃指针 */ }
+    })
+    pet.addEventListener('pointermove', (event) => {
+      if (!dragging) return
+      const dx = event.screenX - startX
+      const dy = event.screenY - startY
+      if (!moved && Math.abs(dx) + Math.abs(dy) > 4) {
+        moved = true
+        if (window.wbPet) window.wbPet.dragBegin()
+      }
+      if (moved) {
+        setRunning(true, event.screenX < startX)
+        if (window.wbPet) window.wbPet.dragBy(dx, dy)
+      }
+    })
+    pet.addEventListener('pointerup', (event) => {
+      if (!dragging) return
+      dragging = false
+      pet.classList.remove('dragging')
+      setRunning(false, false)
+      if (moved) {
+        if (window.wbPet) window.wbPet.dragEnd()
+      } else {
+        playAction('wave')
+      }
+      try { pet.releasePointerCapture(event.pointerId) } catch { /* 已释放 */ }
+    })
+    pet.addEventListener('pointercancel', () => {
+      dragging = false
+      pet.classList.remove('dragging')
+      setRunning(false, false)
+      if (window.wbPet) window.wbPet.dragEnd()
+    })
+    pet.addEventListener('dblclick', (event) => {
+      event.preventDefault()
+      playAction('hop')
+    })
+    pet.addEventListener('mouseenter', () => {
+      if (!dragging && poseClass() === 'pose-rest') playAction('wave')
+    })
+    document.addEventListener('contextmenu', (event) => {
+      event.preventDefault()
+      if (window.wbPet) window.wbPet.menu({ scale, sessions: sessions.length })
+    })
+    if (window.wbPet && window.wbPet.onCommand) {
+      window.wbPet.onCommand((action, value) => {
+        if (action === 'scaled') applyScale(value, false)
+      })
+    }
+  }
+
+  async function loadPet() {
+    try {
+      const state = await getJson(API.pets)
+      const list = Array.isArray(state.pets) ? state.pets : []
+      if (!petId) {
+        try {
+          const winState = await getJson(API.winState)
+          if (winState && winState.petId) petId = winState.petId
+        } catch { /* 宿主旧版无此接口 */ }
+      }
+      if (!petId && list.length > 0) petId = list[0].id
+      const info = list.find((p) => p.id === petId) || list[0]
+      if (!info) return
+      petId = info.id
+      document.documentElement.style.setProperty('--rows', String(info.version >= 2 ? 11 : 9))
+      sprite.style.backgroundImage = 'url("' + info.url + '")'
+      applyPose()
+    } catch { /* 下一轮心跳再试 */ }
+  }
+
+  async function syncScale() {
+    try {
+      const st = await getJson(API.winState)
+      if (st && typeof st.scale === 'number' && Math.abs(st.scale - scale) >= 0.004) {
+        applyScale(st.scale, false)
+        if (window.wbPet) window.wbPet.setScale(st.scale)
+      }
+    } catch { /* 宿主未就绪 */ }
+  }
+
+  if (mode === 'bubble') {
+    bindBubble()
+    if (window.wbPet && window.wbPet.onCommand) {
+      window.wbPet.onCommand((action) => {
+        if (action === 'refresh') loadActivity(true)
+      })
+    }
+    loadActivity(false)
+    setInterval(() => loadActivity(false), 15000)
+  } else if (mode === 'activity') {
+    activityEl.addEventListener('click', () => {
+      const s = activeSession()
+      if (s) void openSession(s)
+    })
+    if (window.wbPet && window.wbPet.onCommand) {
+      window.wbPet.onCommand((action) => {
+        if (action === 'refresh') loadActivity(true)
+      })
+    }
+    loadActivity(false)
+    setInterval(() => loadActivity(false), 5000)
+  } else {
+    bindPet()
+    startBreatheLoop()
+    applyScale(window.wbPet?.initialScale || 1, false)
+    loadPet()
+    loadActivity(false)
+    syncScale()
+    setInterval(syncScale, 300)
+    setInterval(() => loadActivity(false), 5000)
+    // 探活：宿主被强杀时 exit 钩子不执行，窗口会成孤儿。连续三轮连不上就自己退出。
+    let heartbeatFails = 0
+    setInterval(async () => {
+      let winState = null
+      try { winState = await getJson(API.winState) } catch { /* 下一轮再试 */ }
+      if (winState === null) {
+        heartbeatFails += 1
+        if (heartbeatFails >= 3 && window.wbPet) window.wbPet.quit()
+        return
+      }
+      heartbeatFails = 0
+      if (typeof winState.petId === 'string' && winState.petId !== '') petId = winState.petId
+      loadPet()
+      loadActivity(false)
+    }, 15000)
+    window.addEventListener('focus', () => { loadActivity(false) })
+  }
+})()
+</script>
+</body>
+</html>
