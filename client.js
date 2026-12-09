@@ -1760,8 +1760,26 @@ html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [class*="_copyButt
 }
 .dsh-wb-pet-scale input[type="range"] {
   width: 176px;
-  accent-color: var(--wb-control-on, #2fbf71);
+  height: 20px;
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent;
   cursor: pointer;
+}
+.dsh-wb-pet-scale input[type="range"]::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--dsw-alias-fill-secondary, rgba(15, 23, 42, .14));
+}
+.dsh-wb-pet-scale input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: var(--wb-control-on, #2fbf71);
+  border: 2px solid #fff;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, .25);
 }
 .dsh-wb-pet-scale-num {
   min-width: 40px;
@@ -2090,6 +2108,19 @@ html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [class*="_copyButt
 }
 .dsh-wb-pet-name { font-size: 13px; line-height: 20px; color: var(--dsw-alias-label-primary); }
 .dsh-wb-pet-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.dsh-wb-pet-open {
+  flex: none;
+  border: 1px solid var(--dsw-alias-border-secondary, rgba(15, 23, 42, .18));
+  border-radius: 8px;
+  padding: 4px 10px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 12px;
+  line-height: 18px;
+  cursor: pointer;
+}
+.dsh-wb-pet-open:hover { color: var(--dsw-alias-label-primary); background: var(--dsw-alias-fill-secondary, rgba(15, 23, 42, .06)); }
 .dsh-wb-pet-list { display: flex; flex-wrap: wrap; gap: 8px; }
 .dsh-wb-pet-option {
   display: inline-flex;
@@ -5252,6 +5283,17 @@ html:not(:has([class*="composerHero"])) .dsh-wb-ov-entry { display: none; }
           refreshPets()
           void petWindowRequest('pet', { pet: id })
         }
+        function openPetDir(event) {
+          const btn = event.currentTarget
+          fetch('/dsh-workbuddy-theme/pet/open-dir', { method: 'POST', headers: { 'x-dsh-workbuddy': 'dsh' } })
+            .then((r) => r.json())
+            .then((info) => {
+              if (info === null || info.ok !== true) throw new Error(info?.error ?? '打开失败')
+              btn.textContent = '已打开'
+            })
+            .catch(() => { btn.textContent = '打开失败' })
+            .finally(() => { setTimeout(() => { btn.textContent = '打开宠物目录' }, 1600) })
+        }
         function pickSkin(id) {
           clearSkinPreview()
           writeSkin(id)
@@ -5688,7 +5730,7 @@ html:not(:has([class*="composerHero"])) .dsh-wb-ov-entry { display: none; }
           }),
           h(Row, {
             label: '桌面宠物窗',
-            desc: '在应用外开一只独立透明置顶的宠物，可拖到窗口外。单击挥手、双击跳跃、拖动跑动、右键菜单；气泡只在右键「查看会话」且确有会话时出现。气泡右上角 × 关掉宠物窗后，这个开关会自动回到「关」。默认关。'
+            desc: '在应用外开一只独立透明置顶的宠物，可拖到窗口外。单击挥手、双击跳跃、拖动跑动、右键菜单；有进行中的会话时，宠物头顶自动冒出窄卡气泡（进行中在最上，中断/失败的往下堆），全部结束自动消失。右键菜单「关闭宠物窗」后，这个开关会自动回到「关」。默认关。'
               + (petWinError ? ' ⚠ ' + petWinError : ''),
             control: h(Segmented, {
               value: petWindowOn ? 'on' : 'off',
@@ -5766,10 +5808,16 @@ html:not(:has([class*="composerHero"])) .dsh-wb-ov-entry { display: none; }
               h('div', { className: 'dsh-wb-row-desc' },
                 !petOn
                   ? '已关闭：新会话不显示宠物。'
-                  : '来源 ~/.codex/pets；选中的宠物在新会话中站在输入卡右上角。',
+                  : '来源：内置 Codex 宠物（自动导入）+ ~/.codex/pets + 自制目录。做新宠物：在 DSH 对话里说「帮我做一只宠物」，或点「打开宠物目录」手工放图集（1536×2288，规范见插件 docs/CODEX-PET-CONTRACT.md）。',
               ),
             ),
             h('div', { className: 'dsh-wb-pet-bar' },
+              h('button', {
+                type: 'button',
+                className: 'dsh-wb-pet-open',
+                title: '打开自制宠物目录（图集放这里会被自动发现）',
+                onClick: openPetDir,
+              }, '打开宠物目录'),
               pets.length > 1
                 ? h('div', { className: 'dsh-wb-pet-list', role: 'radiogroup', 'aria-label': '选择宠物' },
                   pets.map((item) => {
@@ -6251,6 +6299,8 @@ html:not(:has([class*="composerHero"])) .dsh-wb-ov-entry { display: none; }
     // 避免拉起后那几秒 open=false 被误判。
     let petWindowSeenOpen = false
     let petWindowOpenedAt = 0
+    // 用户刚把开关拨到关：这次必须真的关掉，不能被「窗口还活着就修回开」的保护吃掉。
+    let petWindowUserOff = false
     // 宿主才是窗口开关的真相：重启竞态里开关可能被误置成 0，宠物窗还活着也得继续接气泡跳转。
     let petWindowOpenKnown = false
     function petWindowEnabled() {
@@ -6293,6 +6343,12 @@ html:not(:has([class*="composerHero"])) .dsh-wb-ov-entry { display: none; }
         return
       }
       if (!petWindowEnabled()) {
+        if (petWindowUserOff) {
+          petWindowSeenOpen = false
+          await petWindowRequest('close')
+          petWindowOpenKnown = false
+          return
+        }
         // 宿主说窗口还活着，就别按陈旧开关误杀：重启竞态会把开关置成 0。把开关修回开。
         const state = await petWindowState()
         if (state === null || state.open !== true) {
@@ -6319,6 +6375,7 @@ html:not(:has([class*="composerHero"])) .dsh-wb-ov-entry { display: none; }
       notifyGate()
     }
     function writePetWindowEnabled(on) {
+      petWindowUserOff = !on
       try { localStorage.setItem(PET_WINDOW_SWITCH_KEY, on ? '1' : '0') } catch { /* 隐私模式写不了，忽略 */ }
       if (!on) petWindowSeenOpen = false
       notifyGate()
