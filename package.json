@@ -21,6 +21,7 @@
   },
   "type": "module",
   "scripts": {
+    "build": "node scripts/build-client.mjs",
     "regress": "node scripts/regress.mjs"
   },
   "main": "index.js",

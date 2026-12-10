@@ -1,0 +1,47 @@
+{
+  "name": "dsh-play-pets",
+  "version": "0.1.0",
+  "description": "WorkBuddy 附加功能 for DSH Web GUI — 注入型功能独立包（每轮模型标签、会话内搜索、概览卡、增强提示词、宠物系），可独立于主题安装",
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "workbuddy",
+    "deepseek-harness"
+  ],
+  "license": "MIT",
+  "author": "elegant01",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/elegant01/dsh-workbuddy-theme.git"
+  },
+  "homepage": "https://github.com/elegant01/dsh-workbuddy-theme#readme",
+  "bugs": {
+    "url": "https://github.com/elegant01/dsh-workbuddy-theme/issues"
+  },
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build-client.mjs"
+  },
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "README.md",
+    "LICENSE"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true
+    }
+  }
+}
