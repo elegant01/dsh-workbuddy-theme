@@ -80,7 +80,7 @@
         )
       }
 
-      /** 未装 Buddy 陪伴时的一次性引导卡。检测用 familiars apply 落的门控属性：
+      /** 未装 Buddy 陪伴精灵时的一次性引导卡。检测用 familiars apply 落的门控属性：
           装了（哪怕总开关关着）属性就在；未装/卸载后完全不存在。 */
       const GUIDE_DISMISS_KEY = 'dsh-workbuddy-theme:familiars-guide'
       function guideDismissed() {
@@ -266,7 +266,7 @@
           h('div', { className: 'dsh-wb-panel-hint' }, '复刻自 WorkBuddy 的设计令牌：中性灰底 + 薄荷绿交互色，正文 14/22，对话栏 848px。'),
           !familiarsPresent && !guideHidden ? h('div', { className: 'dsh-wb-guide', role: 'note' },
             h('div', { className: 'dsh-wb-guide-main' },
-              h('div', { className: 'dsh-wb-guide-title' }, '装上「Buddy 陪伴」，功能才齐全'),
+              h('div', { className: 'dsh-wb-guide-title' }, '装上「Buddy 陪伴精灵」，功能才齐全'),
               h('div', { className: 'dsh-wb-guide-desc' }, '主题只负责外观。每轮模型标签、会话内搜索、概览卡、增强提示词、宠物立牌与桌宠窗在独立包 dsh-familiars 里；装好自动协作，装完重启 DSH 生效。'),
               h('div', { className: 'dsh-wb-guide-cmd' },
                 h('button', {
@@ -277,7 +277,7 @@
                 },
                   guideInstall === 'installing' ? '正在安装…'
                     : guideInstall === 'restart' ? '已安装，重启 DSH 生效'
-                      : guideInstall === 'done' ? '已安装' : '安装 Buddy 陪伴'),
+                      : guideInstall === 'done' ? '已安装' : '安装 Buddy 陪伴精灵'),
               ),
               guideError !== '' ? h('div', { className: 'dsh-wb-guide-err' }, guideError) : null,
             ),

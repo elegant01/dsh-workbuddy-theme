@@ -468,7 +468,7 @@ export function apply(ctx) {
       })
     },
   })
-  /* 设置页引导卡「一键安装 Buddy 陪伴」：走宿主自己的 pluginManager.installBundle，
+  /* 设置页引导卡「一键安装 Buddy 陪伴精灵」：走宿主自己的 pluginManager.installBundle，
      由宿主完成 pnpm 安装、profile 依赖/激活列表接线与热加载；失败时返回错误码。 */
   add({
     kind: 'prefix',

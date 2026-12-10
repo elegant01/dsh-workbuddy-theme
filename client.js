@@ -2146,7 +2146,7 @@ html[data-dsh-wb] [data-row-key^="session:"]:has([data-state="warning"]) .dsh-wb
 .dsh-wb-github-sep { color: var(--dsw-alias-label-tertiary); }
 .dsh-wb-github-star { transition: color 120ms ease; }
 .dsh-wb-github:hover .dsh-wb-github-star { color: #e3b341; }
-/* 一次性引导卡：未装 Buddy 陪伴时提醒 + 复制安装命令；可关，页面其余部分保持干净。 */
+/* 一次性引导卡：未装 Buddy 陪伴精灵时提醒 + 一键安装按钮；可关，页面其余部分保持干净。 */
 .dsh-wb-guide {
   display: flex;
   align-items: flex-start;
@@ -3232,7 +3232,7 @@ html[data-dsh-wb] [data-chat-running] span[data-shimmer]::after {
         )
       }
 
-      /** 未装 Buddy 陪伴时的一次性引导卡。检测用 familiars apply 落的门控属性：
+      /** 未装 Buddy 陪伴精灵时的一次性引导卡。检测用 familiars apply 落的门控属性：
           装了（哪怕总开关关着）属性就在；未装/卸载后完全不存在。 */
       const GUIDE_DISMISS_KEY = 'dsh-workbuddy-theme:familiars-guide'
       function guideDismissed() {
@@ -3418,7 +3418,7 @@ html[data-dsh-wb] [data-chat-running] span[data-shimmer]::after {
           h('div', { className: 'dsh-wb-panel-hint' }, '复刻自 WorkBuddy 的设计令牌：中性灰底 + 薄荷绿交互色，正文 14/22，对话栏 848px。'),
           !familiarsPresent && !guideHidden ? h('div', { className: 'dsh-wb-guide', role: 'note' },
             h('div', { className: 'dsh-wb-guide-main' },
-              h('div', { className: 'dsh-wb-guide-title' }, '装上「Buddy 陪伴」，功能才齐全'),
+              h('div', { className: 'dsh-wb-guide-title' }, '装上「Buddy 陪伴精灵」，功能才齐全'),
               h('div', { className: 'dsh-wb-guide-desc' }, '主题只负责外观。每轮模型标签、会话内搜索、概览卡、增强提示词、宠物立牌与桌宠窗在独立包 dsh-familiars 里；装好自动协作，装完重启 DSH 生效。'),
               h('div', { className: 'dsh-wb-guide-cmd' },
                 h('button', {
@@ -3429,7 +3429,7 @@ html[data-dsh-wb] [data-chat-running] span[data-shimmer]::after {
                 },
                   guideInstall === 'installing' ? '正在安装…'
                     : guideInstall === 'restart' ? '已安装，重启 DSH 生效'
-                      : guideInstall === 'done' ? '已安装' : '安装 Buddy 陪伴'),
+                      : guideInstall === 'done' ? '已安装' : '安装 Buddy 陪伴精灵'),
               ),
               guideError !== '' ? h('div', { className: 'dsh-wb-guide-err' }, guideError) : null,
             ),

@@ -435,7 +435,7 @@ html[data-dsh-wb] [data-row-key^="session:"]:has([data-state="warning"]) .dsh-wb
 .dsh-wb-github-sep { color: var(--dsw-alias-label-tertiary); }
 .dsh-wb-github-star { transition: color 120ms ease; }
 .dsh-wb-github:hover .dsh-wb-github-star { color: #e3b341; }
-/* 一次性引导卡：未装 Buddy 陪伴时提醒 + 复制安装命令；可关，页面其余部分保持干净。 */
+/* 一次性引导卡：未装 Buddy 陪伴精灵时提醒 + 一键安装按钮；可关，页面其余部分保持干净。 */
 .dsh-wb-guide {
   display: flex;
   align-items: flex-start;
