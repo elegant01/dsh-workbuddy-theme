@@ -1024,12 +1024,6 @@ html[data-dsh-wb] [data-row-key^="session:"]:has([data-state="warning"]) .dsh-wb
 .dsh-wb-github-sep { color: var(--dsw-alias-label-tertiary); }
 .dsh-wb-github-star { transition: color 120ms ease; }
 .dsh-wb-github:hover .dsh-wb-github-star { color: #e3b341; }
-.dsh-wb-footer-url {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  max-width: 320px;
-}
 
 
 /* ============ 32. 宠物联动 ============
