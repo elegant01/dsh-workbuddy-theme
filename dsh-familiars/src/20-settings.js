@@ -3,7 +3,7 @@
     const FAMILIARS_META_API = '/dsh-familiars/meta/state'
     const FAMILIARS_REPO_URL = 'https://github.com/elegant01/dsh-workbuddy-theme'
 
-    /** Buddy 陪伴设置页（settings.section: familiars）。
+    /** Buddy 陪伴精灵设置页（settings.section: familiars）。
      *  行组件与分段按钮的类名跟 theme 设置页同名（.dsh-wb-row / .dsh-wb-segmented），
      *  样式在本包 WIDGET_CSS 里复制了一份小而全的：theme 不在时也能正常渲染。 */
     function makeSection(React) {
@@ -377,7 +377,7 @@
           ),
           meta !== null ? h('div', { className: 'dsh-wb-footer' },
             h('div', { className: 'dsh-wb-footer-meta' },
-              h('span', { className: 'dsh-wb-footer-name' }, 'Buddy 陪伴'),
+              h('span', { className: 'dsh-wb-footer-name' }, 'Buddy 陪伴精灵'),
               meta.version !== ''
                 ? h('span', { className: 'dsh-wb-footer-version' }, 'v' + meta.version)
                 : null,

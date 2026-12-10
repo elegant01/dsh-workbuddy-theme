@@ -1,6 +1,6 @@
 # dsh-familiars
 
-> Buddy 陪伴 —— 给 DSH 加一屋子会干活的小东西。
+> Buddy 陪伴精灵 —— 给 DSH 加一屋子会干活的小东西。
 > Interface enhancements for DSH: in-conversation search, session overview, token usage, pet companion.
 
 [![npm](https://img.shields.io/npm/v/dsh-familiars)](https://www.npmjs.com/package/dsh-familiars)
@@ -26,7 +26,7 @@
 | 增强提示词 | 用本机 daemon 的轻量模型把你的原话润色成完整提示词 |
 | 小游戏 | 贪吃蛇、俄罗斯方块，藏在概览弹层里，带最高分存档 |
 
-每个模块都有独立开关，在设置页「Buddy 陪伴」分组里能逐项关掉。
+每个模块都有独立开关，在设置页「Buddy 陪伴精灵」分组里能逐项关掉。
 
 ## 安装
 
@@ -34,7 +34,7 @@
 dsh plugin add dsh-familiars
 ```
 
-装完重启 DSH，在设置页找到「Buddy 陪伴」分组。
+装完重启 DSH，在设置页找到「Buddy 陪伴精灵」分组。
 
 ## 和主题的关系
 

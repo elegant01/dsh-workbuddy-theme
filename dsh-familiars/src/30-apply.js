@@ -22,7 +22,7 @@
       attach('settings.section', {
         id: 'familiars',
         order: 18,
-        label: () => 'Buddy 陪伴',
+        label: () => 'Buddy 陪伴精灵',
       }, makeSection(React))
 
       return () => { for (const off of offs) { try { off() } catch { /* 忽略 */ } } }
