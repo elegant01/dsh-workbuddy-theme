@@ -62,6 +62,44 @@ function sendJson(res, status, value) {
   res.end(JSON.stringify(value))
 }
 
+/* explorer 由后台进程打开时新窗口会被压在其他窗口后面：开窗后枚举 Shell 窗口，
+   按目标目录找到它，ShowWindow + 合成一次 Alt 解锁前台锁，再拉到最前。 */
+const FOCUS_EXPLORER_PS = `
+Add-Type @"
+using System;
+using System.Runtime.InteropServices;
+public class WbFocus {
+  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c);
+  [DllImport("user32.dll")] public static extern bool BringWindowToTop(IntPtr h);
+  [DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
+}
+"@
+Start-Sleep -Milliseconds 350
+$dir = $env:DSH_WB_OPEN_DIR
+$url = 'file:///' + $dir.Replace('\\','/')
+$win = (New-Object -ComObject Shell.Application).Windows() | Where-Object { [Uri]::UnescapeDataString($_.LocationURL) -eq $url } | Select-Object -First 1
+if ($win) {
+  $h = [IntPtr]$win.HWND
+  [WbFocus]::ShowWindow($h, 9) | Out-Null
+  [WbFocus]::keybd_event(0x12, 0, 0, [UIntPtr]::Zero)
+  [WbFocus]::SetForegroundWindow($h) | Out-Null
+  [WbFocus]::BringWindowToTop($h) | Out-Null
+  [WbFocus]::keybd_event(0x12, 0, 2, [UIntPtr]::Zero)
+}
+`
+function focusExplorerWindow(dir) {
+  try {
+    const encoded = Buffer.from(FOCUS_EXPLORER_PS, 'utf16le').toString('base64')
+    const child = spawn('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encoded], {
+      stdio: 'ignore',
+      windowsHide: true,
+      env: { ...process.env, DSH_WB_OPEN_DIR: dir },
+    })
+    child.on('error', () => { /* 激活失败不影响打开目录 */ })
+  } catch { /* 同上 */ }
+}
+
 /* ---- 设置页页脚：版本号/仓库地址直接读本包 package.json，发布新版本不用手改常量。 ---- */
 const PLUGIN_META_URL = new URL('./package.json', import.meta.url)
 let pluginMetaCache = null
@@ -1000,6 +1038,7 @@ export function apply(ctx) {
           try {
             const child = spawn('explorer', [dir], { stdio: 'ignore', windowsHide: true })
             child.on('error', () => { /* explorer 打不开就忽略 */ })
+            focusExplorerWindow(dir)
             sendJson(res, 200, { ok: true, dir })
           } catch (error) {
             sendJson(res, 500, { ok: false, error: String(error?.message ?? error) })
