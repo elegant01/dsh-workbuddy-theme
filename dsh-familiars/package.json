@@ -12,7 +12,8 @@
   "author": "elegant01",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/elegant01/dsh-workbuddy-theme.git"
+    "url": "git+https://github.com/elegant01/dsh-workbuddy-theme.git",
+    "directory": "dsh-familiars"
   },
   "homepage": "https://github.com/elegant01/dsh-workbuddy-theme#readme",
   "bugs": {
@@ -34,6 +35,7 @@
     "pet-window",
     "skills",
     "docs",
+    "assets",
     "cordis.patch.yml",
     "README.md",
     "LICENSE"
