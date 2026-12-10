@@ -949,8 +949,16 @@ export function apply(ctx) {
           }
           if (!guarded(req, res)) return
           const home = process.env.DSH_HOME ?? join(homedir(), '.dsh')
-          const dir = join(home, 'workbuddy-theme', 'pets')
-          await mkdir(dir, { recursive: true })
+          const ownDir = join(home, 'workbuddy-theme', 'pets')
+          /* 优先打开真的有宠物的目录：Codex 原生 pets 只读借用，非空时它才是
+             用户心里的「宠物目录」；自有目录只有导入过宠物才非空。 */
+          let dir = ownDir
+          try {
+            const codexDir = join(homedir(), '.codex', 'pets')
+            const entries = await readdir(codexDir)
+            if (entries.some((name) => !name.startsWith('.'))) dir = codexDir
+          } catch { /* 没有 Codex 目录就开自有目录 */ }
+          await mkdir(ownDir, { recursive: true })
           try {
             const child = spawn('explorer', [dir], { stdio: 'ignore', windowsHide: true })
             child.on('error', () => { /* explorer 打不开就忽略 */ })
