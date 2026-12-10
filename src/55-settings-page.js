@@ -96,84 +96,6 @@
       }
 
       /** 从目录里找 provider/model 对；找不到返回 null。 */
-      function findCatalogModel(catalog, value) {
-        if (!catalog || typeof value !== 'string') return null
-        const slash = value.indexOf('/')
-        if (slash <= 0) return null
-        const providerId = value.slice(0, slash)
-        const modelId = value.slice(slash + 1)
-        const group = catalog.providers.find((item) => item.id === providerId)
-        if (group === undefined) return null
-        const model = group.models.find((item) => item.id === modelId)
-        if (model === undefined) return null
-        return { providerId, modelId, name: model.name, providerName: group.name }
-      }
-
-      /** 增强用模型选择器：触发器 = 品牌图标 + 具体模型名（空/失效显示「请选择模型」），
-       *  菜单按 provider 分组。data-model-id/data-provider-id 交给第 33 段品牌图标规则。 */
-      function ModelPicker(props) {
-        const [open, setOpen] = React.useState(false)
-        const rootRef = React.useRef(null)
-        React.useEffect(() => {
-          if (!open) return undefined
-          const onDocDown = (event) => {
-            if (rootRef.current !== null && !rootRef.current.contains(event.target)) setOpen(false)
-          }
-          document.addEventListener('mousedown', onDocDown)
-          return () => document.removeEventListener('mousedown', onDocDown)
-        }, [open])
-        const catalog = props.catalog
-        const groups = catalog && Array.isArray(catalog.providers) ? catalog.providers : []
-        let display = findCatalogModel(catalog, props.value)
-        if (display === null && props.value === '' && catalog && catalog.default) {
-          display = findCatalogModel(catalog, catalog.default.provider + '/' + catalog.default.model)
-        }
-        const triggerName = h('span', {
-          className: 'dsh-wb-modelpick-name' + (display === null ? ' is-empty' : ''),
-          ...(display === null ? {} : { 'data-model-id': display.modelId, 'data-provider-id': display.providerId }),
-        }, display !== null ? display.name : '请选择模型')
-        return h('div', { className: 'dsh-wb-modelpick', ref: rootRef },
-          h('button', {
-            type: 'button',
-            className: 'dsh-wb-modelpick-trigger',
-            'aria-haspopup': 'menu',
-            'aria-expanded': open ? 'true' : 'false',
-            disabled: props.disabled === true,
-            onClick: () => setOpen((value) => !value),
-          },
-            triggerName,
-            h('span', { className: 'dsh-wb-modelpick-caret', 'aria-hidden': 'true' }, '▾'),
-          ),
-          open
-            ? h('div', { className: 'dsh-wb-modelpick-menu', role: 'menu' },
-              groups.length === 0
-                ? h('div', { className: 'dsh-wb-modelpick-empty' }, '模型列表不可用（需重启 DSH 后可用）')
-                : groups.map((group) => h('div', { key: group.id, className: 'dsh-wb-modelpick-group' },
-                  h('div', { className: 'dsh-wb-modelpick-group-title' }, group.name),
-                  group.models.map((model) => {
-                    const value = group.id + '/' + model.id
-                    const selected = value === props.value
-                    return h('button', {
-                      key: value,
-                      type: 'button',
-                      role: 'menuitemradio',
-                      'aria-checked': selected ? 'true' : 'false',
-                      className: 'dsh-wb-modelpick-item' + (selected ? ' is-on' : ''),
-                      onClick: () => {
-                        props.onChange(value)
-                        setOpen(false)
-                      },
-                    },
-                      h('span', { 'data-model-id': model.id, 'data-provider-id': group.id }, model.name),
-                      selected ? h('span', { className: 'dsh-wb-modelpick-check', 'aria-hidden': 'true' }, '✓') : null,
-                    )
-                  }),
-                )),
-            )
-            : null,
-        )
-      }
-
       return function WorkBuddySection() {
         const [on, setOn] = React.useState(isEnabled)
         const [bundledFont, setBundledFont] = React.useState(bundledFontEnabled)
@@ -236,16 +158,11 @@
           const timer = setInterval(pull, 1500)
           return () => { live = false; clearInterval(timer) }
         }, [petWindowOn])
-        const [enhanceOn, setEnhanceOn] = React.useState(enhanceEnabled)
-        const [enhanceModel, setEnhanceModelState] = React.useState(enhanceModelChoice)
-        const [enhanceStyle, setEnhanceStyleState] = React.useState(enhanceStyleChoice)
         const [importOpen, setImportOpen] = React.useState(false)
         const [importText, setImportText] = React.useState('')
-        const [catalog, setCatalog] = React.useState(null)
         const [exportStatus, setExportStatus] = React.useState('')
         React.useEffect(() => {
           let live = true
-          enhanceCatalog().then((info) => { if (live) setCatalog(info ?? false) })
           return () => { live = false }
         }, [])
         React.useEffect(() => {
@@ -724,54 +641,6 @@
               },
             }),
           }) : null,
-          h(Row, {
-            label: '增强提示词',
-            desc: '输入框发送钮左侧加魔法棒：点一下把草稿扩写成更完整的提示词，完成后可撤销，手改即失效；每次点击消耗所选模型额度。',
-            control: h(Segmented, {
-              value: enhanceOn ? 'on' : 'off',
-              options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
-              onChange: (id) => {
-                const next = id === 'on'
-                writeEnhance(next)
-                setEnhanceOn(next)
-              },
-            }),
-          }),
-          h(Row, {
-            label: '增强用模型',
-            desc: catalog === false
-              ? '宿主端接口未就绪：重启 DSH 后可用（client.js 热更不挂宿主路由）。'
-              : catalog === null
-                ? '正在读取 DSH 模型列表…'
-                : '选项取自 DSH 模型列表（按 provider 分组）；不选时显示当前默认模型。',
-            control: h(ModelPicker, {
-              catalog: catalog || null,
-              value: enhanceModel,
-              disabled: !enhanceOn,
-              onChange: (value) => {
-                writeEnhanceModel(value)
-                setEnhanceModelState(value)
-              },
-            }),
-          }),
-          h(Row, {
-            label: '增强风格',
-            desc: '只改变增强结果的写法，不改变铁律（不回答请求、语言一致、只输出提示词）：精简更短；严谨规格按「目标 / 范围与约束 / 预期输出」分节；头脑风暴引导多方案探索后再收敛。',
-            control: h(Segmented, {
-              value: enhanceStyle === '' ? 'default' : enhanceStyle,
-              options: [
-                { id: 'default', label: '默认' },
-                { id: 'concise', label: '精简' },
-                { id: 'spec', label: '严谨规格' },
-                { id: 'brainstorm', label: '头脑风暴' },
-              ],
-              onChange: (id) => {
-                const next = id === 'default' ? '' : id
-                writeEnhanceStyle(next)
-                setEnhanceStyleState(next)
-              },
-            }),
-          }),
           pet === null ? null : h('div', { className: 'dsh-wb-row dsh-wb-row-stack' },
             h('div', { className: 'dsh-wb-row-main' },
               h('div', { className: 'dsh-wb-row-label' }, '宠物联动'),
@@ -896,9 +765,6 @@
                   setBootSvgStatus('')
                   setPetWindowOn(petWindowEnabled())
                   setPetWinError(petWindowErrorText)
-                  setEnhanceOn(enhanceEnabled())
-                  setEnhanceModelState(enhanceModelChoice())
-                  setEnhanceStyleState(enhanceStyleChoice())
                   setImportOpen(false)
                   setImportText('')
                   setExportStatus('已恢复默认设置')
@@ -934,7 +800,7 @@
                   }
                   const IMPORT_KEYS = [
                     'enabled', 'bundled-font', 'accent', 'density', 'skin', 'pet', 'pet-id',
-                    'codehl', 'motion', 'icons', 'surface', 'boot-splash', 'boot-svg', 'enhance', 'enhance-model', 'enhance-style', 'overview', 'pet-window',
+                    'codehl', 'motion', 'icons', 'surface', 'boot-splash', 'boot-svg', 'pet-window',
                   ]
                   let applied = 0
                   try {
@@ -958,7 +824,6 @@
                     applySurfaceGate()
                     applyMotionGate()
                     applyIconsGate()
-                    applyEnhanceGate()
                     notifyGate()
                   } catch { /* 单个 gate 失败不影响其余 */ }
                   void syncPetWindow()
@@ -983,9 +848,6 @@
                   setBootSvgStatus('')
                   setPetWindowOn(petWindowEnabled())
                   setPetWinError(petWindowErrorText)
-                  setEnhanceOn(enhanceEnabled())
-                  setEnhanceModelState(enhanceModelChoice())
-                  setEnhanceStyleState(enhanceStyleChoice())
                   setImportOpen(false)
                   setImportText('')
                   setExportStatus('已导入 ' + applied + ' 项配置')

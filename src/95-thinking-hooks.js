@@ -25,21 +25,3 @@
       return () => clearInterval(timer)
     }
 
-    /** 增强提示词：默认开。按钮挂 conversation.input.right（发送钮左侧），
-     *  调用宿主 /dsh-workbuddy-theme/enhance 路由（ctx.llm 副调用）；
-     *  「增强用模型」取自 DSH 模型目录，存 provider/model 对，空 = 跟随默认模型。 */
-    const ENHANCE_KEY = 'dsh-workbuddy-theme:enhance'
-    const ENHANCE_MODEL_KEY = 'dsh-workbuddy-theme:enhance-model'
-    const ENHANCE_STYLE_KEY = 'dsh-workbuddy-theme:enhance-style'
-    const ENHANCE_API = '/dsh-workbuddy-theme/enhance'
-    const enhanceListeners = new Set()
-    function enhanceEnabled() {
-      try { return localStorage.getItem(ENHANCE_KEY) !== '0' } catch { return true }
-    }
-    function writeEnhance(on) {
-      try { localStorage.setItem(ENHANCE_KEY, on ? '1' : '0') } catch { /* 隐私模式写不了，忽略 */ }
-      applyEnhanceGate()
-      for (const fn of enhanceListeners) {
-        try { fn() } catch { /* 单个订阅方出错不影响其他 */ }
-      }
-    }
