@@ -982,15 +982,16 @@ html[data-dsh-wb] [data-row-key^="session:"]:has([data-state="warning"]) .dsh-wb
   border: .5px solid rgb(128 128 128 / 30%);
 }
 /* 页脚：版本号 + GitHub 仓库 + Star。外链交给宿主 setWindowOpenHandler 弹系统浏览器。 */
-.dsh-wb-footer {
+/* 顶部元信息条：包名 + 版本号 + GitHub 入口，底边一条分隔线。 */
+.dsh-wb-meta-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 10px 16px;
-  margin-top: 20px;
-  padding-top: 16px;
-  border-top: .5px solid var(--dsw-alias-border-l2);
+  margin-bottom: 14px;
+  padding-bottom: 12px;
+  border-bottom: .5px solid var(--dsw-alias-border-l2);
 }
 .dsh-wb-footer-meta { display: flex; align-items: center; gap: 8px; min-width: 0; flex-wrap: wrap; }
 .dsh-wb-footer-name { font-size: 13px; line-height: 20px; color: var(--dsw-alias-label-secondary); }
