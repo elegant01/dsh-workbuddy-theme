@@ -1,18 +1,20 @@
     /** 宿主客户端 ctx：错误通知要借 conversation.input.for(actx).notify()，
      *  和 /commands 的提示走同一条通道（输入卡旁浮出，不依赖 hover）。 */
     let HOST_CTX = null
+    let lastFocusAt = 0
+    let lastPendingOpen = { id: '', at: 0 }
     function jsonOrNull(url) {
       return fetch(url, { headers: { 'x-dsh-workbuddy': 'dsh' } })
         .then((response) => (response.ok ? response.json() : null)).catch(() => null)
     }
 
     /** 增强提示词：默认开。按钮挂 conversation.input.right（发送钮左侧），
-     *  调用宿主 /dsh-play-pets/enhance 路由（ctx.llm 副调用）；
+     *  调用宿主 /dsh-familiars/enhance 路由（ctx.llm 副调用）；
      *  「增强用模型」取自 DSH 模型目录，存 provider/model 对，空 = 跟随默认模型。 */
     const ENHANCE_KEY = 'dsh-workbuddy-theme:enhance'
     const ENHANCE_MODEL_KEY = 'dsh-workbuddy-theme:enhance-model'
     const ENHANCE_STYLE_KEY = 'dsh-workbuddy-theme:enhance-style'
-    const ENHANCE_API = '/dsh-play-pets/enhance'
+    const ENHANCE_API = '/dsh-familiars/enhance'
     const enhanceListeners = new Set()
     function enhanceEnabled() {
       try { return localStorage.getItem(ENHANCE_KEY) !== '0' } catch { return true }

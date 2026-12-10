@@ -1,7 +1,7 @@
 {
-  "name": "dsh-play-pets",
+  "name": "dsh-familiars",
   "version": "0.1.0",
-  "description": "WorkBuddy 附加功能 for DSH Web GUI — 注入型功能独立包（每轮模型标签、会话内搜索、概览卡、增强提示词、宠物系），可独立于主题安装",
+  "description": "WorkBuddy 附加功能 for DSH Web GUI — 每轮模型标签、会话内搜索、概览卡、增强提示词、宠物立牌与桌宠窗（Familiars），可独立于主题安装",
   "keywords": [
     "dsh",
     "dsh-plugin",
@@ -31,6 +31,9 @@
   "files": [
     "index.js",
     "client.js",
+    "pet-window",
+    "skills",
+    "docs",
     "cordis.patch.yml",
     "README.md",
     "LICENSE"

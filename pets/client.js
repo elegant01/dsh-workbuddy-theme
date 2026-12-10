@@ -1,10 +1,10 @@
-// dsh-play-pets — 浏览器侧。
+// dsh-familiars — 浏览器侧。
 //
 // 从 dsh-workbuddy-theme 拆出的附加功能独立包（方案 D，见 docs/SPLIT-PLAN.md）：
 // 不依赖主题包安装，颜色自带 --wb-pets-fallback-* 回退层，设置行样式自带小份复制。
-// 与 theme 同装时各挂各的部件、互不包含；开关与设置在 settings.section「Play Pets」。
+// 与 theme 同装时各挂各的部件、互不包含；开关与设置在 settings.section「Familiars」。
 window.__ModuleLoader__.load({
-  id: 'dsh-play-pets',
+  id: 'dsh-familiars',
   factory(require) {
     var module = { exports: {} }
     var exports = module.exports
@@ -15,16 +15,16 @@ window.__ModuleLoader__.load({
     try {
       React = require('react')
     } catch (error) {
-      console.info('[dsh-play-pets] require("react") 失败，槽位组件跳过：', error)
+      console.info('[dsh-familiars] require("react") 失败，槽位组件跳过：', error)
     }
 
     /** 覆盖层来源标识（同名再调用即整层替换并置顶）。 */
-    const SOURCE = 'dsh-play-pets'
-    const WIDGET_STYLE_ID = 'dsh-play-pets-css'
+    const SOURCE = 'dsh-familiars'
+    const WIDGET_STYLE_ID = 'dsh-familiars-css'
 
     /** pets 总开关：轻量停用手段（保留 localStorage 与 ~/.codex/pets 数据），
      *  整包卸载走宿主。默认开。 */
-    const PETS_KEY = 'dsh-play-pets:enabled'
+    const PETS_KEY = 'dsh-familiars:enabled'
     function petsEnabled() {
       try { return localStorage.getItem(PETS_KEY) !== '0' } catch { return true }
     }
@@ -56,7 +56,7 @@ window.__ModuleLoader__.load({
 
     function teardown() {
       for (const fn of dispose.reverse()) {
-        try { fn() } catch (error) { console.warn('[dsh-play-pets] cleanup failed', error) }
+        try { fn() } catch (error) { console.warn('[dsh-familiars] cleanup failed', error) }
       }
       dispose = []
     }
@@ -1727,7 +1727,7 @@ html[data-dsh-wb] [data-row-key^="session:"]:has([data-state="warning"]) .dsh-wb
       }
     }
 
-    /** Play Pets 设置页（settings.section: play-pets）。
+    /** Familiars 设置页（settings.section: familiars）。
      *  行组件与分段按钮的类名跟 theme 设置页同名（.dsh-wb-row / .dsh-wb-segmented），
      *  样式在本包 WIDGET_CSS 里复制了一份小而全的：theme 不在时也能正常渲染。 */
     function makeSection(React) {
@@ -1835,6 +1835,21 @@ html[data-dsh-wb] [data-row-key^="session:"]:has([data-state="warning"]) .dsh-wb
         )
       }
 
+      function PetScaleSlider(props) {
+        return h('div', { className: 'dsh-wb-pet-scale' },
+          h('input', {
+            type: 'range',
+            min: '75',
+            max: '150',
+            step: '5',
+            value: String(props.value),
+            'aria-label': '宠物大小',
+            onChange: (event) => props.onChange(Number(event.target.value)),
+          }),
+          h('span', { className: 'dsh-wb-pet-scale-num' }, props.value + '%'),
+        )
+      }
+
       function PlayPetsSection() {
         const [master, setMaster] = React.useState(petsEnabled)
         const [turnModel, setTurnModel] = React.useState(turnModelEnabled)
@@ -1843,11 +1858,75 @@ html[data-dsh-wb] [data-row-key^="session:"]:has([data-state="warning"]) .dsh-wb
         const [enhanceModel, setEnhanceModelState] = React.useState(enhanceModelChoice)
         const [enhanceStyle, setEnhanceStyleState] = React.useState(enhanceStyleChoice)
         const [catalog, setCatalog] = React.useState(null)
+        const [pets, setPets] = React.useState([])
+        const [petOn, setPetOn] = React.useState(petEnabled)
+        const [petWindowOn, setPetWindowOn] = React.useState(petWindowEnabled)
+        const [petWinError, setPetWinError] = React.useState(petWindowErrorText)
+        const [petWinScale, setPetWinScale] = React.useState(100)
+        const scaleBusy = React.useRef(0)
         React.useEffect(() => {
           let live = true
           enhanceCatalog().then((info) => { if (live) setCatalog(info ?? false) })
           return () => { live = false }
         }, [])
+        React.useEffect(() => {
+          let live = true
+          const load = () => {
+            petInfo().then((info) => { if (live) setPets(info === null ? [] : info.pets) })
+          }
+          load()
+          petListeners.add(load)
+          return () => {
+            live = false
+            petListeners.delete(load)
+          }
+        }, [])
+        const pet = selectedPet(pets.length === 0 ? null : { pets })
+        function pickPet(id) {
+          if (pet !== null && pet.id === id) return
+          try { localStorage.setItem(PET_ID_KEY, id) } catch { /* 隐私模式写不了，忽略 */ }
+          refreshPets()
+          void petWindowRequest('pet', { pet: id })
+        }
+        function openPetDir(event) {
+          const btn = event.currentTarget
+          fetch('/dsh-familiars/pet/open-dir', { method: 'POST', headers: { 'x-dsh-workbuddy': 'dsh' } })
+            .then((r) => r.json())
+            .then((info) => {
+              if (info === null || info.ok !== true) throw new Error(info?.error ?? '打开失败')
+              btn.textContent = '已打开'
+            })
+            .catch(() => { btn.textContent = '打开失败' })
+            .finally(() => { setTimeout(() => { btn.textContent = '打开宠物目录' }, 1600) })
+        }
+        // 总开关/宠物窗状态变化时同步（pets 总开关广播 notifyGate，宠物窗 glue 也走同一把）。
+        React.useEffect(() => {
+          const fn = () => {
+            setPetWindowOn(petWindowEnabled())
+            setPetWinError(petWindowErrorText)
+            setPetOn(petEnabled())
+          }
+          gateListeners.add(fn)
+          return () => { gateListeners.delete(fn) }
+        }, [])
+        // 宠物窗开着时从宿主取当前缩放，滑块跟宠物窗保持一致（右键菜单调过也能同步回来）。
+        React.useEffect(() => {
+          if (!petWindowOn) return undefined
+          let live = true
+          const pull = () => {
+            fetch(`${PET_WINDOW_API}/state`, { headers: { 'x-dsh-workbuddy': 'dsh' }, cache: 'no-store' })
+              .then((response) => (response.ok ? response.json() : null))
+              .then((state) => {
+                if (!live || state === null || typeof state.scale !== 'number') return
+                if (Date.now() < scaleBusy.current) return
+                setPetWinScale(Math.round(state.scale * 100))
+              })
+              .catch(() => { /* 下一轮再试 */ })
+          }
+          pull()
+          const timer = setInterval(pull, 1500)
+          return () => { live = false; clearInterval(timer) }
+        }, [petWindowOn])
         return h('div', { className: 'dsh-wb-panel' },
           h(Row, {
             label: '总开关',
@@ -1936,6 +2015,81 @@ html[data-dsh-wb] [data-row-key^="session:"]:has([data-state="warning"]) .dsh-wb
               },
             }),
           }),
+          h(Row, {
+            label: '桌面宠物窗',
+            desc: '在应用外开一只独立透明置顶的宠物，可拖到窗口外。单击挥手、双击跳跃、拖动跑动、右键菜单；有进行中的会话时，宠物头顶自动冒出窄卡气泡（进行中在最上，中断/失败的往下堆），全部结束自动消失。右键菜单「关闭宠物窗」后，这个开关会自动回到「关」。默认关。'
+              + (petWinError ? ' ⚠ ' + petWinError : ''),
+            control: h(Segmented, {
+              value: petWindowOn ? 'on' : 'off',
+              options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
+              onChange: (id) => {
+                const next = id === 'on'
+                writePetWindowEnabled(next)
+                setPetWindowOn(next)
+              },
+            }),
+          }),
+          petWindowOn ? h(Row, {
+            label: '宠物大小',
+            desc: '拖动滑块实时调整桌面宠物的大小（75%～150%）；在宠物上右键菜单也能调。',
+            control: h(PetScaleSlider, {
+              value: petWinScale,
+              onChange: (value) => {
+                scaleBusy.current = Date.now() + 700
+                setPetWinScale(value)
+                petWindowScaleRequest(value)
+              },
+            }),
+          }) : null,
+          pet === null ? null : h('div', { className: 'dsh-wb-row dsh-wb-row-stack' },
+            h('div', { className: 'dsh-wb-row-main' },
+              h('div', { className: 'dsh-wb-row-label' }, '宠物联动'),
+              h('div', { className: 'dsh-wb-row-desc' },
+                !petOn
+                  ? '已关闭：新会话不显示宠物。'
+                  : '来源：内置 Codex 宠物（自动导入）+ ~/.codex/pets + 自制目录。做新宠物：在 DSH 对话里说「帮我做一只宠物」，或点「打开宠物目录」手工放图集（1536×2288，规范见插件 docs/CODEX-PET-CONTRACT.md）。',
+              ),
+            ),
+            h('div', { className: 'dsh-wb-pet-bar' },
+              h('button', {
+                type: 'button',
+                className: 'dsh-wb-pet-open',
+                title: '打开自制宠物目录（图集放这里会被自动发现）',
+                onClick: openPetDir,
+              }, '打开宠物目录'),
+              pets.length > 1
+                ? h('div', { className: 'dsh-wb-pet-list', role: 'radiogroup', 'aria-label': '选择宠物' },
+                  pets.map((item) => {
+                    const on = pet.id === item.id
+                    return h('button', {
+                      key: item.id,
+                      type: 'button',
+                      role: 'radio',
+                      'aria-checked': on ? 'true' : 'false',
+                      className: 'dsh-wb-pet-option' + (on ? ' is-on' : ''),
+                      title: item.name || item.id,
+                      onClick: () => pickPet(item.id),
+                    },
+                      h('span', { className: 'dsh-wb-pet-thumb', style: petFrameStyle(item, 30) }),
+                      h('span', { className: 'dsh-wb-pet-name' }, item.name || item.id),
+                    )
+                  }),
+                )
+                : h('span', { className: 'dsh-wb-pet-chip' },
+                  h('span', { className: 'dsh-wb-pet-thumb', style: petFrameStyle(pet, 30) }),
+                  h('span', { className: 'dsh-wb-pet-name' }, pet.name),
+                ),
+              h(Segmented, {
+                value: petOn ? 'on' : 'off',
+                options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
+                onChange: (id) => {
+                  const next = id === 'on'
+                  writePetEnabled(next)
+                  setPetOn(next)
+                },
+              }),
+            ),
+          ),
         )
       }
 
@@ -1968,7 +2122,7 @@ html[data-dsh-wb] [data-row-key^="session:"]:has([data-state="warning"]) .dsh-wb
       const ROWS = 7
       const WEEK = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
       const MONTH = ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月']
-      const OV_FETCH = '/dsh-play-pets/usage/heatmap'
+      const OV_FETCH = '/dsh-familiars/usage/heatmap'
       const BEST_KEY = 'dsh-workbuddy-theme:snake-best'
       const TETRIS_BEST_KEY = 'dsh-workbuddy-theme:tetris-best'
       // 横向俄罗斯方块：方块从左往右落，整列（7 格）填满即消列。
@@ -2655,18 +2809,20 @@ html[data-dsh-wb] [data-row-key^="session:"]:has([data-state="warning"]) .dsh-wb
     /** 宿主客户端 ctx：错误通知要借 conversation.input.for(actx).notify()，
      *  和 /commands 的提示走同一条通道（输入卡旁浮出，不依赖 hover）。 */
     let HOST_CTX = null
+    let lastFocusAt = 0
+    let lastPendingOpen = { id: '', at: 0 }
     function jsonOrNull(url) {
       return fetch(url, { headers: { 'x-dsh-workbuddy': 'dsh' } })
         .then((response) => (response.ok ? response.json() : null)).catch(() => null)
     }
 
     /** 增强提示词：默认开。按钮挂 conversation.input.right（发送钮左侧），
-     *  调用宿主 /dsh-play-pets/enhance 路由（ctx.llm 副调用）；
+     *  调用宿主 /dsh-familiars/enhance 路由（ctx.llm 副调用）；
      *  「增强用模型」取自 DSH 模型目录，存 provider/model 对，空 = 跟随默认模型。 */
     const ENHANCE_KEY = 'dsh-workbuddy-theme:enhance'
     const ENHANCE_MODEL_KEY = 'dsh-workbuddy-theme:enhance-model'
     const ENHANCE_STYLE_KEY = 'dsh-workbuddy-theme:enhance-style'
-    const ENHANCE_API = '/dsh-play-pets/enhance'
+    const ENHANCE_API = '/dsh-familiars/enhance'
     const enhanceListeners = new Set()
     function enhanceEnabled() {
       try { return localStorage.getItem(ENHANCE_KEY) !== '0' } catch { return true }
@@ -2869,6 +3025,388 @@ html[data-dsh-wb] [data-row-key^="session:"]:has([data-state="warning"]) .dsh-wb
       }
     }
 
+    /** 宠物联动：素材来自 Codex 原生目录 ~/.codex/pets，宿主端负责列目录、
+     *  客户端按名字展示并按本机记录选中。
+     *  贴图是 8 列 × 9/11 行的精灵表，静态预览取第 0 帧（idle 第一格）。 */
+    const PET_API = '/dsh-familiars/pet/state'
+    const PET_SWITCH_KEY = 'dsh-workbuddy-theme:pet'
+    const PET_ID_KEY = 'dsh-workbuddy-theme:pet-id'
+    let petRequest = null
+    const petListeners = new Set()
+    function petInfo() {
+      if (petRequest === null) {
+        petRequest = jsonOrNull(PET_API).then((info) => {
+          if (info !== null && Array.isArray(info.pets) && info.pets.length > 0) return info
+          // 宿主刚启动时接口可能还没挂上，失败不缓存，下次挂载再试一次。
+          petRequest = null
+          return null
+        })
+      }
+      return petRequest
+    }
+    /** 换宠物或目录变动后清缓存并通知所有已挂载的浮宠与设置行重新取值。 */
+    function refreshPets() {
+      petRequest = null
+      for (const fn of petListeners) {
+        try { fn() } catch { /* 单个订阅方出错不影响其他 */ }
+      }
+    }
+    function petEnabled() {
+      try { return localStorage.getItem(PET_SWITCH_KEY) !== '0' } catch { return true }
+    }
+    function writePetEnabled(on) {
+      try { localStorage.setItem(PET_SWITCH_KEY, on ? '1' : '0') } catch { /* 隐私模式写不了，忽略 */ }
+      applyPetGate()
+    }
+    function applyPetGate() {
+      document.documentElement.setAttribute('data-dsh-wb-pet', petsEnabled() && petEnabled() ? 'on' : 'off')
+    }
+
+    function selectedPet(info) {
+      if (!info) return null
+      const list = info.pets
+      let id = null
+      try { id = localStorage.getItem(PET_ID_KEY) } catch { id = null }
+      const pet = (typeof id === 'string' && list.find((item) => item.id === id)) || list[0]
+      if (!pet || typeof pet.url !== 'string' || pet.url === '') return null
+      return {
+        id: pet.id,
+        name: pet.name || pet.id,
+        url: pet.url,
+        version: Number(pet.version) || 1,
+      }
+    }
+    function petFrameStyle(pet, width) {
+      const rows = pet.version >= 2 ? 11 : 9
+      const cell = width * 208 / 192
+      return {
+        backgroundImage: 'url("' + pet.url + '")',
+        backgroundSize: (width * 8) + 'px ' + (cell * rows) + 'px',
+        backgroundPosition: '0 0',
+      }
+    }
+
+    /** 宠物点击：打开设置弹窗并切到 Familiars 分区。
+     *  宿主没有把设置开关暴露成服务（只有 settings.launcher 的 owner prop），
+     *  所以走用户同款路径：侧栏底部账号菜单 →「设置」→ 本插件导航行。
+     *  没装账号入口时，设置壳会自己渲染一个 aria-haspopup="dialog" 的按钮。
+     *  弹窗已打开时只切分区，不再重复点入口。 */
+    const FAMILIARS_SECTION_LABEL = 'Familiars'
+    const SETTINGS_MENU_LABELS = ['设置', 'Settings', '設定', 'Configuración', 'Paramètres', 'Einstellungen', 'Настройки', 'Configurações']
+
+    function findSettingsPanel() {
+      return document.querySelector('[data-shortcut-modal="settings"]')
+    }
+
+    function selectFamiliarsSection(panel) {
+      for (const row of panel.querySelectorAll('nav button')) {
+        if (row.textContent.trim() !== FAMILIARS_SECTION_LABEL) continue
+        row.scrollIntoView({ block: 'nearest' })
+        row.click()
+        return true
+      }
+      return false
+    }
+
+    /** 账号菜单里的「设置」项；菜单项可能带快捷键后缀，按前缀匹配各语言文案。 */
+    function findSettingsMenuEntry(scope) {
+      for (const item of (scope ?? document).querySelectorAll('[role="menuitem"]')) {
+        const text = item.textContent.trim()
+        if (SETTINGS_MENU_LABELS.some((label) => text.startsWith(label))) return item
+      }
+      return null
+    }
+
+    function findSettingsTrigger() {
+      const sidebar = document.querySelector('.wtg9ga_root')
+      const scope = sidebar ?? document
+      let dialog = null
+      for (const button of scope.querySelectorAll('button[aria-haspopup="dialog"][aria-expanded="false"]')) {
+        dialog = button
+      }
+      if (dialog !== null) return { mode: 'dialog', element: dialog }
+      // 默认组成是账号菜单：设置入口在侧栏 foot 最末，取最后一个菜单触发器。
+      let menu = null
+      for (const button of scope.querySelectorAll('button[aria-haspopup="menu"][aria-expanded]')) {
+        menu = button
+      }
+      return menu === null ? null : { mode: 'menu', element: menu }
+    }
+
+    /** 等设置弹窗挂出后切到本分区；React 提交发生在点击后，轮询若干帧。 */
+    function waitForSettingsPanel() {
+      let tries = 0
+      const tick = () => {
+        const panel = findSettingsPanel()
+        if (panel !== null) {
+          selectFamiliarsSection(panel)
+          return
+        }
+        if (++tries < 30) setTimeout(tick, 16)
+      }
+      setTimeout(tick, 16)
+    }
+
+    function openFamiliarsSettings() {
+      const open = findSettingsPanel()
+      if (open !== null) {
+        selectFamiliarsSection(open)
+        return
+      }
+      const trigger = findSettingsTrigger()
+      if (trigger === null) return
+      trigger.element.click()
+      if (trigger.mode === 'dialog') {
+        waitForSettingsPanel()
+        return
+      }
+      let tries = 0
+      const clickSettingsEntry = () => {
+        const entry = findSettingsMenuEntry()
+        if (entry !== null) {
+          entry.click()
+          waitForSettingsPanel()
+          return
+        }
+        if (++tries < 30) setTimeout(clickSettingsEntry, 16)
+      }
+      setTimeout(clickSettingsEntry, 16)
+    }
+
+    /** 发送消息时让浮宠蹦一下：点击委托到发送钮（GRgSLq_primary），
+     *  给输入卡右上角的 .dsh-wb-perch 加 is-hop 类播第 5 行跳跃帧，
+     *  animationend 自摘；新会话首屏之后 perch 会随 hero 卸载，届时空转。 */
+    function installPetHooks() {
+      const onClick = (event) => {
+        const target = event.target instanceof Element ? event.target : null
+        if (target === null || target.closest('[class*="GRgSLq_primary"]') === null) return
+        if (!petEnabled()) return
+        const perch = document.querySelector('.dsh-wb-perch')
+        if (perch === null) return
+        perch.classList.remove('is-hop')
+        void perch.offsetWidth
+        perch.classList.add('is-hop')
+        const done = () => {
+          perch.classList.remove('is-hop')
+          perch.removeEventListener('animationend', done)
+        }
+        perch.addEventListener('animationend', done)
+      }
+      document.addEventListener('click', onClick, true)
+      return () => document.removeEventListener('click', onClick, true)
+    }
+    /** 桌面宠物窗：应用外独立透明置顶宠物（可拖出窗口），点气泡里的会话回主窗。
+     *  窗口由宿主拉起；主窗只负责开关、把当前宠物告诉窗口、轮询会话跳转队列。 */
+    const PET_WINDOW_SWITCH_KEY = 'dsh-workbuddy-theme:pet-window'
+    const PET_WINDOW_API = '/dsh-familiars/deskpet'
+    const ACTIVITY_PENDING_API = '/dsh-familiars/activity/pending'
+    let petWindowErrorText = ''
+    let pendingTimer = null
+    let pendingTick = 0
+    // 窗口右上角 × 会退出宠物进程；只有先见过「开着」才把开关翻回关，
+    // 避免拉起后那几秒 open=false 被误判。
+    let petWindowSeenOpen = false
+    let petWindowOpenedAt = 0
+    // 用户刚把开关拨到关：这次必须真的关掉，不能被「窗口还活着就修回开」的保护吃掉。
+    let petWindowUserOff = false
+    // 宿主才是窗口开关的真相：重启竞态里开关可能被误置成 0，宠物窗还活着也得继续接气泡跳转。
+    let petWindowOpenKnown = false
+    function petWindowEnabled() {
+      try { return localStorage.getItem(PET_WINDOW_SWITCH_KEY) === '1' } catch { return false }
+    }
+    function petWindowRequest(action, payload) {
+      return fetch(`${PET_WINDOW_API}/${action}`, {
+        method: 'POST',
+        headers: { 'x-dsh-workbuddy': 'dsh', 'content-type': 'application/json' },
+        body: JSON.stringify(payload || {}),
+        cache: 'no-store',
+      })
+        .then((response) => (response.ok ? response.json() : null))
+        .catch(() => null)
+    }
+    function currentPetId() {
+      return petInfo()
+        .then((info) => {
+          const pet = selectedPet(info)
+          return pet !== null ? pet.id : ''
+        })
+        .catch(() => '')
+    }
+    // 开关/主题切换可能连着触发；串行执行，避免 open 与 close 乱序留下幽灵窗口。
+    let petWindowQueue = Promise.resolve()
+    function syncPetWindow() {
+      petWindowQueue = petWindowQueue.then(applyPetWindowState, applyPetWindowState)
+      return petWindowQueue
+    }
+    function petWindowState() {
+      return fetch(`${PET_WINDOW_API}/state`, { headers: { 'x-dsh-workbuddy': 'dsh' }, cache: 'no-store' })
+        .then((response) => (response.ok ? response.json() : null))
+        .catch(() => null)
+    }
+    async function applyPetWindowState() {
+      if (!petsEnabled()) {
+        petWindowSeenOpen = false
+        await petWindowRequest('close')
+        petWindowOpenKnown = false
+        return
+      }
+      if (!petWindowEnabled()) {
+        if (petWindowUserOff) {
+          petWindowSeenOpen = false
+          await petWindowRequest('close')
+          petWindowOpenKnown = false
+          return
+        }
+        // 宿主说窗口还活着，就别按陈旧开关误杀：重启竞态会把开关置成 0。把开关修回开。
+        const state = await petWindowState()
+        if (state === null || state.open !== true) {
+          petWindowSeenOpen = false
+          await petWindowRequest('close')
+          petWindowOpenKnown = false
+          return
+        }
+        try { localStorage.setItem(PET_WINDOW_SWITCH_KEY, '1') } catch { /* 忽略 */ }
+        notifyGate()
+      }
+      const pet = await currentPetId()
+      const result = await petWindowRequest('open', { pet })
+      if (result === null) petWindowErrorText = '宠物窗接口未就绪：宿主端改动需重启 DSH 后生效。'
+      else if (result.ok === false) petWindowErrorText = String(result.error || '宠物窗启动失败')
+      else {
+        petWindowErrorText = ''
+        if (result.open === true) {
+          petWindowSeenOpen = true
+          petWindowOpenedAt = Date.now()
+          petWindowOpenKnown = true
+        }
+      }
+      notifyGate()
+    }
+    function writePetWindowEnabled(on) {
+      petWindowUserOff = !on
+      try { localStorage.setItem(PET_WINDOW_SWITCH_KEY, on ? '1' : '0') } catch { /* 隐私模式写不了，忽略 */ }
+      if (!on) petWindowSeenOpen = false
+      notifyGate()
+      void syncPetWindow()
+    }
+    let petWindowScaleTimer = null
+    function petWindowScaleRequest(percent) {
+      if (petWindowScaleTimer !== null) clearTimeout(petWindowScaleTimer)
+      petWindowScaleTimer = setTimeout(() => {
+        petWindowScaleTimer = null
+        fetch(`${PET_WINDOW_API}/scale`, {
+          method: 'POST',
+          headers: { 'x-dsh-workbuddy': 'dsh', 'content-type': 'application/json' },
+          body: JSON.stringify({ scale: percent / 100 }),
+          cache: 'no-store',
+        })
+          .catch(() => { /* 宿主未就绪时下一轮再试 */ })
+      }, 60)
+    }
+    function watchPendingSessions() {
+      if (pendingTimer !== null) clearInterval(pendingTimer)
+      pendingTimer = setInterval(() => {
+        if (!petsEnabled()) return
+        pendingTick += 1
+        const pollPending = () => {
+          // 宿主说窗口开着也算在用：重启竞态会把开关误置成 0，但宠物窗还活着。
+          if (!petWindowEnabled() && !petWindowOpenKnown) return
+          // 隐藏页也跑着同一份客户端，会抢先把队列吃掉再切到自己看不见的页面。
+          // 只让「最近获得过焦点」的页面领任务：隐藏页拿不到焦点，点气泡时会先把 DSH 抢到前台。
+          if (Date.now() - lastFocusAt > 30000) return
+          fetch(ACTIVITY_PENDING_API + '?visible=1', { headers: { 'x-dsh-workbuddy': 'dsh' }, cache: 'no-store' })
+            .then((response) => (response.ok ? response.json() : null))
+            .then((info) => {
+              if (info === null || typeof info.id !== 'string' || info.id === '') return
+              // 宿主会对多个页面重复投递同一 id：同一页只执行一次，避免重复打开。
+              if (info.id === lastPendingOpen.id && Date.now() - lastPendingOpen.at < 12_000) return
+              lastPendingOpen = { id: info.id, at: Date.now() }
+              openChatSession(info.id, typeof info.workspace === 'string' ? info.workspace : '')
+            })
+            .catch(() => { /* 偶发失败下一轮再试 */ })
+        }
+        if (pendingTick % 3 !== 1) {
+          pollPending()
+          return
+        }
+        petWindowState()
+          .then((state) => {
+            if (state === null) return
+            if (state.open === true) {
+              petWindowOpenKnown = true
+              pollPending()
+              return
+            }
+            petWindowOpenKnown = false
+            if (!petWindowSeenOpen) return
+            // 拉起后十几秒内退出多半是重启竞态（旧宠物进程还占着配置目录），别把开关误关。
+            if (Date.now() - petWindowOpenedAt < 15_000) return
+            petWindowSeenOpen = false
+            try { localStorage.setItem(PET_WINDOW_SWITCH_KEY, '0') } catch { /* 忽略 */ }
+            notifyGate()
+          })
+          .catch(() => { /* 忽略 */ })
+      }, 600)
+    }
+    // openSession 只切主视图，不展开侧栏树；分组被手动折叠过时宿主不会自动展开。
+    // 等渲染完找不到会话行，就按工作区名把折叠的分组头点开。
+    function revealSessionInTree(sessionId, workspaceHint) {
+      if (workspaceHint === '') return
+      setTimeout(() => {
+        try {
+          if (document.querySelector(`[data-row-key="session:${sessionId}"]`) !== null) return
+          const folded = [...document.querySelectorAll('[data-row-key^="workspace:"][aria-expanded="false"]')]
+          const texts = folded.map((row) => row.textContent.trim())
+          const exact = texts.indexOf(workspaceHint)
+          const prefix = texts.findIndex((t) => t.startsWith(workspaceHint))
+          const target = folded[exact !== -1 ? exact : prefix]
+          if (target !== undefined) target.click()
+        } catch { /* 树结构随宿主版本变化时放弃展开 */ }
+      }, 250)
+    }
+    function openChatSession(sessionId, workspaceHint) {
+      try {
+        const uiWorkspace = HOST_CTX?.get?.('uiWorkspace')
+        if (uiWorkspace !== null && uiWorkspace !== undefined && typeof uiWorkspace.openSession === 'function') {
+          uiWorkspace.openSession(sessionId)
+          revealSessionInTree(sessionId, workspaceHint)
+          return true
+        }
+      } catch { /* 宿主还没提供导航服务时落回失败提示 */ }
+      return false
+    }
+
+
+    /** 宠物立牌：挂 conversation.input.dock（与 theme 的 cwd 名片同槽位各挂各的）。
+     *  CSS §32 把它 absolute 摆到新会话输入卡右上角（hero 门控显示），
+     *  点击打开 Familiars 设置分区；对话页 hero 卸载时随槽位一起消失。 */
+    function makePerch(React) {
+      return function WorkBuddyPerch() {
+        const [pet, setPet] = React.useState(null)
+        React.useEffect(() => {
+          let live = true
+          const load = () => {
+            petInfo().then((info) => { if (live) setPet(selectedPet(info)) })
+          }
+          load()
+          petListeners.add(load)
+          return () => {
+            live = false
+            petListeners.delete(load)
+          }
+        }, [])
+        if (pet === null) return null
+        return React.createElement('button', {
+          type: 'button',
+          className: 'dsh-wb-perch',
+          title: pet.name + ' · 打开 Familiars 设置',
+          'aria-label': '打开 Familiars 设置',
+          style: petFrameStyle(pet, 72),
+          onClick: openFamiliarsSettings,
+        })
+      }
+    }
+
     /** ---------------- 插件入口 ---------------- */
 
     function registerSurfaces(slots, React, note) {
@@ -2886,12 +3424,13 @@ html[data-dsh-wb] [data-row-key^="session:"]:has([data-state="warning"]) .dsh-wb
       attach('conversation.session.header.utilities', { id: 'workbuddy-search', order: 12 }, makeSearchButton(React))
       attach('conversation.input.right', { id: 'workbuddy-enhance', order: 10 }, makeEnhanceButton(React))
       attach('conversation.input.right', { id: 'workbuddy-overview-entry', order: 9 }, makeOverviewEntry(React))
+      attach('conversation.input.dock', { id: 'workbuddy-perch', order: 31 }, makePerch(React))
 
       // 设置分组：order 18 与 theme 的「WorkBuddy 外观」同档；theme 不在时它照样出现
       attach('settings.section', {
-        id: 'play-pets',
+        id: 'familiars',
         order: 18,
-        label: () => 'Play Pets',
+        label: () => 'Familiars',
       }, makeSection(React))
 
       return () => { for (const off of offs) { try { off() } catch { /* 忽略 */ } } }
@@ -2907,10 +3446,16 @@ html[data-dsh-wb] [data-row-key^="session:"]:has([data-state="warning"]) .dsh-wb
       applyTurnModelGate()
       applyOverviewGate()
       applyEnhanceGate()
+      applyPetGate()
       track(installSearchHooks())
+      track(installPetHooks())
+      track(watchPendingSessions())
+      void syncPetWindow()
+      window.addEventListener('focus', () => { lastFocusAt = Date.now() })
+      if (document.hasFocus()) lastFocusAt = Date.now()
 
       const slots = ctx.get('slots')
-      const note = (msg) => console.info('[dsh-play-pets] ' + msg)
+      const note = (msg) => console.info('[dsh-familiars] ' + msg)
 
       if (React === null || React === undefined || slots === null || slots === undefined) {
         note('宿主未提供 slots/react，槽位与设置页跳过（门控与样式仍然生效）')

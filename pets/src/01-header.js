@@ -1,10 +1,10 @@
-// dsh-play-pets — 浏览器侧。
+// dsh-familiars — 浏览器侧。
 //
 // 从 dsh-workbuddy-theme 拆出的附加功能独立包（方案 D，见 docs/SPLIT-PLAN.md）：
 // 不依赖主题包安装，颜色自带 --wb-pets-fallback-* 回退层，设置行样式自带小份复制。
-// 与 theme 同装时各挂各的部件、互不包含；开关与设置在 settings.section「Play Pets」。
+// 与 theme 同装时各挂各的部件、互不包含；开关与设置在 settings.section「Familiars」。
 window.__ModuleLoader__.load({
-  id: 'dsh-play-pets',
+  id: 'dsh-familiars',
   factory(require) {
     var module = { exports: {} }
     var exports = module.exports
@@ -15,16 +15,16 @@ window.__ModuleLoader__.load({
     try {
       React = require('react')
     } catch (error) {
-      console.info('[dsh-play-pets] require("react") 失败，槽位组件跳过：', error)
+      console.info('[dsh-familiars] require("react") 失败，槽位组件跳过：', error)
     }
 
     /** 覆盖层来源标识（同名再调用即整层替换并置顶）。 */
-    const SOURCE = 'dsh-play-pets'
-    const WIDGET_STYLE_ID = 'dsh-play-pets-css'
+    const SOURCE = 'dsh-familiars'
+    const WIDGET_STYLE_ID = 'dsh-familiars-css'
 
     /** pets 总开关：轻量停用手段（保留 localStorage 与 ~/.codex/pets 数据），
      *  整包卸载走宿主。默认开。 */
-    const PETS_KEY = 'dsh-play-pets:enabled'
+    const PETS_KEY = 'dsh-familiars:enabled'
     function petsEnabled() {
       try { return localStorage.getItem(PETS_KEY) !== '0' } catch { return true }
     }
@@ -56,7 +56,7 @@ window.__ModuleLoader__.load({
 
     function teardown() {
       for (const fn of dispose.reverse()) {
-        try { fn() } catch (error) { console.warn('[dsh-play-pets] cleanup failed', error) }
+        try { fn() } catch (error) { console.warn('[dsh-familiars] cleanup failed', error) }
       }
       dispose = []
     }

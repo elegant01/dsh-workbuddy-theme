@@ -102,14 +102,12 @@
           handles.tokens = () => {}
           handles.skin = () => {}
           applyTheme()
-          applyPetGate()
           applyCodehlGate()
           applySurfaceGate()
           applyMotionGate()
           applyIconsGate()
           applyDividerGate()
           notifyGate()
-          void syncPetWindow()
         })
       }
 
@@ -167,16 +165,12 @@
       track(() => handles.structure())
       track(() => handles.tokens())
       track(() => handles.skin())
-      applyPetGate()
       applyCodehlGate()
       applySurfaceGate()
       applyMotionGate()
       applyIconsGate()
       applyDividerGate()
       applyTheme()
-      watchPendingSessions()
-      void syncPetWindow()
-      track(installPetHooks())
       track(installTerminalCopyHooks())
       track(installThinkingHooks())
       track(installMenuEntryHooks())

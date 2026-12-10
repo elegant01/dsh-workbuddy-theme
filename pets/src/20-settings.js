@@ -1,5 +1,5 @@
 
-    /** Play Pets 设置页（settings.section: play-pets）。
+    /** Familiars 设置页（settings.section: familiars）。
      *  行组件与分段按钮的类名跟 theme 设置页同名（.dsh-wb-row / .dsh-wb-segmented），
      *  样式在本包 WIDGET_CSS 里复制了一份小而全的：theme 不在时也能正常渲染。 */
     function makeSection(React) {
@@ -107,6 +107,21 @@
         )
       }
 
+      function PetScaleSlider(props) {
+        return h('div', { className: 'dsh-wb-pet-scale' },
+          h('input', {
+            type: 'range',
+            min: '75',
+            max: '150',
+            step: '5',
+            value: String(props.value),
+            'aria-label': '宠物大小',
+            onChange: (event) => props.onChange(Number(event.target.value)),
+          }),
+          h('span', { className: 'dsh-wb-pet-scale-num' }, props.value + '%'),
+        )
+      }
+
       function PlayPetsSection() {
         const [master, setMaster] = React.useState(petsEnabled)
         const [turnModel, setTurnModel] = React.useState(turnModelEnabled)
@@ -115,11 +130,75 @@
         const [enhanceModel, setEnhanceModelState] = React.useState(enhanceModelChoice)
         const [enhanceStyle, setEnhanceStyleState] = React.useState(enhanceStyleChoice)
         const [catalog, setCatalog] = React.useState(null)
+        const [pets, setPets] = React.useState([])
+        const [petOn, setPetOn] = React.useState(petEnabled)
+        const [petWindowOn, setPetWindowOn] = React.useState(petWindowEnabled)
+        const [petWinError, setPetWinError] = React.useState(petWindowErrorText)
+        const [petWinScale, setPetWinScale] = React.useState(100)
+        const scaleBusy = React.useRef(0)
         React.useEffect(() => {
           let live = true
           enhanceCatalog().then((info) => { if (live) setCatalog(info ?? false) })
           return () => { live = false }
         }, [])
+        React.useEffect(() => {
+          let live = true
+          const load = () => {
+            petInfo().then((info) => { if (live) setPets(info === null ? [] : info.pets) })
+          }
+          load()
+          petListeners.add(load)
+          return () => {
+            live = false
+            petListeners.delete(load)
+          }
+        }, [])
+        const pet = selectedPet(pets.length === 0 ? null : { pets })
+        function pickPet(id) {
+          if (pet !== null && pet.id === id) return
+          try { localStorage.setItem(PET_ID_KEY, id) } catch { /* 隐私模式写不了，忽略 */ }
+          refreshPets()
+          void petWindowRequest('pet', { pet: id })
+        }
+        function openPetDir(event) {
+          const btn = event.currentTarget
+          fetch('/dsh-familiars/pet/open-dir', { method: 'POST', headers: { 'x-dsh-workbuddy': 'dsh' } })
+            .then((r) => r.json())
+            .then((info) => {
+              if (info === null || info.ok !== true) throw new Error(info?.error ?? '打开失败')
+              btn.textContent = '已打开'
+            })
+            .catch(() => { btn.textContent = '打开失败' })
+            .finally(() => { setTimeout(() => { btn.textContent = '打开宠物目录' }, 1600) })
+        }
+        // 总开关/宠物窗状态变化时同步（pets 总开关广播 notifyGate，宠物窗 glue 也走同一把）。
+        React.useEffect(() => {
+          const fn = () => {
+            setPetWindowOn(petWindowEnabled())
+            setPetWinError(petWindowErrorText)
+            setPetOn(petEnabled())
+          }
+          gateListeners.add(fn)
+          return () => { gateListeners.delete(fn) }
+        }, [])
+        // 宠物窗开着时从宿主取当前缩放，滑块跟宠物窗保持一致（右键菜单调过也能同步回来）。
+        React.useEffect(() => {
+          if (!petWindowOn) return undefined
+          let live = true
+          const pull = () => {
+            fetch(`${PET_WINDOW_API}/state`, { headers: { 'x-dsh-workbuddy': 'dsh' }, cache: 'no-store' })
+              .then((response) => (response.ok ? response.json() : null))
+              .then((state) => {
+                if (!live || state === null || typeof state.scale !== 'number') return
+                if (Date.now() < scaleBusy.current) return
+                setPetWinScale(Math.round(state.scale * 100))
+              })
+              .catch(() => { /* 下一轮再试 */ })
+          }
+          pull()
+          const timer = setInterval(pull, 1500)
+          return () => { live = false; clearInterval(timer) }
+        }, [petWindowOn])
         return h('div', { className: 'dsh-wb-panel' },
           h(Row, {
             label: '总开关',
@@ -208,6 +287,81 @@
               },
             }),
           }),
+          h(Row, {
+            label: '桌面宠物窗',
+            desc: '在应用外开一只独立透明置顶的宠物，可拖到窗口外。单击挥手、双击跳跃、拖动跑动、右键菜单；有进行中的会话时，宠物头顶自动冒出窄卡气泡（进行中在最上，中断/失败的往下堆），全部结束自动消失。右键菜单「关闭宠物窗」后，这个开关会自动回到「关」。默认关。'
+              + (petWinError ? ' ⚠ ' + petWinError : ''),
+            control: h(Segmented, {
+              value: petWindowOn ? 'on' : 'off',
+              options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
+              onChange: (id) => {
+                const next = id === 'on'
+                writePetWindowEnabled(next)
+                setPetWindowOn(next)
+              },
+            }),
+          }),
+          petWindowOn ? h(Row, {
+            label: '宠物大小',
+            desc: '拖动滑块实时调整桌面宠物的大小（75%～150%）；在宠物上右键菜单也能调。',
+            control: h(PetScaleSlider, {
+              value: petWinScale,
+              onChange: (value) => {
+                scaleBusy.current = Date.now() + 700
+                setPetWinScale(value)
+                petWindowScaleRequest(value)
+              },
+            }),
+          }) : null,
+          pet === null ? null : h('div', { className: 'dsh-wb-row dsh-wb-row-stack' },
+            h('div', { className: 'dsh-wb-row-main' },
+              h('div', { className: 'dsh-wb-row-label' }, '宠物联动'),
+              h('div', { className: 'dsh-wb-row-desc' },
+                !petOn
+                  ? '已关闭：新会话不显示宠物。'
+                  : '来源：内置 Codex 宠物（自动导入）+ ~/.codex/pets + 自制目录。做新宠物：在 DSH 对话里说「帮我做一只宠物」，或点「打开宠物目录」手工放图集（1536×2288，规范见插件 docs/CODEX-PET-CONTRACT.md）。',
+              ),
+            ),
+            h('div', { className: 'dsh-wb-pet-bar' },
+              h('button', {
+                type: 'button',
+                className: 'dsh-wb-pet-open',
+                title: '打开自制宠物目录（图集放这里会被自动发现）',
+                onClick: openPetDir,
+              }, '打开宠物目录'),
+              pets.length > 1
+                ? h('div', { className: 'dsh-wb-pet-list', role: 'radiogroup', 'aria-label': '选择宠物' },
+                  pets.map((item) => {
+                    const on = pet.id === item.id
+                    return h('button', {
+                      key: item.id,
+                      type: 'button',
+                      role: 'radio',
+                      'aria-checked': on ? 'true' : 'false',
+                      className: 'dsh-wb-pet-option' + (on ? ' is-on' : ''),
+                      title: item.name || item.id,
+                      onClick: () => pickPet(item.id),
+                    },
+                      h('span', { className: 'dsh-wb-pet-thumb', style: petFrameStyle(item, 30) }),
+                      h('span', { className: 'dsh-wb-pet-name' }, item.name || item.id),
+                    )
+                  }),
+                )
+                : h('span', { className: 'dsh-wb-pet-chip' },
+                  h('span', { className: 'dsh-wb-pet-thumb', style: petFrameStyle(pet, 30) }),
+                  h('span', { className: 'dsh-wb-pet-name' }, pet.name),
+                ),
+              h(Segmented, {
+                value: petOn ? 'on' : 'off',
+                options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
+                onChange: (id) => {
+                  const next = id === 'on'
+                  writePetEnabled(next)
+                  setPetOn(next)
+                },
+              }),
+            ),
+          ),
         )
       }
 
