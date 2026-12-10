@@ -470,6 +470,7 @@ html[data-dsh-wb] [data-row-key^="session:"]:has([data-state="warning"]) .dsh-wb
   cursor: pointer;
 }
 .dsh-wb-guide-close:hover { color: var(--dsw-alias-label-primary); }
+.dsh-wb-guide-err { margin-top: 6px; font-size: 12px; line-height: 18px; color: #d97706; }
 
 /* ============ 33. 模型品牌图标 ============
    DSH 模型菜单在名字 span 上带 data-provider-id / data-model-id（ModelSelect
