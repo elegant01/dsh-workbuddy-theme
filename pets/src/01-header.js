@@ -34,6 +34,8 @@ window.__ModuleLoader__.load({
       applyPetsGate()
       applySearchGate()
       applyTurnModelGate()
+      applyOverviewGate()
+      applyEnhanceGate()
       notifyGate()
       for (const fn of petsListeners) {
         try { fn() } catch { /* 单个订阅方出错不影响其他 */ }

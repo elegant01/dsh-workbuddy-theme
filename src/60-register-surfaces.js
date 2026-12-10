@@ -13,7 +13,6 @@
         attach('sidebar.session.row.trailing', { id: 'workbuddy-dot', order: 10 }, makeTrailing(React))
         attach('conversation.session.header.utilities', { id: 'workbuddy-stat', order: 10 }, makeUtility(React))
         attach('conversation.input.dock', { id: 'workbuddy-actions', order: 30 }, makeDock(React))
-        attach('conversation.input.right', { id: 'workbuddy-enhance', order: 10 }, makeEnhanceButton(React))
       }
 
       // 整页设置：order 18 排在 agent-presets(20) 之前、plugins(15) 之后

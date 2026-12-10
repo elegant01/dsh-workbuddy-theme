@@ -14,6 +14,7 @@
 
       attach('conversation.chat.turnTail', { id: 'workbuddy-turnmodel', order: 10 }, makeTurnModel(React))
       attach('conversation.session.header.utilities', { id: 'workbuddy-search', order: 12 }, makeSearchButton(React))
+      attach('conversation.input.right', { id: 'workbuddy-enhance', order: 10 }, makeEnhanceButton(React))
       attach('conversation.input.right', { id: 'workbuddy-overview-entry', order: 9 }, makeOverviewEntry(React))
 
       // 设置分组：order 18 与 theme 的「WorkBuddy 外观」同档；theme 不在时它照样出现
@@ -28,12 +29,14 @@
 
     function apply(ctx) {
       teardown()
+      HOST_CTX = ctx
 
       // 常驻小部件层 + 门控：不依赖任何宿主服务，先于槽位注册生效。
       track(installWidgetStyle())
       applyPetsGate()
       applyTurnModelGate()
       applyOverviewGate()
+      applyEnhanceGate()
       track(installSearchHooks())
 
       const slots = ctx.get('slots')

@@ -34,6 +34,8 @@ window.__ModuleLoader__.load({
       applyPetsGate()
       applySearchGate()
       applyTurnModelGate()
+      applyOverviewGate()
+      applyEnhanceGate()
       notifyGate()
       for (const fn of petsListeners) {
         try { fn() } catch { /* 单个订阅方出错不影响其他 */ }
@@ -665,6 +667,441 @@ html:not(:has([class*="composerHero"])) .dsh-wb-ov-entry { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .dsh-wb-ov-cell { transition: none; }
 }
+/* 增强块 CSS（自 theme 迁入）。modelpick 项的品牌图标规则属 theme 图标表（§33，
+   跟 data-dsh-wb-icons gate），独立安装时菜单项降级为纯文本名，不塌版。 */
+/* 增强用模型选择器：对齐 DSH 对话区的模型菜单形态——
+   触发器 = 品牌图标 + 具体模型名；菜单按 provider 分组，每项带图标与勾选。
+   品牌图标复用第 33 段的 mask 规则（带 data-model-id/data-provider-id 的
+   trigger 与 menuitemradio 都命中），主题关闭时自动回落宿主原生图标位。 */
+.dsh-wb-modelpick { position: relative; flex: none; }
+.dsh-wb-modelpick-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 180px;
+  max-width: 300px;
+  padding: 5px 10px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 8px;
+  background-color: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 13px;
+  line-height: 20px;
+  cursor: pointer;
+  transition: background-color .15s cubic-bezier(.4, 0, .2, 1);
+}
+.dsh-wb-modelpick-trigger:hover:not(:disabled) { background-color: var(--dsw-alias-interactive-bg-hover); }
+.dsh-wb-modelpick-trigger:disabled { opacity: .5; cursor: default; }
+.dsh-wb-modelpick-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dsh-wb-modelpick-name.is-empty { color: var(--dsw-alias-label-tertiary); }
+.dsh-wb-modelpick-caret {
+  flex: none;
+  display: inline-block;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 10px;
+  margin-left: auto;
+  transition: transform .15s cubic-bezier(.4, 0, .2, 1);
+}
+.dsh-wb-modelpick-trigger[aria-expanded="true"] .dsh-wb-modelpick-caret { transform: rotate(180deg); }
+.dsh-wb-modelpick-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  min-width: 240px;
+  max-height: 320px;
+  overflow-y: auto;
+  padding: 6px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 10px;
+  background-color: var(--dsw-alias-bg-base);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 12%);
+  z-index: 60;
+}
+.dsh-wb-modelpick-group + .dsh-wb-modelpick-group { margin-top: 4px; }
+.dsh-wb-modelpick-group-title {
+  padding: 6px 10px 2px;
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--dsw-alias-label-tertiary);
+}
+.dsh-wb-modelpick-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 13px;
+  line-height: 20px;
+  text-align: left;
+  cursor: pointer;
+}
+.dsh-wb-modelpick-item:hover { background-color: var(--dsw-alias-interactive-bg-hover); }
+.dsh-wb-modelpick-check { margin-left: auto; color: var(--wb-control-on, var(--wb-pets-fallback-control-on)); }
+.dsh-wb-modelpick-empty {
+  padding: 10px;
+  font-size: 12px;
+  line-height: 20px;
+  color: var(--dsw-alias-label-tertiary);
+}
+/* 增强提示词钮：输入卡工具栏（发送钮左侧），ghost 圆钮 */
+.dsh-wb-enhance {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  cursor: pointer;
+  transition: background-color .15s cubic-bezier(.4, 0, .2, 1), color .15s cubic-bezier(.4, 0, .2, 1);
+}
+.dsh-wb-enhance:hover:not(:disabled) {
+  background-color: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-primary);
+}
+.dsh-wb-enhance:active:not(:disabled) { background-color: var(--dsw-alias-interactive-bg-active, var(--dsw-alias-interactive-bg-hover)); }
+.dsh-wb-enhance:disabled { opacity: .4; cursor: default; }
+.dsh-wb-enhance.is-revert { color: var(--wb-control-on, var(--wb-pets-fallback-control-on)); }
+.dsh-wb-enhance.is-revert:hover:not(:disabled) { color: var(--wb-control-on, var(--wb-pets-fallback-control-on)); }
+.dsh-wb-enhance.is-error { color: #e03131; }
+.dsh-wb-enhance svg { width: 16px; height: 16px; }
+.dsh-wb-enhance-spin {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--wb-control-on, var(--wb-pets-fallback-control-on)) 25%, transparent);
+  border-top-color: var(--wb-control-on, var(--wb-pets-fallback-control-on));
+  animation: dsh-wb-enhance-rot .8s linear infinite;
+}
+@keyframes dsh-wb-enhance-rot { to { transform: rotate(360deg); } }
+.dsh-wb-row-stack { flex-direction: column; align-items: stretch; gap: 12px; }
+.dsh-wb-skins {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.dsh-wb-skin-card {
+  position: relative;
+  display: block;
+  padding: 0;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 10px;
+  overflow: hidden;
+  background-color: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color .15s, box-shadow .15s;
+}
+.dsh-wb-skin-card:hover { border-color: var(--dsw-alias-border-l3); box-shadow: 0 2px 8px rgb(0 0 0 / 7%); }
+.dsh-wb-skin-card.is-on { border-color: var(--bk-accent); box-shadow: inset 0 0 0 1px var(--bk-accent); }
+.dsh-wb-skin-thumb {
+  height: 104px;
+  padding: 9px;
+  box-sizing: border-box;
+  background-color: var(--bk-bg);
+}
+.dsh-wb-skin-win {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--bk-line);
+  border-radius: 6px;
+  background-color: var(--bk-card);
+  box-shadow: 0 1px 3px rgb(20 30 50 / 8%);
+}
+.dsh-wb-skin-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 12px;
+  padding: 0 6px;
+  border-bottom: 1px solid var(--bk-line);
+}
+.dsh-wb-skin-bar i { width: 3px; height: 3px; border-radius: 50%; background: currentColor; opacity: .28; }
+.dsh-wb-skin-body { flex: 1; display: flex; min-height: 0; }
+.dsh-wb-skin-side {
+  flex: none;
+  width: 36px;
+  padding: 7px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  background-color: var(--bk-side);
+}
+.dsh-wb-skin-side i { display: block; height: 3px; border-radius: 2px; background: currentColor; opacity: .18; }
+.dsh-wb-skin-ava { width: 9px; height: 9px; margin-bottom: 1px; border-radius: 50%; background-color: var(--bk-accent); opacity: .85; }
+.dsh-wb-skin-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 7px 8px 6px;
+}
+.dsh-wb-skin-main > i { height: 3px; border-radius: 2px; background: currentColor; opacity: .16; }
+.dsh-wb-skin-main > i.l1 { width: 78%; }
+.dsh-wb-skin-main > i.l2 { width: 56%; }
+.dsh-wb-skin-bub {
+  align-self: flex-end;
+  width: 58%;
+  height: 13px;
+  box-sizing: border-box;
+  border: 1px solid var(--bk-line);
+  border-radius: 5px 5px 2px 5px;
+  background-color: var(--bk-bubble);
+}
+.dsh-wb-skin-composer {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  height: 14px;
+  padding: 0 3px;
+  border: 1px solid var(--bk-line);
+  border-radius: 5px;
+  background-color: var(--bk-card);
+}
+.dsh-wb-skin-composer span { width: 12px; height: 7px; border-radius: 3.5px; background-color: var(--bk-accent); }
+.dsh-wb-skin-cap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 10px 8px;
+  border-top: 1px solid var(--dsw-alias-border-l2);
+}
+.dsh-wb-skin-name { font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-primary); }
+.dsh-wb-skin-sub { margin-left: auto; font-size: 11px; line-height: 16px; color: var(--dsw-alias-label-tertiary); }
+.dsh-wb-skin-check {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background-color: var(--bk-accent);
+  color: #fff;
+  font-size: 10px;
+  line-height: 16px;
+  text-align: center;
+}
+/* 原生 DOM 版弹窗的卡是常驻节点，勾选靠 is-on 显隐；React 版只在选中时渲染，规则对两者都成立。 */
+.dsh-wb-skin-card:not(.is-on) .dsh-wb-skin-check { display: none; }
+.dsh-wb-pet-chip { display: inline-flex; align-items: center; gap: 8px; }
+.dsh-wb-pet-thumb {
+  flex: none;
+  width: 30px;
+  height: 33px;
+  border-radius: 6px;
+  background-color: var(--dsw-alias-interactive-bg-hover);
+  background-repeat: no-repeat;
+}
+.dsh-wb-pet-name { font-size: 13px; line-height: 20px; color: var(--dsw-alias-label-primary); }
+.dsh-wb-pet-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.dsh-wb-pet-open {
+  flex: none;
+  border: 1px solid var(--dsw-alias-border-secondary, rgba(15, 23, 42, .18));
+  border-radius: 8px;
+  padding: 4px 10px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 12px;
+  line-height: 18px;
+  cursor: pointer;
+}
+.dsh-wb-pet-open:hover { color: var(--dsw-alias-label-primary); background: var(--dsw-alias-fill-secondary, rgba(15, 23, 42, .06)); }
+.dsh-wb-pet-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.dsh-wb-pet-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 10px 3px 4px;
+  border: .5px solid var(--dsw-alias-border-l2);
+  border-radius: 8px;
+  background-color: var(--dsw-alias-bg-base);
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 13px;
+  line-height: 20px;
+  cursor: pointer;
+}
+.dsh-wb-pet-option:hover { background-color: var(--dsw-alias-interactive-bg-hover); }
+.dsh-wb-pet-option.is-on {
+  border-color: var(--wb-control-on, var(--wb-pets-fallback-control-on));
+  box-shadow: inset 0 0 0 1px var(--wb-control-on, var(--wb-pets-fallback-control-on));
+}
+.dsh-wb-pet-option:focus-visible { outline: 2px solid var(--wb-control-on, var(--wb-pets-fallback-control-on)); outline-offset: 2px; }
+
+/* ============ 28. 会话行徽标（P2）============
+   挂在 sidebar.session.row.trailing（list，inline: true），
+   渲染在时间戳右边、行 hover 时随 .rowResting 一起隐藏。
+   WorkBuddy 的会话行右边是一个小圆点 + 极小的状态字。 */
+.dsh-wb-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: var(--dsw-alias-label-tertiary);
+  opacity: .55;
+}
+/* 进行中的会话（行首宿主状态点 data-state=ongoing）把尾点点亮成主题色；
+   等审批/等回答（warning）用宿主告警色，两者可区分；完成/空闲保持灰色。 */
+html[data-dsh-wb] [data-row-key^="session:"]:has([data-state="ongoing"]) .dsh-wb-dot {
+  background-color: var(--wb-control-on, var(--wb-pets-fallback-control-on));
+  opacity: 1;
+}
+html[data-dsh-wb] [data-row-key^="session:"]:has([data-state="warning"]) .dsh-wb-dot {
+  background-color: var(--dsw-alias-state-warn-primary);
+  opacity: 1;
+}
+
+/* ============ 29. 会话头统计（P2）============
+   挂在 conversation.session.header.utilities（list，scope: session）。
+   宿主容器本身 gap 8px、margin-left 20px，这里只定义胶囊本身。 */
+.dsh-wb-stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 9999px;
+  padding: 2px 10px;
+  font-size: 12px;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+  color: var(--dsw-alias-label-tertiary);
+  background-color: var(--dsw-alias-interactive-bg-hover);
+  white-space: nowrap;
+  cursor: default;
+}
+.dsh-wb-stat-label { color: var(--dsw-alias-label-tertiary); }
+.dsh-wb-stat-value { color: var(--dsw-alias-label-secondary); }
+
+/* ============ 27. 输入框上方的快捷条（P2）============
+   挂在 conversation.input.dock（list，scope: session），位于输入卡正上方。
+   WorkBuddy 的同类条：浅灰胶囊、12px 字号、6px 圆角、横排可换行。 */
+.dsh-wb-actions {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 2px 2px;
+}
+.dsh-wb-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: .5px solid var(--dsw-alias-border-l3);
+  border-radius: 8px;
+  padding: 4px 10px;
+  font: inherit;
+  font-size: 12px;
+  line-height: 20px;
+  color: var(--dsw-alias-label-secondary);
+  background-color: var(--dsw-alias-bg-layer-1);
+  cursor: pointer;
+  transition: background-color .15s ease, color .15s ease;
+}
+.dsh-wb-action:hover {
+  color: var(--dsw-alias-label-primary);
+  background-color: var(--dsw-alias-interactive-bg-hover);
+}
+.dsh-wb-action[disabled] { opacity: .45; cursor: default; }
+
+/* ============ 30. 切换淡入淡出 ============
+   主题开关与交互色/密度切换都走 document.startViewTransition，
+   这里把默认 ~250ms 收到 200ms。不支持的宿主直接跳过动画、即时切换。 */
+::view-transition-old(root),
+::view-transition-new(root) { animation-duration: .2s; }
+
+/* ============ 31. 控件预览与适配告警 ============
+   设置页底部的控件全家福：一格一件，主题生效时按主题渲染、
+   关闭时回落宿主原生，哪格不对就说明哪处坏了。
+   琥珀色告警（#b45309/#d97706）在明暗两态都成立。 */
+.dsh-wb-stat-warn {
+  color: #b45309;
+  background-color: transparent;
+  border: .5px solid #d97706;
+}
+.dsh-wb-stat-warn .dsh-wb-stat-value { color: inherit; }
+
+.dsh-wb-preview {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
+  padding: 12px;
+  border: .5px solid var(--dsw-alias-border-l2);
+  border-radius: 12px;
+}
+.dsh-wb-preview-item { display: flex; flex-direction: column; gap: 6px; }
+.dsh-wb-preview-label { font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-tertiary); }
+.dsh-wb-preview-row { display: flex; align-items: center; gap: 10px; min-height: 24px; }
+.dsh-wb-swatch {
+  width: 24px;
+  height: 16px;
+  border-radius: 4px;
+  border: .5px solid rgb(128 128 128 / 30%);
+}
+/* 页脚：版本号 + GitHub 仓库 + Star。外链交给宿主 setWindowOpenHandler 弹系统浏览器。 */
+.dsh-wb-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: .5px solid var(--dsw-alias-border-l2);
+}
+.dsh-wb-footer-meta { display: flex; align-items: center; gap: 8px; min-width: 0; flex-wrap: wrap; }
+.dsh-wb-footer-name { font-size: 13px; line-height: 20px; color: var(--dsw-alias-label-secondary); }
+.dsh-wb-footer-version {
+  flex: none;
+  padding: 0 8px;
+  border-radius: 999px;
+  background-color: var(--dsw-alias-interactive-bg-hover);
+  font-size: 12px;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+  color: var(--dsw-alias-label-secondary);
+}
+.dsh-wb-footer-actions { display: inline-flex; gap: 8px; flex: none; }
+/* GitHub · Star 胶囊：GitHub 图标 + 星形，悬停时星星变金色 */
+.dsh-wb-github {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 999px;
+  background-color: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-primary);
+  font-size: 13px;
+  line-height: 20px;
+  text-decoration: none;
+}
+.dsh-wb-github:hover { background-color: var(--dsw-alias-interactive-bg-hover); }
+.dsh-wb-github > svg { flex: none; }
+.dsh-wb-github-sep { color: var(--dsw-alias-label-tertiary); }
+.dsh-wb-github-star { transition: color 120ms ease; }
+.dsh-wb-github:hover .dsh-wb-github-star { color: #e3b341; }
+
 `
 
     /** 每轮底部模型标签：默认开。数据取宿主 turn-tail 的 routes（provider/model），
@@ -1318,10 +1755,99 @@ html:not(:has([class*="composerHero"])) .dsh-wb-ov-entry { display: none; }
         )
       }
 
+      function findCatalogModel(catalog, value) {
+        if (!catalog || !Array.isArray(catalog.providers) || typeof value !== 'string') return null
+        const slash = value.indexOf('/')
+        if (slash <= 0) return null
+        const providerId = value.slice(0, slash)
+        const modelId = value.slice(slash + 1)
+        for (const group of catalog.providers) {
+          if (group.id !== providerId || !Array.isArray(group.models)) continue
+          for (const model of group.models) {
+            if (model.id === modelId) return { providerId, modelId, name: model.name }
+          }
+        }
+        return null
+      }
+
+      /** 增强用模型选择器：对齐 DSH 对话区的模型菜单形态（按 provider 分组、勾选回显）。
+       *  独立安装时菜单项不带品牌图标（图标表属 theme 包），名字与勾选不受影响。 */
+      function ModelPicker(props) {
+        const [open, setOpen] = React.useState(false)
+        const rootRef = React.useRef(null)
+        React.useEffect(() => {
+          if (!open) return undefined
+          const onDocDown = (event) => {
+            if (rootRef.current !== null && !rootRef.current.contains(event.target)) setOpen(false)
+          }
+          document.addEventListener('mousedown', onDocDown)
+          return () => document.removeEventListener('mousedown', onDocDown)
+        }, [open])
+        const catalog = props.catalog
+        const groups = catalog && Array.isArray(catalog.providers) ? catalog.providers : []
+        let display = findCatalogModel(catalog, props.value)
+        if (display === null && props.value === '' && catalog && catalog.default) {
+          display = findCatalogModel(catalog, catalog.default.provider + '/' + catalog.default.model)
+        }
+        const triggerName = h('span', {
+          className: 'dsh-wb-modelpick-name' + (display === null ? ' is-empty' : ''),
+          ...(display === null ? {} : { 'data-model-id': display.modelId, 'data-provider-id': display.providerId }),
+        }, display !== null ? display.name : '请选择模型')
+        return h('div', { className: 'dsh-wb-modelpick', ref: rootRef },
+          h('button', {
+            type: 'button',
+            className: 'dsh-wb-modelpick-trigger',
+            'aria-haspopup': 'menu',
+            'aria-expanded': open ? 'true' : 'false',
+            disabled: props.disabled === true,
+            onClick: () => setOpen((value) => !value),
+          },
+            triggerName,
+            h('span', { className: 'dsh-wb-modelpick-caret', 'aria-hidden': 'true' }, '▾'),
+          ),
+          open
+            ? h('div', { className: 'dsh-wb-modelpick-menu', role: 'menu' },
+              groups.length === 0
+                ? h('div', { className: 'dsh-wb-modelpick-empty' }, '模型列表不可用（需重启 DSH 后可用）')
+                : groups.map((group) => h('div', { key: group.id, className: 'dsh-wb-modelpick-group' },
+                  h('div', { className: 'dsh-wb-modelpick-group-title' }, group.name),
+                  group.models.map((model) => {
+                    const value = group.id + '/' + model.id
+                    const selected = value === props.value
+                    return h('button', {
+                      key: value,
+                      type: 'button',
+                      role: 'menuitemradio',
+                      'aria-checked': selected ? 'true' : 'false',
+                      className: 'dsh-wb-modelpick-item' + (selected ? ' is-on' : ''),
+                      onClick: () => {
+                        props.onChange(value)
+                        setOpen(false)
+                      },
+                    },
+                      h('span', { 'data-model-id': model.id, 'data-provider-id': group.id }, model.name),
+                      selected ? h('span', { className: 'dsh-wb-modelpick-check', 'aria-hidden': 'true' }, '✓') : null,
+                    )
+                  }),
+                )),
+            )
+            : null,
+        )
+      }
+
       function PlayPetsSection() {
         const [master, setMaster] = React.useState(petsEnabled)
         const [turnModel, setTurnModel] = React.useState(turnModelEnabled)
         const [overview, setOverview] = React.useState(overviewEnabled)
+        const [enhanceOn, setEnhanceOn] = React.useState(enhanceEnabled)
+        const [enhanceModel, setEnhanceModelState] = React.useState(enhanceModelChoice)
+        const [enhanceStyle, setEnhanceStyleState] = React.useState(enhanceStyleChoice)
+        const [catalog, setCatalog] = React.useState(null)
+        React.useEffect(() => {
+          let live = true
+          enhanceCatalog().then((info) => { if (live) setCatalog(info ?? false) })
+          return () => { live = false }
+        }, [])
         return h('div', { className: 'dsh-wb-panel' },
           h(Row, {
             label: '总开关',
@@ -1359,6 +1885,54 @@ html:not(:has([class*="composerHero"])) .dsh-wb-ov-entry { display: none; }
                 const next = id === 'on'
                 writeOverview(next)
                 setOverview(next)
+              },
+            }),
+          }),
+          h(Row, {
+            label: '增强提示词',
+            desc: '输入框发送钮左侧加魔法棒：点一下把草稿扩写成更完整的提示词，完成后可撤销，手改即失效；每次点击消耗所选模型额度。',
+            control: h(Segmented, {
+              value: enhanceOn ? 'on' : 'off',
+              options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
+              onChange: (id) => {
+                const next = id === 'on'
+                writeEnhance(next)
+                setEnhanceOn(next)
+              },
+            }),
+          }),
+          h(Row, {
+            label: '增强用模型',
+            desc: catalog === false
+              ? '宿主端接口未就绪：重启 DSH 后可用（client.js 热更不挂宿主路由）。'
+              : catalog === null
+                ? '正在读取 DSH 模型列表…'
+                : '选项取自 DSH 模型列表（按 provider 分组）；不选时显示当前默认模型。',
+            control: h(ModelPicker, {
+              catalog: catalog || null,
+              value: enhanceModel,
+              disabled: !enhanceOn,
+              onChange: (value) => {
+                writeEnhanceModel(value)
+                setEnhanceModelState(value)
+              },
+            }),
+          }),
+          h(Row, {
+            label: '增强风格',
+            desc: '只改变增强结果的写法，不改变铁律（不回答请求、语言一致、只输出提示词）：精简更短；严谨规格按「目标 / 范围与约束 / 预期输出」分节；头脑风暴引导多方案探索后再收敛。',
+            control: h(Segmented, {
+              value: enhanceStyle === '' ? 'default' : enhanceStyle,
+              options: [
+                { id: 'default', label: '默认' },
+                { id: 'concise', label: '精简' },
+                { id: 'spec', label: '严谨规格' },
+                { id: 'brainstorm', label: '头脑风暴' },
+              ],
+              onChange: (id) => {
+                const next = id === 'default' ? '' : id
+                writeEnhanceStyle(next)
+                setEnhanceStyleState(next)
               },
             }),
           }),
@@ -2078,6 +2652,222 @@ html:not(:has([class*="composerHero"])) .dsh-wb-ov-entry { display: none; }
             })))
       }
     }
+    /** 宿主客户端 ctx：错误通知要借 conversation.input.for(actx).notify()，
+     *  和 /commands 的提示走同一条通道（输入卡旁浮出，不依赖 hover）。 */
+    let HOST_CTX = null
+    function jsonOrNull(url) {
+      return fetch(url, { headers: { 'x-dsh-workbuddy': 'dsh' } })
+        .then((response) => (response.ok ? response.json() : null)).catch(() => null)
+    }
+
+    /** 增强提示词：默认开。按钮挂 conversation.input.right（发送钮左侧），
+     *  调用宿主 /dsh-play-pets/enhance 路由（ctx.llm 副调用）；
+     *  「增强用模型」取自 DSH 模型目录，存 provider/model 对，空 = 跟随默认模型。 */
+    const ENHANCE_KEY = 'dsh-workbuddy-theme:enhance'
+    const ENHANCE_MODEL_KEY = 'dsh-workbuddy-theme:enhance-model'
+    const ENHANCE_STYLE_KEY = 'dsh-workbuddy-theme:enhance-style'
+    const ENHANCE_API = '/dsh-play-pets/enhance'
+    const enhanceListeners = new Set()
+    function enhanceEnabled() {
+      try { return localStorage.getItem(ENHANCE_KEY) !== '0' } catch { return true }
+    }
+    function writeEnhance(on) {
+      try { localStorage.setItem(ENHANCE_KEY, on ? '1' : '0') } catch { /* 隐私模式写不了，忽略 */ }
+      applyEnhanceGate()
+      for (const fn of enhanceListeners) {
+        try { fn() } catch { /* 单个订阅方出错不影响其他 */ }
+      }
+    }
+    function applyEnhanceGate() {
+      document.documentElement.setAttribute('data-dsh-wb-enhance', petsEnabled() && enhanceEnabled() ? 'on' : 'off')
+    }
+    function enhanceModelChoice() {
+      try { return localStorage.getItem(ENHANCE_MODEL_KEY) ?? '' } catch { return '' }
+    }
+    function writeEnhanceModel(value) {
+      try {
+        if (value === '') localStorage.removeItem(ENHANCE_MODEL_KEY)
+        else localStorage.setItem(ENHANCE_MODEL_KEY, value)
+      } catch { /* 隐私模式写不了，忽略 */ }
+    }
+    /** 增强风格档：'' 默认；可选精简 / 严谨规格 / 头脑风暴。 */
+    function enhanceStyleChoice() {
+      try {
+        const v = localStorage.getItem(ENHANCE_STYLE_KEY)
+        return v === 'concise' || v === 'spec' || v === 'brainstorm' ? v : ''
+      } catch { return '' }
+    }
+    function writeEnhanceStyle(value) {
+      try {
+        if (value !== 'concise' && value !== 'spec' && value !== 'brainstorm') localStorage.removeItem(ENHANCE_STYLE_KEY)
+        else localStorage.setItem(ENHANCE_STYLE_KEY, value)
+      } catch { /* 隐私模式写不了，忽略 */ }
+    }
+    function enhanceRoute() {
+      const value = enhanceModelChoice()
+      const slash = value.indexOf('/')
+      if (slash <= 0 || slash === value.length - 1) return {}
+      return { provider: value.slice(0, slash), model: value.slice(slash + 1) }
+    }
+    /** 宿主客户端 ctx：错误通知要借 conversation.input.for(actx).notify()，
+     *  和 /commands 的提示走同一条通道（输入卡旁浮出，不依赖 hover）。 */
+    function notifyEnhanceError(sessionId, message) {
+      try {
+        const sessions = HOST_CTX?.get?.('sessions')
+        if (sessions === null || sessions === undefined || typeof sessions.scope !== 'function') return
+        if (typeof sessionId !== 'string' || sessionId === '') return
+        const actx = sessions.scope(sessionId)
+        if (actx === undefined) return
+        const conversation = actx.get('conversation')
+        conversation?.input?.for?.(actx)?.notify?.('error', message)
+      } catch { /* 提示通道不可用时静默，按钮 title 仍保留错误 */ }
+    }
+    let enhanceCatalogRequest = null
+    function enhanceCatalog() {
+      if (enhanceCatalogRequest === null) {
+        enhanceCatalogRequest = jsonOrNull(ENHANCE_API + '/models').then((info) => {
+          if (info !== null && Array.isArray(info.providers) && info.providers.length > 0) return info
+          // 宿主端路由可能还没挂上（index.js 改动需整启），失败不缓存。
+          enhanceCatalogRequest = null
+          return null
+        })
+      }
+      return enhanceCatalogRequest
+    }
+    function makeEnhanceButton(React) {
+      const WAND_SVG = React.createElement('svg', {
+        xmlns: 'http://www.w3.org/2000/svg', viewBox: '0 0 15.5597 14.8428',
+        width: 16, height: 16, fill: 'none', 'aria-hidden': 'true',
+      }, React.createElement('path', {
+        fill: 'currentColor',
+        fillRule: 'evenodd',
+        transform: 'matrix(1 0 0 1 0.280101 0.0764168)',
+        d: 'M6.184 2.2189C6.6024 1.309 7.8631 1.2263 8.1049 2.093L8.8402 4.7326C8.9921 5.2777 9.3894 5.6894 9.929 5.8596L12.5424 6.6828C13.401 6.9534 13.276 8.2113 12.352 8.5988L9.9975 9.5852L9.8362 9.6584C9.0366 10.04 8.3723 10.7087 8.0023 11.5139L6.9379 13.8342L6.849 13.9943C6.3972 14.7005 5.3899 14.7664 5.0736 14.1106L5.016 13.9602L4.2816 11.3205C4.1487 10.8436 3.8278 10.468 3.3881 10.2678L3.1918 10.1936L0.5785 9.3703C-0.2801 9.0997 -0.1551 7.8417 0.7689 7.4543L3.1234 6.468C3.9404 6.1254 4.6321 5.4847 5.0404 4.6984L5.1185 4.5392L6.184 2.2189ZM6.3168 4.9162C5.7518 6.1462 4.7086 7.1556 3.4603 7.6789L1.9027 8.3312L3.7748 8.9221C4.6647 9.2024 5.3214 9.8816 5.5717 10.7805L6.099 12.6711L6.8041 11.1369C7.369 9.907 8.4123 8.8985 9.6606 8.3752L11.2172 7.7219L9.3461 7.132C8.4563 6.8517 7.7995 6.1723 7.5492 5.2736L7.0219 3.382L6.3168 4.9162ZM12.7065 0.2141C12.8287 -0.0521 13.1972 -0.0764 13.2679 0.1769L13.6194 1.4396C13.6418 1.5191 13.7 1.5788 13.7787 1.6037L15.0287 1.9973C15.2797 2.0764 15.2431 2.4445 14.9731 2.5578L13.6283 3.1213C13.5434 3.1569 13.4724 3.2261 13.434 3.3098L12.8246 4.634C12.7023 4.9002 12.3337 4.9247 12.2631 4.6711L11.9124 3.4094C11.8903 3.3296 11.8313 3.2692 11.7523 3.2443L10.5033 2.8508C10.2523 2.7717 10.2888 2.4035 10.559 2.2902L11.9037 1.7267C11.9885 1.6911 12.0596 1.6228 12.0981 1.5392L12.7065 0.2141Z',
+      }))
+      const REVERT_SVG = React.createElement('svg', {
+        xmlns: 'http://www.w3.org/2000/svg', viewBox: '0 0 17 16',
+        width: 17, height: 16, fill: 'none', 'aria-hidden': 'true',
+      },
+        React.createElement('path', {
+          d: 'M6.26558 9.33268L2.93225 5.99935L6.26558 2.66602',
+          stroke: 'currentColor', strokeLinecap: 'round', strokeLinejoin: 'round',
+        }),
+        React.createElement('path', {
+          d: 'M2.93225 6H9.93225C10.4138 6 10.8906 6.09484 11.3354 6.27911C11.7803 6.46338 12.1845 6.73346 12.525 7.07394C12.8655 7.41442 13.1355 7.81863 13.3198 8.26349C13.5041 8.70835 13.5989 9.18515 13.5989 9.66667C13.5989 10.1482 13.5041 10.625 13.3198 11.0698C13.1355 11.5147 12.8655 11.9189 12.525 12.2594C12.1845 12.5999 11.7803 12.87 11.3354 13.0542C10.8906 13.2385 10.4138 13.3333 9.93225 13.3333H7.59892',
+          stroke: 'currentColor', strokeLinecap: 'round', strokeLinejoin: 'round',
+        }),
+      )
+      return function WorkBuddyEnhance(props) {
+        const [tick, setTick] = React.useState(0)
+        const [enhancing, setEnhancing] = React.useState(false)
+        const [error, setError] = React.useState(null)
+        const backupRef = React.useRef(null)
+        const abortRef = React.useRef(null)
+        const useInput = props.useInput
+        const draft = typeof useInput === 'function' ? useInput((state) => state.draft) : ''
+        const phase = typeof useInput === 'function' ? useInput((state) => state.phase) : 'plain'
+        React.useEffect(() => {
+          const fn = () => setTick((value) => value + 1)
+          enhanceListeners.add(fn)
+          return () => { enhanceListeners.delete(fn) }
+        }, [])
+        // 换会话：旧备份与在飞的请求都作废
+        React.useEffect(() => {
+          backupRef.current = null
+          const controller = abortRef.current
+          abortRef.current = null
+          if (controller !== null) controller.abort()
+          setEnhancing(false)
+          setError(null)
+          setTick((value) => value + 1)
+        }, [props.sessionId])
+        // 手改草稿：与增强结果不再一致时撤销钮退掉
+        React.useEffect(() => {
+          const backup = backupRef.current
+          if (backup !== null && draft !== backup.after) {
+            backupRef.current = null
+            setTick((value) => value + 1)
+          }
+        }, [draft])
+        if (!petsEnabled() || !enhanceEnabled()) return null
+        const actions = props.inputActions
+        if (actions === null || actions === undefined || typeof actions.setDraft !== 'function') return null
+        const hasText = typeof draft === 'string' && draft.trim().length > 0
+        const showRevert = backupRef.current !== null
+        const disabled = !enhancing && (!hasText || phase !== 'plain')
+        const onClick = () => {
+          if (enhancing) {
+            abortRef.current?.abort()
+            abortRef.current = null
+            return
+          }
+          if (backupRef.current !== null) {
+            const before = backupRef.current.before
+            backupRef.current = null
+            try { actions.setDraft(before) } catch { /* 宿主拒绝时保持现状 */ }
+            setError(null)
+            setTick((value) => value + 1)
+            return
+          }
+          const text = typeof draft === 'string' ? draft : ''
+          if (text.trim() === '') return
+          const controller = new AbortController()
+          abortRef.current = controller
+          setEnhancing(true)
+          setError(null)
+          fetch(ENHANCE_API + '/run', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', 'x-dsh-workbuddy': 'dsh' },
+            body: JSON.stringify({ text, style: enhanceStyleChoice(), ...enhanceRoute() }),
+            signal: controller.signal,
+          })
+            .then((response) => response.json().catch(() => null).then((json) => ({ response, json })))
+            .then(({ response, json }) => {
+              if (controller.signal.aborted) return
+              if (!response.ok || json === null || typeof json.text !== 'string') {
+                const unreachable = response.status === 404 || response.status === 405
+                const message = unreachable
+                  ? '增强暂不可用：需要重启 DSH 后生效'
+                  : (json?.error?.message ?? '增强失败（HTTP ' + response.status + '）')
+                setError(message)
+                notifyEnhanceError(props.sessionId, message)
+                return
+              }
+              backupRef.current = { before: text, after: json.text }
+              try { actions.setDraft(json.text) } catch { /* 忽略 */ }
+              try { actions.focus?.() } catch { /* 忽略 */ }
+              setTick((value) => value + 1)
+            })
+            .catch((err) => {
+              if (controller.signal.aborted || err?.name === 'AbortError') return
+              const message = String(err?.message ?? err)
+              setError(message)
+              notifyEnhanceError(props.sessionId, '增强失败：' + message)
+            })
+            .finally(() => {
+              if (abortRef.current === controller) abortRef.current = null
+              setEnhancing(false)
+            })
+        }
+        const title = error !== null
+          ? '增强失败：' + error
+          : enhancing
+            ? '增强中…（点击取消）'
+            : showRevert
+              ? '撤销增强'
+              : '增强提示词'
+        return React.createElement('button', {
+          type: 'button',
+          className: 'dsh-wb-enhance' + (showRevert ? ' is-revert' : '') + (error !== null ? ' is-error' : ''),
+          title,
+          'aria-label': title,
+          disabled,
+          onClick,
+        }, enhancing
+          ? React.createElement('span', { className: 'dsh-wb-enhance-spin', 'aria-hidden': 'true' })
+          : showRevert ? REVERT_SVG : WAND_SVG)
+      }
+    }
 
     /** ---------------- 插件入口 ---------------- */
 
@@ -2094,6 +2884,7 @@ html:not(:has([class*="composerHero"])) .dsh-wb-ov-entry { display: none; }
 
       attach('conversation.chat.turnTail', { id: 'workbuddy-turnmodel', order: 10 }, makeTurnModel(React))
       attach('conversation.session.header.utilities', { id: 'workbuddy-search', order: 12 }, makeSearchButton(React))
+      attach('conversation.input.right', { id: 'workbuddy-enhance', order: 10 }, makeEnhanceButton(React))
       attach('conversation.input.right', { id: 'workbuddy-overview-entry', order: 9 }, makeOverviewEntry(React))
 
       // 设置分组：order 18 与 theme 的「WorkBuddy 外观」同档；theme 不在时它照样出现
@@ -2108,12 +2899,14 @@ html:not(:has([class*="composerHero"])) .dsh-wb-ov-entry { display: none; }
 
     function apply(ctx) {
       teardown()
+      HOST_CTX = ctx
 
       // 常驻小部件层 + 门控：不依赖任何宿主服务，先于槽位注册生效。
       track(installWidgetStyle())
       applyPetsGate()
       applyTurnModelGate()
       applyOverviewGate()
+      applyEnhanceGate()
       track(installSearchHooks())
 
       const slots = ctx.get('slots')

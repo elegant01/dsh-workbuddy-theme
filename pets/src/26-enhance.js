@@ -1,3 +1,85 @@
+    /** 宿主客户端 ctx：错误通知要借 conversation.input.for(actx).notify()，
+     *  和 /commands 的提示走同一条通道（输入卡旁浮出，不依赖 hover）。 */
+    let HOST_CTX = null
+    function jsonOrNull(url) {
+      return fetch(url, { headers: { 'x-dsh-workbuddy': 'dsh' } })
+        .then((response) => (response.ok ? response.json() : null)).catch(() => null)
+    }
+
+    /** 增强提示词：默认开。按钮挂 conversation.input.right（发送钮左侧），
+     *  调用宿主 /dsh-play-pets/enhance 路由（ctx.llm 副调用）；
+     *  「增强用模型」取自 DSH 模型目录，存 provider/model 对，空 = 跟随默认模型。 */
+    const ENHANCE_KEY = 'dsh-workbuddy-theme:enhance'
+    const ENHANCE_MODEL_KEY = 'dsh-workbuddy-theme:enhance-model'
+    const ENHANCE_STYLE_KEY = 'dsh-workbuddy-theme:enhance-style'
+    const ENHANCE_API = '/dsh-play-pets/enhance'
+    const enhanceListeners = new Set()
+    function enhanceEnabled() {
+      try { return localStorage.getItem(ENHANCE_KEY) !== '0' } catch { return true }
+    }
+    function writeEnhance(on) {
+      try { localStorage.setItem(ENHANCE_KEY, on ? '1' : '0') } catch { /* 隐私模式写不了，忽略 */ }
+      applyEnhanceGate()
+      for (const fn of enhanceListeners) {
+        try { fn() } catch { /* 单个订阅方出错不影响其他 */ }
+      }
+    }
+    function applyEnhanceGate() {
+      document.documentElement.setAttribute('data-dsh-wb-enhance', petsEnabled() && enhanceEnabled() ? 'on' : 'off')
+    }
+    function enhanceModelChoice() {
+      try { return localStorage.getItem(ENHANCE_MODEL_KEY) ?? '' } catch { return '' }
+    }
+    function writeEnhanceModel(value) {
+      try {
+        if (value === '') localStorage.removeItem(ENHANCE_MODEL_KEY)
+        else localStorage.setItem(ENHANCE_MODEL_KEY, value)
+      } catch { /* 隐私模式写不了，忽略 */ }
+    }
+    /** 增强风格档：'' 默认；可选精简 / 严谨规格 / 头脑风暴。 */
+    function enhanceStyleChoice() {
+      try {
+        const v = localStorage.getItem(ENHANCE_STYLE_KEY)
+        return v === 'concise' || v === 'spec' || v === 'brainstorm' ? v : ''
+      } catch { return '' }
+    }
+    function writeEnhanceStyle(value) {
+      try {
+        if (value !== 'concise' && value !== 'spec' && value !== 'brainstorm') localStorage.removeItem(ENHANCE_STYLE_KEY)
+        else localStorage.setItem(ENHANCE_STYLE_KEY, value)
+      } catch { /* 隐私模式写不了，忽略 */ }
+    }
+    function enhanceRoute() {
+      const value = enhanceModelChoice()
+      const slash = value.indexOf('/')
+      if (slash <= 0 || slash === value.length - 1) return {}
+      return { provider: value.slice(0, slash), model: value.slice(slash + 1) }
+    }
+    /** 宿主客户端 ctx：错误通知要借 conversation.input.for(actx).notify()，
+     *  和 /commands 的提示走同一条通道（输入卡旁浮出，不依赖 hover）。 */
+    function notifyEnhanceError(sessionId, message) {
+      try {
+        const sessions = HOST_CTX?.get?.('sessions')
+        if (sessions === null || sessions === undefined || typeof sessions.scope !== 'function') return
+        if (typeof sessionId !== 'string' || sessionId === '') return
+        const actx = sessions.scope(sessionId)
+        if (actx === undefined) return
+        const conversation = actx.get('conversation')
+        conversation?.input?.for?.(actx)?.notify?.('error', message)
+      } catch { /* 提示通道不可用时静默，按钮 title 仍保留错误 */ }
+    }
+    let enhanceCatalogRequest = null
+    function enhanceCatalog() {
+      if (enhanceCatalogRequest === null) {
+        enhanceCatalogRequest = jsonOrNull(ENHANCE_API + '/models').then((info) => {
+          if (info !== null && Array.isArray(info.providers) && info.providers.length > 0) return info
+          // 宿主端路由可能还没挂上（index.js 改动需整启），失败不缓存。
+          enhanceCatalogRequest = null
+          return null
+        })
+      }
+      return enhanceCatalogRequest
+    }
     function makeEnhanceButton(React) {
       const WAND_SVG = React.createElement('svg', {
         xmlns: 'http://www.w3.org/2000/svg', viewBox: '0 0 15.5597 14.8428',
@@ -53,7 +135,7 @@
             setTick((value) => value + 1)
           }
         }, [draft])
-        if (!isEnabled() || !enhanceEnabled()) return null
+        if (!petsEnabled() || !enhanceEnabled()) return null
         const actions = props.inputActions
         if (actions === null || actions === undefined || typeof actions.setDraft !== 'function') return null
         const hasText = typeof draft === 'string' && draft.trim().length > 0
@@ -132,7 +214,3 @@
           : showRevert ? REVERT_SVG : WAND_SVG)
       }
     }
-
-    /** 用量概览：Tokens 热力图（会话/Tokens 双视图）+ 像素贪吃蛇/俄罗斯方块。
-     *  入口挂 conversation.input.right（优化提示词左侧），:has(composerHero)
-     *  门控只在新建会话显示；弹层与输入卡对齐，全屏遮罩，fixed 出层。 */
