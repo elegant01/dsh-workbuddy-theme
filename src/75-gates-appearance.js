@@ -1,0 +1,131 @@
+    function applyCodehlGate() {
+      document.documentElement.setAttribute('data-dsh-wb-codehl', isEnabled() && codehlEnabled() ? 'on' : 'off')
+    }
+
+    /** 边角浮层统一：滚动条 / 菜单 / toast 的 WorkBuddy 浅色化，默认开；
+     *  暗色一律不碰（沿用宿主）。主题总开关关闭时一并撤掉。 */
+    const SURFACE_KEY = 'dsh-workbuddy-theme:surface'
+    function surfaceEnabled() {
+      try { return localStorage.getItem(SURFACE_KEY) !== '0' } catch { return true }
+    }
+    function writeSurface(on) {
+      try { localStorage.setItem(SURFACE_KEY, on ? '1' : '0') } catch { /* 隐私模式写不了，忽略 */ }
+      applySurfaceGate()
+    }
+    function applySurfaceGate() {
+      document.documentElement.setAttribute('data-dsh-wb-surface', isEnabled() && surfaceEnabled() ? 'on' : 'off')
+    }
+
+    /** 账号菜单「外观」入口开关：菜单每次弹出时现查现注入，开关即时生效（下次弹出）。 */
+    const MENU_ENTRY_KEY = 'dsh-workbuddy-theme:menu-entry'
+    /** lucide「palette」，viewBox 24 → 16px，stroke 1.3 对齐宿主 medium 描边。
+     *  路径逐字取自 WorkBuddy 5.12.3 安装包 renderer 的 palette 图标 chunk。 */
+    const PALETTE_ICON_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z"/><circle cx="13.5" cy="6.5" r=".5" fill="currentColor" stroke="none"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor" stroke="none"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor" stroke="none"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor" stroke="none"/></svg>'
+
+    function menuEntryEnabled() {
+      try { return localStorage.getItem(MENU_ENTRY_KEY) !== '0' } catch { return true }
+    }
+
+    function writeMenuEntryEnabled(on) {
+      try {
+        if (on) localStorage.removeItem(MENU_ENTRY_KEY)
+        else localStorage.setItem(MENU_ENTRY_KEY, '0')
+      } catch { /* 隐私模式写不了，忽略 */ }
+    }
+
+    /** 设置页「高级」组的折叠记忆：默认收起，展开状态存本机。 */
+    const ADVANCED_KEY = 'dsh-workbuddy-theme:advanced'
+    function advancedOpen() {
+      try { return localStorage.getItem(ADVANCED_KEY) === '1' } catch { return false }
+    }
+    function writeAdvancedOpen(on) {
+      try {
+        if (on) localStorage.setItem(ADVANCED_KEY, '1')
+        else localStorage.removeItem(ADVANCED_KEY)
+      } catch { /* 隐私模式写不了，忽略 */ }
+    }
+
+    /** 列表/按钮动效：默认开；主题总开关关闭时一并撤掉（量自 WorkBuddy --wb-motion-*）。 */
+    const MOTION_KEY = 'dsh-workbuddy-theme:motion'
+    function motionEnabled() {
+      try { return localStorage.getItem(MOTION_KEY) !== '0' } catch { return true }
+    }
+    function writeMotion(on) {
+      try { localStorage.setItem(MOTION_KEY, on ? '1' : '0') } catch { /* 隐私模式写不了，忽略 */ }
+      applyMotionGate()
+    }
+    function applyMotionGate() {
+      document.documentElement.setAttribute('data-dsh-wb-motion', isEnabled() && motionEnabled() ? 'on' : 'off')
+    }
+
+    /** 启动动画：默认开。整页 SVG 盖住宿主 boot 屏；主题注入在页面加载前读这个键，
+     *  当前会话改了不会立刻出现，下次启动生效。 */
+    const BOOT_SPLASH_KEY = 'dsh-workbuddy-theme:boot-splash'
+    function bootSplashEnabled() {
+      try { return localStorage.getItem(BOOT_SPLASH_KEY) !== '0' } catch { return true }
+    }
+    function writeBootSplash(on) {
+      try { localStorage.setItem(BOOT_SPLASH_KEY, on ? '1' : '0') } catch { /* 隐私模式写不了，忽略 */ }
+    }
+
+    /** 自定义启动 SVG：整段 SVG 源码存本机，启动注入脚本读它替换内置动画。
+     *  上限与宿主端一致（300KB 字符）；空值表示用内置动画。 */
+    const BOOT_SVG_KEY = 'dsh-workbuddy-theme:boot-svg'
+    const BOOT_SVG_LIMIT = 300 * 1024
+    function customBootSvg() {
+      try { return localStorage.getItem(BOOT_SVG_KEY) || '' } catch { return '' }
+    }
+    function writeCustomBootSvg(text) {
+      try {
+        if (text === '') localStorage.removeItem(BOOT_SVG_KEY)
+        else localStorage.setItem(BOOT_SVG_KEY, text)
+        return true
+      } catch { return false }
+    }
+    function validateBootSvg(text) {
+      if (text.trim() === '') return { ok: false, message: '内容为空' }
+      if (text.length > BOOT_SVG_LIMIT) return { ok: false, message: '超过 300KB' }
+      let doc
+      try { doc = new DOMParser().parseFromString(text, 'image/svg+xml') } catch { return { ok: false, message: '不是有效 XML' } }
+      if (doc.getElementsByTagName('parsererror').length > 0) return { ok: false, message: '不是有效 SVG' }
+      const root = doc.documentElement
+      if (!root || String(root.nodeName).toLowerCase() !== 'svg') return { ok: false, message: '根元素必须是 <svg>' }
+      return { ok: true, message: '' }
+    }
+
+    /** 启动文案池：每次启动随机挑一条；预览也用同一池子。
+     *  index.js 的 BOOT_CUSTOM_SCRIPT 里有同一份池子的副本（启动时客户端还没跑），
+     *  改文案要两边同步。 */
+    const BOOT_TEXT_POOL = [
+      '🚀 小火箭正在加燃料',
+      '📡 正在连接信号',
+      '🚇 正在穿过隧道',
+      '🧺 正在把好东西捞出来',
+      '⛽ 燃料加注中，马上出发',
+      '🛰️ 正在追踪卫星信号',
+      '🌊 正在打捞网上的好东西',
+      '✨ 星星都已就位',
+    ]
+    function pickBootText() {
+      return BOOT_TEXT_POOL[Math.floor(Math.random() * BOOT_TEXT_POOL.length)]
+    }
+
+    /** WorkBuddy lucide 图标（工具行/发送/新建会话）：默认开；主题总开关关闭时一并撤掉。 */
+    const ICONS_KEY = 'dsh-workbuddy-theme:icons'
+    function iconsEnabled() {
+      try { return localStorage.getItem(ICONS_KEY) !== '0' } catch { return true }
+    }
+    function writeIcons(on) {
+      try { localStorage.setItem(ICONS_KEY, on ? '1' : '0') } catch { /* 隐私模式写不了，忽略 */ }
+      applyIconsGate()
+    }
+    function applyIconsGate() {
+      document.documentElement.setAttribute('data-dsh-wb-icons', isEnabled() && iconsEnabled() ? 'on' : 'off')
+    }
+
+    const gateListeners = new Set()
+    function notifyGate() {
+      for (const fn of gateListeners) {
+        try { fn() } catch { /* 单个订阅方出错不影响其他 */ }
+      }
+    }

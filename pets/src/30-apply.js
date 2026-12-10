@@ -1,0 +1,56 @@
+
+    /** ---------------- 插件入口 ---------------- */
+
+    function registerSurfaces(slots, React, note) {
+      const offs = []
+      const attach = (slot, spec, component) => {
+        try {
+          offs.push(slots.inject(slot, () => slots.register({ ...spec, name: slot }, component)))
+          note('已挂到 ' + slot)
+        } catch (error) {
+          note('挂 ' + slot + ' 失败：' + String(error && error.message))
+        }
+      }
+
+      attach('conversation.chat.turnTail', { id: 'workbuddy-turnmodel', order: 10 }, makeTurnModel(React))
+      attach('conversation.session.header.utilities', { id: 'workbuddy-search', order: 12 }, makeSearchButton(React))
+      attach('conversation.input.right', { id: 'workbuddy-overview-entry', order: 9 }, makeOverviewEntry(React))
+
+      // 设置分组：order 18 与 theme 的「WorkBuddy 外观」同档；theme 不在时它照样出现
+      attach('settings.section', {
+        id: 'play-pets',
+        order: 18,
+        label: () => 'Play Pets',
+      }, makeSection(React))
+
+      return () => { for (const off of offs) { try { off() } catch { /* 忽略 */ } } }
+    }
+
+    function apply(ctx) {
+      teardown()
+
+      // 常驻小部件层 + 门控：不依赖任何宿主服务，先于槽位注册生效。
+      track(installWidgetStyle())
+      applyPetsGate()
+      applyTurnModelGate()
+      applyOverviewGate()
+      track(installSearchHooks())
+
+      const slots = ctx.get('slots')
+      const note = (msg) => console.info('[dsh-play-pets] ' + msg)
+
+      if (React === null || React === undefined || slots === null || slots === undefined) {
+        note('宿主未提供 slots/react，槽位与设置页跳过（门控与样式仍然生效）')
+        return teardown
+      }
+
+      track(registerSurfaces(slots, React, note))
+      return teardown
+    }
+
+    // slots：槽位挂载（turnTail 标签、设置分组）。没有 theme 依赖。
+    exports.inject = ['slots']
+    exports.apply = apply
+    return module.exports
+  },
+})
