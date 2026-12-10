@@ -1025,4 +1025,88 @@ html[data-dsh-wb] [data-row-key^="session:"]:has([data-state="warning"]) .dsh-wb
 .dsh-wb-github-star { transition: color 120ms ease; }
 .dsh-wb-github:hover .dsh-wb-github-star { color: #e3b341; }
 
+
+/* ============ 32. 宠物联动 ============
+   宠物图由本插件宿主端直接从 ~/.codex/pets 读出，主题只负责摆位：
+   新会话（composerHero 布局）把宠物摆在输入卡右上角，脚踩边框。 */
+.dsh-wb-perch {
+  display: none;
+  position: absolute;
+  right: 18px;
+  bottom: 100%;
+  margin-bottom: -10px;
+  width: 72px;
+  height: 78px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background-color: transparent;
+  background-repeat: no-repeat;
+  cursor: pointer;
+  filter: drop-shadow(0 2px 3px rgb(0 0 0 / 12%));
+}
+.dsh-wb-perch:focus-visible { outline: 2px solid var(--wb-control-on, var(--wb-pets-fallback-control-on)); outline-offset: 2px; }
+/* 悬浮/聚焦时播一次第 4 行「挥手」（4 帧，与 Codex 原生宠物一致）；
+   72px 宽对应单元格 72×78，行 3 的纵向偏移固定 -234px。 */
+html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch:hover,
+html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch:focus-visible {
+  animation: dsh-wb-perch-wave .7s steps(4, end) 1;
+}
+@keyframes dsh-wb-perch-wave {
+  from { background-position: 0 -234px; }
+  to { background-position: -288px -234px; }
+}
+/* 发送消息时蹦一下（第 5 行跳跃，8 帧；行 4 偏移 -312px）。
+   类名由 installPetHooks 的点击委托加上，animationend 自摘。 */
+html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch.is-hop {
+  animation: dsh-wb-perch-hop .9s steps(8, end) 1;
+}
+@keyframes dsh-wb-perch-hop {
+  from { background-position: 0 -312px; }
+  to { background-position: -576px -312px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch:hover,
+  html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch:focus-visible { animation: none; }
+}
+html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch { display: block; }
+
+
+.dsh-wb-pet-scale {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+}
+.dsh-wb-pet-scale input[type="range"] {
+  width: 176px;
+  height: 20px;
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+.dsh-wb-pet-scale input[type="range"]::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--dsw-alias-fill-secondary, rgba(15, 23, 42, .14));
+}
+.dsh-wb-pet-scale input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: var(--wb-control-on, #2fbf71);
+  border: 2px solid #fff;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, .25);
+}
+.dsh-wb-pet-scale-num {
+  min-width: 40px;
+  text-align: right;
+  font-size: 12px;
+  line-height: 20px;
+  color: var(--dsw-alias-label-secondary);
+  font-variant-numeric: tabular-nums;
+}
 `

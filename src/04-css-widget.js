@@ -47,6 +47,168 @@ html:has(body[data-ds-dark-theme]) { --wb-pets-fallback-control-on: #2dd4b0; }
 .dsh-wb-row-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .dsh-wb-row:not(.dsh-wb-row-stack) > .dsh-wb-row-main { flex: 1 1 220px; }
 .dsh-wb-row:not(.dsh-wb-row-stack) > :not(.dsh-wb-row-main) { flex: none; margin-left: auto; }
+.dsh-wb-row-stack { flex-direction: column; align-items: stretch; gap: 12px; }
+.dsh-wb-skins {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.dsh-wb-skin-card {
+  position: relative;
+  display: block;
+  padding: 0;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 10px;
+  overflow: hidden;
+  background-color: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color .15s, box-shadow .15s;
+}
+.dsh-wb-skin-card:hover { border-color: var(--dsw-alias-border-l3); box-shadow: 0 2px 8px rgb(0 0 0 / 7%); }
+.dsh-wb-skin-card.is-on { border-color: var(--bk-accent); box-shadow: inset 0 0 0 1px var(--bk-accent); }
+.dsh-wb-skin-thumb {
+  height: 104px;
+  padding: 9px;
+  box-sizing: border-box;
+  background-color: var(--bk-bg);
+}
+.dsh-wb-skin-win {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--bk-line);
+  border-radius: 6px;
+  background-color: var(--bk-card);
+  box-shadow: 0 1px 3px rgb(20 30 50 / 8%);
+}
+.dsh-wb-skin-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 12px;
+  padding: 0 6px;
+  border-bottom: 1px solid var(--bk-line);
+}
+.dsh-wb-skin-bar i { width: 3px; height: 3px; border-radius: 50%; background: currentColor; opacity: .28; }
+.dsh-wb-skin-body { flex: 1; display: flex; min-height: 0; }
+.dsh-wb-skin-side {
+  flex: none;
+  width: 36px;
+  padding: 7px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  background-color: var(--bk-side);
+}
+.dsh-wb-skin-side i { display: block; height: 3px; border-radius: 2px; background: currentColor; opacity: .18; }
+.dsh-wb-skin-ava { width: 9px; height: 9px; margin-bottom: 1px; border-radius: 50%; background-color: var(--bk-accent); opacity: .85; }
+.dsh-wb-skin-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 7px 8px 6px;
+}
+.dsh-wb-skin-main > i { height: 3px; border-radius: 2px; background: currentColor; opacity: .16; }
+.dsh-wb-skin-main > i.l1 { width: 78%; }
+.dsh-wb-skin-main > i.l2 { width: 56%; }
+.dsh-wb-skin-bub {
+  align-self: flex-end;
+  width: 58%;
+  height: 13px;
+  box-sizing: border-box;
+  border: 1px solid var(--bk-line);
+  border-radius: 5px 5px 2px 5px;
+  background-color: var(--bk-bubble);
+}
+.dsh-wb-skin-composer {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  height: 14px;
+  padding: 0 3px;
+  border: 1px solid var(--bk-line);
+  border-radius: 5px;
+  background-color: var(--bk-card);
+}
+.dsh-wb-skin-composer span { width: 12px; height: 7px; border-radius: 3.5px; background-color: var(--bk-accent); }
+.dsh-wb-skin-cap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 10px 8px;
+  border-top: 1px solid var(--dsw-alias-border-l2);
+}
+.dsh-wb-skin-name { font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-primary); }
+.dsh-wb-skin-sub { margin-left: auto; font-size: 11px; line-height: 16px; color: var(--dsw-alias-label-tertiary); }
+.dsh-wb-skin-check {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background-color: var(--bk-accent);
+  color: #fff;
+  font-size: 10px;
+  line-height: 16px;
+  text-align: center;
+}
+/* 原生 DOM 版弹窗的卡是常驻节点，勾选靠 is-on 显隐；React 版只在选中时渲染，规则对两者都成立。 */
+.dsh-wb-skin-card:not(.is-on) .dsh-wb-skin-check { display: none; }
+.dsh-wb-pet-chip { display: inline-flex; align-items: center; gap: 8px; }
+.dsh-wb-pet-thumb {
+  flex: none;
+  width: 30px;
+  height: 33px;
+  border-radius: 6px;
+  background-color: var(--dsw-alias-interactive-bg-hover);
+  background-repeat: no-repeat;
+}
+.dsh-wb-pet-name { font-size: 13px; line-height: 20px; color: var(--dsw-alias-label-primary); }
+.dsh-wb-pet-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.dsh-wb-pet-open {
+  flex: none;
+  border: 1px solid var(--dsw-alias-border-secondary, rgba(15, 23, 42, .18));
+  border-radius: 8px;
+  padding: 4px 10px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 12px;
+  line-height: 18px;
+  cursor: pointer;
+}
+.dsh-wb-pet-open:hover { color: var(--dsw-alias-label-primary); background: var(--dsw-alias-fill-secondary, rgba(15, 23, 42, .06)); }
+.dsh-wb-pet-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.dsh-wb-pet-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 10px 3px 4px;
+  border: .5px solid var(--dsw-alias-border-l2);
+  border-radius: 8px;
+  background-color: var(--dsw-alias-bg-base);
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 13px;
+  line-height: 20px;
+  cursor: pointer;
+}
+.dsh-wb-pet-option:hover { background-color: var(--dsw-alias-interactive-bg-hover); }
+.dsh-wb-pet-option.is-on {
+  border-color: var(--wb-control-on);
+  box-shadow: inset 0 0 0 1px var(--wb-control-on);
+}
+.dsh-wb-pet-option:focus-visible { outline: 2px solid var(--wb-control-on); outline-offset: 2px; }
+
 .dsh-wb-row-label { font-size: 14px; line-height: 22px; color: var(--dsw-alias-label-primary); }
 .dsh-wb-row-desc { font-size: 12px; line-height: 20px; color: var(--dsw-alias-label-tertiary); }
 .dsh-wb-segmented {
@@ -122,6 +284,158 @@ html:has(body[data-ds-dark-theme]) { --wb-pets-fallback-control-on: #2dd4b0; }
   outline: none;
 }
 .dsh-wb-text-input:focus { border-color: var(--dsw-alias-brand-primary); }
+/* ============ 28. 会话行徽标（P2）============
+   挂在 sidebar.session.row.trailing（list，inline: true），
+   渲染在时间戳右边、行 hover 时随 .rowResting 一起隐藏。
+   WorkBuddy 的会话行右边是一个小圆点 + 极小的状态字。 */
+.dsh-wb-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: var(--dsw-alias-label-tertiary);
+  opacity: .55;
+}
+/* 进行中的会话（行首宿主状态点 data-state=ongoing）把尾点点亮成主题色；
+   等审批/等回答（warning）用宿主告警色，两者可区分；完成/空闲保持灰色。 */
+html[data-dsh-wb] [data-row-key^="session:"]:has([data-state="ongoing"]) .dsh-wb-dot {
+  background-color: var(--wb-control-on);
+  opacity: 1;
+}
+html[data-dsh-wb] [data-row-key^="session:"]:has([data-state="warning"]) .dsh-wb-dot {
+  background-color: var(--dsw-alias-state-warn-primary);
+  opacity: 1;
+}
+
+/* ============ 29. 会话头统计（P2）============
+   挂在 conversation.session.header.utilities（list，scope: session）。
+   宿主容器本身 gap 8px、margin-left 20px，这里只定义胶囊本身。 */
+.dsh-wb-stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 9999px;
+  padding: 2px 10px;
+  font-size: 12px;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+  color: var(--dsw-alias-label-tertiary);
+  background-color: var(--dsw-alias-interactive-bg-hover);
+  white-space: nowrap;
+  cursor: default;
+}
+.dsh-wb-stat-label { color: var(--dsw-alias-label-tertiary); }
+.dsh-wb-stat-value { color: var(--dsw-alias-label-secondary); }
+
+/* ============ 27. 输入框上方的快捷条（P2）============
+   挂在 conversation.input.dock（list，scope: session），位于输入卡正上方。
+   WorkBuddy 的同类条：浅灰胶囊、12px 字号、6px 圆角、横排可换行。 */
+.dsh-wb-actions {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 2px 2px;
+}
+.dsh-wb-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: .5px solid var(--dsw-alias-border-l3);
+  border-radius: 8px;
+  padding: 4px 10px;
+  font: inherit;
+  font-size: 12px;
+  line-height: 20px;
+  color: var(--dsw-alias-label-secondary);
+  background-color: var(--dsw-alias-bg-layer-1);
+  cursor: pointer;
+  transition: background-color .15s ease, color .15s ease;
+}
+.dsh-wb-action:hover {
+  color: var(--dsw-alias-label-primary);
+  background-color: var(--dsw-alias-interactive-bg-hover);
+}
+.dsh-wb-action[disabled] { opacity: .45; cursor: default; }
+
+/* ============ 30. 切换淡入淡出 ============
+   主题开关与交互色/密度切换都走 document.startViewTransition，
+   这里把默认 ~250ms 收到 200ms。不支持的宿主直接跳过动画、即时切换。 */
+::view-transition-old(root),
+::view-transition-new(root) { animation-duration: .2s; }
+
+/* ============ 31. 控件预览与适配告警 ============
+   设置页底部的控件全家福：一格一件，主题生效时按主题渲染、
+   关闭时回落宿主原生，哪格不对就说明哪处坏了。
+   琥珀色告警（#b45309/#d97706）在明暗两态都成立。 */
+.dsh-wb-stat-warn {
+  color: #b45309;
+  background-color: transparent;
+  border: .5px solid #d97706;
+}
+.dsh-wb-stat-warn .dsh-wb-stat-value { color: inherit; }
+
+.dsh-wb-preview {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
+  padding: 12px;
+  border: .5px solid var(--dsw-alias-border-l2);
+  border-radius: 12px;
+}
+.dsh-wb-preview-item { display: flex; flex-direction: column; gap: 6px; }
+.dsh-wb-preview-label { font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-tertiary); }
+.dsh-wb-preview-row { display: flex; align-items: center; gap: 10px; min-height: 24px; }
+.dsh-wb-swatch {
+  width: 24px;
+  height: 16px;
+  border-radius: 4px;
+  border: .5px solid rgb(128 128 128 / 30%);
+}
+/* 页脚：版本号 + GitHub 仓库 + Star。外链交给宿主 setWindowOpenHandler 弹系统浏览器。 */
+.dsh-wb-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: .5px solid var(--dsw-alias-border-l2);
+}
+.dsh-wb-footer-meta { display: flex; align-items: center; gap: 8px; min-width: 0; flex-wrap: wrap; }
+.dsh-wb-footer-name { font-size: 13px; line-height: 20px; color: var(--dsw-alias-label-secondary); }
+.dsh-wb-footer-version {
+  flex: none;
+  padding: 0 8px;
+  border-radius: 999px;
+  background-color: var(--dsw-alias-interactive-bg-hover);
+  font-size: 12px;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+  color: var(--dsw-alias-label-secondary);
+}
+.dsh-wb-footer-actions { display: inline-flex; gap: 8px; flex: none; }
+/* GitHub · Star 胶囊：GitHub 图标 + 星形，悬停时星星变金色 */
+.dsh-wb-github {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 999px;
+  background-color: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-primary);
+  font-size: 13px;
+  line-height: 20px;
+  text-decoration: none;
+}
+.dsh-wb-github:hover { background-color: var(--dsw-alias-interactive-bg-hover); }
+.dsh-wb-github > svg { flex: none; }
+.dsh-wb-github-sep { color: var(--dsw-alias-label-tertiary); }
+.dsh-wb-github-star { transition: color 120ms ease; }
+.dsh-wb-github:hover .dsh-wb-github-star { color: #e3b341; }
+
 /* ============ 33. 模型品牌图标 ============
    DSH 模型菜单在名字 span 上带 data-provider-id / data-model-id（ModelSelect
    的 renderModelLabel），这里按 id 关键字挂 WorkBuddy 同款 16px 品牌图标。
