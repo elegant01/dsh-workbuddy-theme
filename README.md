@@ -12,6 +12,16 @@ dsh plugin --profile <你的 profile> add dsh-workbuddy-theme
 
 也支持 `github:elegant01/dsh-workbuddy-theme` 与本地目录安装。装完后**重启应用**（刷新页面不一定会重新拉取插件清单）。
 
+## 功能补全：Buddy 陪伴
+
+本包只负责外观皮肤。每轮模型标签、会话内搜索、概览卡、增强提示词、宠物立牌与桌宠窗在独立包 **Buddy 陪伴**（npm `dsh-familiars`，源码见 [dsh-familiars/](https://github.com/elegant01/dsh-workbuddy-theme/tree/main/dsh-familiars)）里，可单独安装、与主题自动协作：
+
+```bash
+dsh plugin add dsh-familiars
+```
+
+未安装时，主题设置页顶部会显示一张引导卡（带复制命令），装好后自动消失。
+
 ## 它做了什么
 
 - **配色与字体**：走宿主官方扩展点 `theme.overrideTokens()`，覆盖约 82 个色阶令牌 + 字体栈，明暗自动跟随。

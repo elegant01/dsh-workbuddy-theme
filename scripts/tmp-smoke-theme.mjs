@@ -13,7 +13,7 @@ try {
   const def = window.__WB_DEF
   ok(def && def.id === 'dsh-workbuddy-theme', 'wrapper 装载 id=dsh-workbuddy-theme')
   const React = {
-    createElement: (tag, props) => ({ tag, props }),
+    createElement: (tag, props, ...children) => ({ tag, props: { ...(props ?? {}), children } }),
     useRef: (v) => ({ current: v }),
     useState: (init) => [typeof init === 'function' ? init() : init, () => {}],
     useEffect: (f) => { effects.push(f) },
@@ -37,7 +37,7 @@ try {
   ok(document.documentElement.getAttribute('data-dsh-wb-pet') === null, 'pet 门控已迁走（theme 不再落属性）')
   {
     const wcss = document.getElementById('dsh-workbuddy-theme-widget-css').textContent
-    ok(['.dsh-wb-skins', '.dsh-wb-skin-card', '.dsh-wb-row-stack', '.dsh-wb-footer', '.dsh-wb-dot', '.dsh-wb-actions', '.dsh-wb-preview'].every((c) => wcss.includes(c)), '设置页/弹窗/槽位样式无缺失', wcss.length + ' chars')
+    ok(['.dsh-wb-skins', '.dsh-wb-skin-card', '.dsh-wb-row-stack', '.dsh-wb-footer', '.dsh-wb-dot', '.dsh-wb-actions', '.dsh-wb-preview', '.dsh-wb-guide'].every((c) => wcss.includes(c)), '设置页/弹窗/槽位/引导卡样式无缺失', wcss.length + ' chars')
   }
   // 真执行：把每个注册槽位组件的函数体跑一遍，再把收集到的 useEffect 回调
   // 也真执行（mock React 不执行渲染体/effect，抓不住摘行残留导致的
@@ -51,6 +51,31 @@ try {
       for (const f of effects) f()
     } catch (e) {
       ok(false, '槽位 ' + id + ' 渲染/effect 执行', String(e && e.stack || e).replace(/\\n/g, ' | ').slice(0, 160))
+    }
+  }
+  {
+    // 引导卡（R1）：未装 familiars 时设置页必须出现安装卡；装了则隐藏。
+    const findClass = (node, cls) => {
+      if (node === null || typeof node !== 'object') return false
+      if (node.props && node.props.className === cls) return true
+      const kids = node.props ? node.props.children : null
+      if (Array.isArray(kids)) return kids.some((k) => findClass(k, cls))
+      return kids !== null && kids !== undefined && typeof kids === 'object' ? findClass(kids, cls) : false
+    }
+    const mount = () => {
+      effects.length = 0
+      const tree = components['workbuddy']({})
+      for (const f of effects) f()
+      return tree
+    }
+    try {
+      ok(findClass(mount(), 'dsh-wb-guide'), '未装 familiars 时设置页出现引导卡')
+      document.documentElement.setAttribute('data-dsh-wb-pets', 'off')
+      ok(!findClass(mount(), 'dsh-wb-guide'), '已装 familiars（总开关关着）时引导卡不出现')
+    } catch (e) {
+      ok(false, '引导卡渲染', String(e && e.stack || e).replace(/\\n/g, ' | ').slice(0, 160))
+    } finally {
+      document.documentElement.removeAttribute('data-dsh-wb-pets')
     }
   }
   ok(typeof dispose === 'function', 'apply 返回 teardown')

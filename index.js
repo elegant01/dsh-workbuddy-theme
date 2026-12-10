@@ -449,6 +449,24 @@ export function apply(ctx) {
       })
     },
   })
+  add({
+    kind: 'prefix',
+    path: META_BASE,
+    handler: (req, res) => {
+      void (async () => {
+        const url = new URL(req.url ?? '/', 'http://localhost')
+        if (req.method === 'GET' && url.pathname === `${META_BASE}/state`) {
+          if (!guarded(req, res)) return
+          sendJson(res, 200, await pluginMeta())
+          return
+        }
+        sendJson(res, 404, { error: 'not found' })
+      })().catch(() => {
+        if (!res.headersSent) sendJson(res, 500, { error: 'meta read failed' })
+        else res.end()
+      })
+    },
+  })
     return () => {
       for (const dispose of disposers) {
         try { dispose?.() } catch { /* 已注销 */ }

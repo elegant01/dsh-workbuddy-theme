@@ -2,7 +2,7 @@
 //
 // 从 dsh-workbuddy-theme 拆出的附加功能独立包（方案 D，见 docs/SPLIT-PLAN.md）：
 // 不依赖主题包安装，颜色自带 --wb-pets-fallback-* 回退层，设置行样式自带小份复制。
-// 与 theme 同装时各挂各的部件、互不包含；开关与设置在 settings.section「Familiars」。
+// 与 theme 同装时各挂各的部件、互不包含；开关与设置在 settings.section「Buddy 陪伴」。
 window.__ModuleLoader__.load({
   id: 'dsh-familiars',
   factory(require) {

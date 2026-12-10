@@ -47,6 +47,7 @@ try {
   ok(document.documentElement.getAttribute('data-dsh-wb-turnmodel') === 'on', 'turnmodel 门控=on')
   const css = document.getElementById('dsh-familiars-css').textContent
   ok(css.includes('.dsh-wb-turnmodel') && css.includes('wb-pets-fallback-control-on') && css.includes('.dsh-wb-segmented'), 'CSS 含 turnmodel/回退令牌/行组件')
+  ok(css.includes('.dsh-wb-footer') && css.includes('.dsh-wb-github') && css.includes('.dsh-wb-footer-url'), 'CSS 含设置页页脚/版本/仓库链接')
   ok(css.includes('mark.dsh-wb-hit') && css.includes('.dsh-wb-search') && css.includes('.dsh-wb-stat') && css.includes('.dsh-wb-ov-entry') && css.includes('.dsh-wb-ov.game') && css.includes('.dsh-wb-enhance') && css.includes('.dsh-wb-modelpick-menu'), 'CSS 含搜索/概览+游戏/增强+模型选择器')
   ok(typeof dispose === 'function', 'apply 返回 teardown')
   dispose()

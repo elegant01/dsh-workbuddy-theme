@@ -435,6 +435,41 @@ html[data-dsh-wb] [data-row-key^="session:"]:has([data-state="warning"]) .dsh-wb
 .dsh-wb-github-sep { color: var(--dsw-alias-label-tertiary); }
 .dsh-wb-github-star { transition: color 120ms ease; }
 .dsh-wb-github:hover .dsh-wb-github-star { color: #e3b341; }
+/* 一次性引导卡：未装 Buddy 陪伴时提醒 + 复制安装命令；可关，页面其余部分保持干净。 */
+.dsh-wb-guide {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 12px 0 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 12px;
+  background-color: var(--dsw-alias-bg-layer-1);
+}
+.dsh-wb-guide-main { flex: 1; min-width: 0; }
+.dsh-wb-guide-title { font-size: 14px; line-height: 22px; font-weight: 600; color: var(--dsw-alias-label-primary); }
+.dsh-wb-guide-desc { margin-top: 2px; font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-secondary); }
+.dsh-wb-guide-cmd { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.dsh-wb-guide-cmd code {
+  padding: 4px 8px;
+  border-radius: 8px;
+  background-color: var(--dsw-alias-interactive-bg-hover);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-primary);
+}
+.dsh-wb-guide-close {
+  flex: none;
+  padding: 0 2px;
+  border: 0;
+  background: transparent;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 16px;
+  line-height: 20px;
+  cursor: pointer;
+}
+.dsh-wb-guide-close:hover { color: var(--dsw-alias-label-primary); }
 
 /* ============ 33. 模型品牌图标 ============
    DSH 模型菜单在名字 span 上带 data-provider-id / data-model-id（ModelSelect
