@@ -106,17 +106,6 @@
           pluginInfo().then((info) => { if (live) setMeta(info) })
           return () => { live = false }
         }, [])
-        // 卡片右上角 × 关闭时走同一把 gate：设置行的分段控件要跟着跳到「关」。
-        React.useEffect(() => {
-          gateListeners.add(fn)
-          return () => { gateListeners.delete(fn) }
-        }, [])
-        React.useEffect(() => {
-          const fn = () => {
-          }
-          gateListeners.add(fn)
-          return () => { gateListeners.delete(fn) }
-        }, [])
         const [importOpen, setImportOpen] = React.useState(false)
         const [importText, setImportText] = React.useState('')
         const [exportStatus, setExportStatus] = React.useState('')

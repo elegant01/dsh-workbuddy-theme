@@ -2,6 +2,10 @@
     const META_API = '/dsh-workbuddy-theme/meta/state'
     const REPO_URL = 'https://github.com/elegant01/dsh-workbuddy-theme'
     let metaRequest = null
+    function jsonOrNull(url) {
+      return fetch(url, { headers: { 'x-dsh-workbuddy': 'dsh' } })
+        .then((response) => (response.ok ? response.json() : null)).catch(() => null)
+    }
     function pluginInfo() {
       if (metaRequest === null) {
         metaRequest = jsonOrNull(META_API).then((info) => {

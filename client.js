@@ -3222,17 +3222,6 @@ html[data-dsh-wb] [data-chat-running] span[data-shimmer]::after {
           pluginInfo().then((info) => { if (live) setMeta(info) })
           return () => { live = false }
         }, [])
-        // 卡片右上角 × 关闭时走同一把 gate：设置行的分段控件要跟着跳到「关」。
-        React.useEffect(() => {
-          gateListeners.add(fn)
-          return () => { gateListeners.delete(fn) }
-        }, [])
-        React.useEffect(() => {
-          const fn = () => {
-          }
-          gateListeners.add(fn)
-          return () => { gateListeners.delete(fn) }
-        }, [])
         const [importOpen, setImportOpen] = React.useState(false)
         const [importText, setImportText] = React.useState('')
         const [exportStatus, setExportStatus] = React.useState('')
@@ -4253,6 +4242,18 @@ html[data-dsh-wb] [data-chat-running] span[data-shimmer]::after {
      *  所以靠 MutationObserver 在每次挂出后补种；菜单关闭即随宿主一起卸载。 */
     /** 账号菜单「外观」入口：菜单每次弹出时现查现注入，开关即时生效（下次弹出）。
      *  键与读写函数见上方 SURFACE_KEY 之后的 menuEntry 组。 */
+    const SETTINGS_MENU_LABELS = ['设置', 'Settings', '設定', 'Configuración', 'Paramètres', 'Einstellungen', 'Настройки', 'Configurações']
+
+    /** 账号菜单里的「设置」项；菜单项可能带快捷键后缀，按前缀匹配各语言文案。
+     *  传 scope 时只在那一棵菜单子树里找（种子注入用），默认全文档。 */
+    function findSettingsMenuEntry(scope) {
+      for (const item of (scope ?? document).querySelectorAll('[role="menuitem"]')) {
+        const text = item.textContent.trim()
+        if (SETTINGS_MENU_LABELS.some((label) => text.startsWith(label))) return item
+      }
+      return null
+    }
+
     function seedMenuEntry(menu) {
       if (menu.querySelector('[data-dsh-wb-menu-entry]') !== null) return
       const settingsItem = findSettingsMenuEntry(menu)
@@ -4529,6 +4530,10 @@ html[data-dsh-wb] [data-chat-running] span[data-shimmer]::after {
     const META_API = '/dsh-workbuddy-theme/meta/state'
     const REPO_URL = 'https://github.com/elegant01/dsh-workbuddy-theme'
     let metaRequest = null
+    function jsonOrNull(url) {
+      return fetch(url, { headers: { 'x-dsh-workbuddy': 'dsh' } })
+        .then((response) => (response.ok ? response.json() : null)).catch(() => null)
+    }
     function pluginInfo() {
       if (metaRequest === null) {
         metaRequest = jsonOrNull(META_API).then((info) => {
