@@ -23,21 +23,6 @@
         )
       }
 
-      function PetScaleSlider(props) {
-        return h('div', { className: 'dsh-wb-pet-scale' },
-          h('input', {
-            type: 'range',
-            min: '75',
-            max: '150',
-            step: '5',
-            value: String(props.value),
-            'aria-label': '宠物大小',
-            onChange: (event) => props.onChange(Number(event.target.value)),
-          }),
-          h('span', { className: 'dsh-wb-pet-scale-num' }, props.value + '%'),
-        )
-      }
-
       function PreviewItem(props) {
         return h('div', { className: 'dsh-wb-preview-item' },
           h('div', { className: 'dsh-wb-preview-label' }, props.label),
@@ -104,8 +89,6 @@
         const [density, setDensity] = React.useState(densityChoice)
         const [skin, setSkin] = React.useState(skinChoice)
         const [drift, setDriftState] = React.useState(DRIFT.active)
-        const [pets, setPets] = React.useState([])
-        const [petOn, setPetOn] = React.useState(petEnabled)
         const [codehl, setCodehl] = React.useState(codehlEnabled)
         const [surface, setSurface] = React.useState(surfaceEnabled)
         const [menuEntry, setMenuEntry] = React.useState(menuEntryEnabled)
@@ -117,10 +100,6 @@
         const [bootSvgText, setBootSvgText] = React.useState('')
         const [bootSvgOpen, setBootSvgOpen] = React.useState(false)
         const [bootSvgStatus, setBootSvgStatus] = React.useState('')
-        const [petWindowOn, setPetWindowOn] = React.useState(petWindowEnabled)
-        const [petWinError, setPetWinError] = React.useState(petWindowErrorText)
-        const [petWinScale, setPetWinScale] = React.useState(100)
-        const scaleBusy = React.useRef(0)
         const [meta, setMeta] = React.useState(null)
         React.useEffect(() => {
           let live = true
@@ -134,30 +113,10 @@
         }, [])
         React.useEffect(() => {
           const fn = () => {
-            setPetWindowOn(petWindowEnabled())
-            setPetWinError(petWindowErrorText)
           }
           gateListeners.add(fn)
           return () => { gateListeners.delete(fn) }
         }, [])
-        // 宠物窗开着时从宿主取当前缩放，滑块跟宠物窗保持一致（右键菜单调过也能同步回来）。
-        React.useEffect(() => {
-          if (!petWindowOn) return undefined
-          let live = true
-          const pull = () => {
-            fetch(`${PET_WINDOW_API}/state`, { headers: { 'x-dsh-workbuddy': 'dsh' }, cache: 'no-store' })
-              .then((response) => (response.ok ? response.json() : null))
-              .then((state) => {
-                if (!live || state === null || typeof state.scale !== 'number') return
-                if (Date.now() < scaleBusy.current) return
-                setPetWinScale(Math.round(state.scale * 100))
-              })
-              .catch(() => { /* 下一轮再试 */ })
-          }
-          pull()
-          const timer = setInterval(pull, 1500)
-          return () => { live = false; clearInterval(timer) }
-        }, [petWindowOn])
         const [importOpen, setImportOpen] = React.useState(false)
         const [importText, setImportText] = React.useState('')
         const [exportStatus, setExportStatus] = React.useState('')
@@ -177,36 +136,6 @@
           FONT.listeners.add(fn)
           return () => { FONT.listeners.delete(fn) }
         }, [])
-        React.useEffect(() => {
-          let live = true
-          const load = () => {
-            petInfo().then((info) => { if (live) setPets(info === null ? [] : info.pets) })
-          }
-          load()
-          petListeners.add(load)
-          return () => {
-            live = false
-            petListeners.delete(load)
-          }
-        }, [])
-        const pet = selectedPet(pets.length === 0 ? null : { pets })
-        function pickPet(id) {
-          if (pet !== null && pet.id === id) return
-          try { localStorage.setItem(PET_ID_KEY, id) } catch { /* 隐私模式写不了，忽略 */ }
-          refreshPets()
-          void petWindowRequest('pet', { pet: id })
-        }
-        function openPetDir(event) {
-          const btn = event.currentTarget
-          fetch('/dsh-workbuddy-theme/pet/open-dir', { method: 'POST', headers: { 'x-dsh-workbuddy': 'dsh' } })
-            .then((r) => r.json())
-            .then((info) => {
-              if (info === null || info.ok !== true) throw new Error(info?.error ?? '打开失败')
-              btn.textContent = '已打开'
-            })
-            .catch(() => { btn.textContent = '打开失败' })
-            .finally(() => { setTimeout(() => { btn.textContent = '打开宠物目录' }, 1600) })
-        }
         function pickSkin(id) {
           clearSkinPreview()
           writeSkin(id)
@@ -615,81 +544,6 @@
             ),
           ) : null,
           groupTitle('会话'),
-          h(Row, {
-            label: '桌面宠物窗',
-            desc: '在应用外开一只独立透明置顶的宠物，可拖到窗口外。单击挥手、双击跳跃、拖动跑动、右键菜单；有进行中的会话时，宠物头顶自动冒出窄卡气泡（进行中在最上，中断/失败的往下堆），全部结束自动消失。右键菜单「关闭宠物窗」后，这个开关会自动回到「关」。默认关。'
-              + (petWinError ? ' ⚠ ' + petWinError : ''),
-            control: h(Segmented, {
-              value: petWindowOn ? 'on' : 'off',
-              options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
-              onChange: (id) => {
-                const next = id === 'on'
-                writePetWindowEnabled(next)
-                setPetWindowOn(next)
-              },
-            }),
-          }),
-          petWindowOn ? h(Row, {
-            label: '宠物大小',
-            desc: '拖动滑块实时调整桌面宠物的大小（75%～150%）；在宠物上右键菜单也能调。',
-            control: h(PetScaleSlider, {
-              value: petWinScale,
-              onChange: (value) => {
-                scaleBusy.current = Date.now() + 700
-                setPetWinScale(value)
-                petWindowScaleRequest(value)
-              },
-            }),
-          }) : null,
-          pet === null ? null : h('div', { className: 'dsh-wb-row dsh-wb-row-stack' },
-            h('div', { className: 'dsh-wb-row-main' },
-              h('div', { className: 'dsh-wb-row-label' }, '宠物联动'),
-              h('div', { className: 'dsh-wb-row-desc' },
-                !petOn
-                  ? '已关闭：新会话不显示宠物。'
-                  : '来源：内置 Codex 宠物（自动导入）+ ~/.codex/pets + 自制目录。做新宠物：在 DSH 对话里说「帮我做一只宠物」，或点「打开宠物目录」手工放图集（1536×2288，规范见插件 docs/CODEX-PET-CONTRACT.md）。',
-              ),
-            ),
-            h('div', { className: 'dsh-wb-pet-bar' },
-              h('button', {
-                type: 'button',
-                className: 'dsh-wb-pet-open',
-                title: '打开自制宠物目录（图集放这里会被自动发现）',
-                onClick: openPetDir,
-              }, '打开宠物目录'),
-              pets.length > 1
-                ? h('div', { className: 'dsh-wb-pet-list', role: 'radiogroup', 'aria-label': '选择宠物' },
-                  pets.map((item) => {
-                    const on = pet.id === item.id
-                    return h('button', {
-                      key: item.id,
-                      type: 'button',
-                      role: 'radio',
-                      'aria-checked': on ? 'true' : 'false',
-                      className: 'dsh-wb-pet-option' + (on ? ' is-on' : ''),
-                      title: item.name || item.id,
-                      onClick: () => pickPet(item.id),
-                    },
-                      h('span', { className: 'dsh-wb-pet-thumb', style: petFrameStyle(item, 30) }),
-                      h('span', { className: 'dsh-wb-pet-name' }, item.name || item.id),
-                    )
-                  }),
-                )
-                : h('span', { className: 'dsh-wb-pet-chip' },
-                  h('span', { className: 'dsh-wb-pet-thumb', style: petFrameStyle(pet, 30) }),
-                  h('span', { className: 'dsh-wb-pet-name' }, pet.name),
-                ),
-              h(Segmented, {
-                value: petOn ? 'on' : 'off',
-                options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
-                onChange: (id) => {
-                  const next = id === 'on'
-                  writePetEnabled(next)
-                  setPetOn(next)
-                },
-              }),
-            ),
-          ),
           h('button', {
             type: 'button',
             className: 'dsh-wb-adv-toggle' + (advanced ? ' is-open' : ''),
@@ -745,7 +599,6 @@
                     }
                   } catch { /* 隐私模式写不了，忽略 */ }
                   try { ON_SWITCH.call(true) } catch { /* 宿主拒绝时保持现状 */ }
-                  void syncPetWindow()
                   setOn(true)
                   setBundledFont(bundledFontEnabled())
                   setFontStatus('')
@@ -753,7 +606,6 @@
                   setAccent(accentChoice())
                   setDensity(densityChoice())
                   setSkin(skinChoice())
-                  setPetOn(petEnabled())
                   setCodehl(codehlEnabled())
                   setMotion(motionEnabled())
                   setIcons(iconsEnabled())
@@ -763,8 +615,6 @@
                   setBootSvgOpen(false)
                   setBootSvgText('')
                   setBootSvgStatus('')
-                  setPetWindowOn(petWindowEnabled())
-                  setPetWinError(petWindowErrorText)
                   setImportOpen(false)
                   setImportText('')
                   setExportStatus('已恢复默认设置')
@@ -799,8 +649,8 @@
                     return
                   }
                   const IMPORT_KEYS = [
-                    'enabled', 'bundled-font', 'accent', 'density', 'skin', 'pet', 'pet-id',
-                    'codehl', 'motion', 'icons', 'surface', 'boot-splash', 'boot-svg', 'pet-window',
+                    'enabled', 'bundled-font', 'accent', 'density', 'skin',
+                    'codehl', 'motion', 'icons', 'surface', 'boot-splash', 'boot-svg',
                   ]
                   let applied = 0
                   try {
@@ -819,14 +669,12 @@
                   try { ON_SWITCH.call(isEnabled()) } catch { /* 忽略 */ }
                   try { REAPPLY.call() } catch { /* 忽略 */ }
                   try {
-                    applyPetGate()
                     applyCodehlGate()
                     applySurfaceGate()
                     applyMotionGate()
                     applyIconsGate()
                     notifyGate()
                   } catch { /* 单个 gate 失败不影响其余 */ }
-                  void syncPetWindow()
                   try {
                     if (bundledFontEnabled()) installFontFace()
                     else removeFontFace()
@@ -836,7 +684,6 @@
                   setAccent(accentChoice())
                   setDensity(densityChoice())
                   setSkin(skinChoice())
-                  setPetOn(petEnabled())
                   setCodehl(codehlEnabled())
                   setMotion(motionEnabled())
                   setIcons(iconsEnabled())
@@ -846,8 +693,6 @@
                   setBootSvgOpen(false)
                   setBootSvgText('')
                   setBootSvgStatus('')
-                  setPetWindowOn(petWindowEnabled())
-                  setPetWinError(petWindowErrorText)
                   setImportOpen(false)
                   setImportText('')
                   setExportStatus('已导入 ' + applied + ' 项配置')

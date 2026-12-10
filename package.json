@@ -33,8 +33,6 @@
   "files": [
     "index.js",
     "client.js",
-    "pet-window",
-    "skills",
     "docs",
     "cordis.patch.yml",
     "README.md",

@@ -16,12 +16,13 @@
       attach('conversation.session.header.utilities', { id: 'workbuddy-search', order: 12 }, makeSearchButton(React))
       attach('conversation.input.right', { id: 'workbuddy-enhance', order: 10 }, makeEnhanceButton(React))
       attach('conversation.input.right', { id: 'workbuddy-overview-entry', order: 9 }, makeOverviewEntry(React))
+      attach('conversation.input.dock', { id: 'workbuddy-perch', order: 31 }, makePerch(React))
 
       // 设置分组：order 18 与 theme 的「WorkBuddy 外观」同档；theme 不在时它照样出现
       attach('settings.section', {
-        id: 'play-pets',
+        id: 'familiars',
         order: 18,
-        label: () => 'Play Pets',
+        label: () => 'Familiars',
       }, makeSection(React))
 
       return () => { for (const off of offs) { try { off() } catch { /* 忽略 */ } } }
@@ -37,10 +38,16 @@
       applyTurnModelGate()
       applyOverviewGate()
       applyEnhanceGate()
+      applyPetGate()
       track(installSearchHooks())
+      track(installPetHooks())
+      track(watchPendingSessions())
+      void syncPetWindow()
+      window.addEventListener('focus', () => { lastFocusAt = Date.now() })
+      if (document.hasFocus()) lastFocusAt = Date.now()
 
       const slots = ctx.get('slots')
-      const note = (msg) => console.info('[dsh-play-pets] ' + msg)
+      const note = (msg) => console.info('[dsh-familiars] ' + msg)
 
       if (React === null || React === undefined || slots === null || slots === undefined) {
         note('宿主未提供 slots/react，槽位与设置页跳过（门控与样式仍然生效）')

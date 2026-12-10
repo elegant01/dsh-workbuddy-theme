@@ -1,12 +1,8 @@
-    function applyPetGate() {
-      document.documentElement.setAttribute('data-dsh-wb-pet', isEnabled() && petEnabled() ? 'on' : 'off')
-    }
-
     /** 桌面宠物窗：应用外独立透明置顶宠物（可拖出窗口），点气泡里的会话回主窗。
      *  窗口由宿主拉起；主窗只负责开关、把当前宠物告诉窗口、轮询会话跳转队列。 */
     const PET_WINDOW_SWITCH_KEY = 'dsh-workbuddy-theme:pet-window'
-    const PET_WINDOW_API = '/dsh-workbuddy-theme/deskpet'
-    const ACTIVITY_PENDING_API = '/dsh-workbuddy-theme/activity/pending'
+    const PET_WINDOW_API = '/dsh-familiars/deskpet'
+    const ACTIVITY_PENDING_API = '/dsh-familiars/activity/pending'
     let petWindowErrorText = ''
     let pendingTimer = null
     let pendingTick = 0
@@ -51,7 +47,7 @@
         .catch(() => null)
     }
     async function applyPetWindowState() {
-      if (!isEnabled()) {
+      if (!petsEnabled()) {
         petWindowSeenOpen = false
         await petWindowRequest('close')
         petWindowOpenKnown = false
@@ -113,7 +109,7 @@
     function watchPendingSessions() {
       if (pendingTimer !== null) clearInterval(pendingTimer)
       pendingTimer = setInterval(() => {
-        if (!isEnabled()) return
+        if (!petsEnabled()) return
         pendingTick += 1
         const pollPending = () => {
           // 宿主说窗口开着也算在用：重启竞态会把开关误置成 0，但宠物窗还活着。
@@ -183,27 +179,3 @@
       return false
     }
 
-    /** 插件元信息：版本号与仓库地址由宿主读 package.json 提供，设置页页脚展示。 */
-    const META_API = '/dsh-workbuddy-theme/meta/state'
-    const REPO_URL = 'https://github.com/elegant01/dsh-workbuddy-theme'
-    let metaRequest = null
-    function pluginInfo() {
-      if (metaRequest === null) {
-        metaRequest = jsonOrNull(META_API).then((info) => {
-          if (info !== null && typeof info.version === 'string' && info.version !== '') return info
-          metaRequest = null // 宿主路由未就绪（只热换了 client）时下次挂载再试
-          return null
-        })
-      }
-      return metaRequest
-    }
-
-    /** 代码语法高亮：默认开；主题总开关关闭时一并撤掉（量自 WorkBuddy --wb-code-syntax-*）。 */
-    const CODEHL_KEY = 'dsh-workbuddy-theme:codehl'
-    function codehlEnabled() {
-      try { return localStorage.getItem(CODEHL_KEY) !== '0' } catch { return true }
-    }
-    function writeCodehl(on) {
-      try { localStorage.setItem(CODEHL_KEY, on ? '1' : '0') } catch { /* 隐私模式写不了，忽略 */ }
-      applyCodehlGate()
-    }

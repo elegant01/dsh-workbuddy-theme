@@ -25,7 +25,7 @@
       const ROWS = 7
       const WEEK = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
       const MONTH = ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月']
-      const OV_FETCH = '/dsh-play-pets/usage/heatmap'
+      const OV_FETCH = '/dsh-familiars/usage/heatmap'
       const BEST_KEY = 'dsh-workbuddy-theme:snake-best'
       const TETRIS_BEST_KEY = 'dsh-workbuddy-theme:tetris-best'
       // 横向俄罗斯方块：方块从左往右落，整列（7 格）填满即消列。

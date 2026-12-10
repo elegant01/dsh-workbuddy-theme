@@ -1,17 +1,25 @@
-// dsh-play-pets — 宿主端（node）。
+// dsh-familiars — 宿主端（node）。
 //
 // 浏览器侧效果全在 client.js（独立包，不依赖 dsh-workbuddy-theme）。
 // 宿主端当前挂：用量聚合（概览卡数据源）+ 增强提示词（ctx.llm 副调用）。
 // 宠物目录、活动框、桌宠窗等路由随拆分批次后续迁入。
-import { mkdir, readdir, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, readFile, rename, stat, unlink, writeFile, open as fsOpen } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { spawn } from 'node:child_process'
 import { zstdDecompressSync } from 'node:zlib'
 
-export const name = 'dsh-play-pets'
+export const name = 'dsh-familiars'
 export const inject = ['webServer']
 
-const ENHANCE_BASE = '/dsh-play-pets/enhance'
+const BASE = '/dsh-familiars/pet'
+const CLEAN_ID = /^[a-zA-Z0-9][a-zA-Z0-9 _-]{0,63}$/
+const ACTIVITY_BASE = '/dsh-familiars/activity'
+const PET_WINDOW_BASE = '/dsh-familiars/deskpet'
+
+const ENHANCE_BASE = '/dsh-familiars/enhance'
 
 const ENHANCE_MAX_INPUT = 20_000
 const ENHANCE_TIMEOUT_MS = 60_000
@@ -81,6 +89,471 @@ function stripWrappingQuotes(text) {
   return text.trim().replace(/^["'“”‘’]|["'“”‘’]$/g, '')
 }
 
+/* ---- 宠物目录与 Codex 内置导入（自 theme index.js 迁入）----
+   宠物库目录沿用 ~/.dsh/workbuddy-theme/pets（内置 Codex 宠物导入处），
+   历史数据零迁移；Codex 桌面版内置精灵表从 app.asar 抽出，按文件大小增量更新。 */
+async function petDirs() {
+  const home = process.env.DSH_HOME ?? join(homedir(), '.dsh')
+  // 本插件的宠物库（内置 Codex 宠物导入处）优先，Codex 用户 drop-in 目录其次。
+  const roots = [join(home, 'workbuddy-theme', 'pets'), join(homedir(), '.codex', 'pets')]
+  const seen = new Map()
+  for (const root of roots) {
+    let names
+    try {
+      names = await readdir(root, { withFileTypes: true })
+    } catch {
+      continue
+    }
+    for (const entry of names) {
+      if (!entry.isDirectory() || !CLEAN_ID.test(entry.name) || seen.has(entry.name)) continue
+      seen.set(entry.name, join(root, entry.name))
+    }
+  }
+  return seen
+}
+
+async function readManifest(dir, id) {
+  try {
+    const raw = await readFile(join(dir, 'pet.json'), 'utf8')
+    const json = JSON.parse(raw)
+    return {
+      id,
+      name: typeof json.displayName === 'string' && json.displayName !== '' ? json.displayName : id,
+      // Codex 契约清单写的是 spriteVersionNumber，自造清单可能写 version；两者都认。
+      version: Number(json.version ?? json.spriteVersionNumber) || 1,
+    }
+  } catch {
+    return null
+  }
+}
+
+const CODEX_SPRITE_ENTRY = /^([a-z0-9][a-z0-9-]*)-spritesheet-v\d+\.([0-9a-f]+)\.webp$/
+
+function codexPetDisplayName(id) {
+  return id.replace(/(^|-)([a-z])/g, (m, head, ch) => head + ch.toUpperCase())
+}
+
+function appxInstallLocation() {
+  return new Promise((resolve) => {
+    const child = spawn('powershell', ['-NoProfile', '-NonInteractive', '-Command', '(Get-AppxPackage OpenAI.Codex).InstallLocation'], { stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true })
+    let out = ''
+    child.stdout.on('data', (chunk) => { out += chunk })
+    child.on('error', () => resolve(null))
+    child.on('close', () => resolve(out.trim() || null))
+  })
+}
+
+async function locateCodexAsar() {
+  const override = process.env.DSH_WORKBUDDY_CODEX_ASAR
+  if (override && existsSync(override)) return override
+  if (process.platform !== 'win32') return null
+  const winApps = 'C:\\Program Files\\WindowsApps'
+  let dirs = []
+  try {
+    dirs = (await readdir(winApps)).filter((n) => /^OpenAI\.Codex_/i.test(n))
+  } catch { /* WindowsApps 通常禁止列目录，退回 Appx 接口 */ }
+  if (dirs.length === 0) {
+    const location = await appxInstallLocation()
+    if (location) dirs = [basename(location)]
+  }
+  for (const name of dirs) {
+    const asar = join(winApps, name, 'app', 'resources', 'app.asar')
+    if (existsSync(asar)) return asar
+  }
+  return null
+}
+
+async function extractCodexBuiltinsFromAsar(asarPath) {
+  const fh = await fsOpen(asarPath, 'r')
+  try {
+    const head = Buffer.alloc(16)
+    await fh.read(head, 0, 16, 0)
+    const headerSize = head.readUInt32LE(4)
+    const jsonLen = head.readUInt32LE(12)
+    const headerBuf = Buffer.alloc(jsonLen)
+    await fh.read(headerBuf, 0, jsonLen, 16)
+    const header = JSON.parse(headerBuf.toString('utf8'))
+    const base = 8 + headerSize
+    const entries = []
+    const walk = (node) => {
+      for (const [key, value] of Object.entries(node.files ?? {})) {
+        if (value.files) walk(value)
+        else entries.push([key, value])
+      }
+    }
+    walk(header)
+    const home = process.env.DSH_HOME ?? join(homedir(), '.dsh')
+    const outRoot = join(home, 'workbuddy-theme', 'pets')
+    const out = []
+    for (const [name, entry] of entries) {
+      const match = CODEX_SPRITE_ENTRY.exec(name)
+      if (!match) continue
+      const id = match[1]
+      const dir = join(outRoot, id)
+      const target = join(dir, 'spritesheet.webp')
+      let stale = true
+      try {
+        stale = (await stat(target)).size !== entry.size
+      } catch { /* 首次导入 */ }
+      if (!stale) {
+        out.push(id)
+        continue
+      }
+      const slice = Buffer.alloc(entry.size)
+      await fh.read(slice, 0, entry.size, base + Number(entry.offset))
+      await mkdir(dir, { recursive: true })
+      await writeFile(target, slice)
+      await writeFile(join(dir, 'pet.json'), JSON.stringify({
+        id,
+        displayName: codexPetDisplayName(id),
+        spriteVersionNumber: 2,
+        spritesheetPath: 'spritesheet.webp',
+      }, null, 2) + '\n', 'utf8')
+      out.push(id)
+    }
+    return out
+  } finally {
+    await fh.close()
+  }
+}
+
+let codexPetExtract = null
+function extractCodexBuiltins() {
+  if (codexPetExtract) return codexPetExtract
+  codexPetExtract = (async () => {
+    try {
+      const asar = await locateCodexAsar()
+      if (!asar) return []
+      return await extractCodexBuiltinsFromAsar(asar)
+    } catch { /* 没装 Codex / 版本不兼容：宠物列表照常，只是没有内置那只批 */
+      return []
+    }
+  })()
+  return codexPetExtract
+}
+
+async function listPets() {
+  try { await extractCodexBuiltins() } catch { /* 导入失败不阻塞列表 */ }
+  const out = []
+  for (const [id, dir] of await petDirs()) {
+    const meta = await readManifest(dir, id)
+    if (meta === null) continue
+    // 精灵表支持 webp 与 png（契约两者都允许；技能生成的通常是 png）。
+    let sheet = null
+    for (const name of ['spritesheet.webp', 'spritesheet.png']) {
+      try {
+        await readFile(join(dir, name))
+        sheet = name
+        break
+      } catch { /* 试下一种 */ }
+    }
+    if (sheet === null) continue
+    meta.url = `${BASE}/asset/${encodeURIComponent(id)}`
+    out.push(meta)
+  }
+  out.sort((a, b) => a.name.localeCompare(b.name, 'zh'))
+  return out
+}
+
+/* ---- 桌面宠物窗：DSH 桌面主窗之外的一只独立透明置顶宠物（自 theme index.js 迁入）。
+   宿主进程本身是 Electron 的 Node 模式，拿不到 BrowserWindow，所以借本机
+   现成的 Electron 运行时拉起 pet-window/ 这个小应用；页面与数据都走回环接口，
+   点「打开会话」只把会话 id 排进队列，主窗里的客户端轮询后调 openSession。 */
+const PET_PAGE_DIR = join(dirname(fileURLToPath(import.meta.url)), 'pet-window')
+let petWindowChild = null
+let petWindowError = ''
+let petWindowPetId = ''
+let pendingOpenSessionId = null
+let pendingOpenSessionAt = 0
+let pendingOpenSessionWorkspace = ''
+let petWindowExitHooked = false
+let petWindowScale = null
+
+function clampPetScale(value) {
+  const n = Number(value)
+  if (!Number.isFinite(n)) return 1
+  return Math.max(0.75, Math.min(1.5, Math.round(n * 100) / 100))
+}
+
+async function loadPetWindowScale() {
+  if (petWindowScale !== null) return petWindowScale
+  try {
+    const home = process.env.DSH_HOME ?? join(homedir(), '.dsh')
+    const raw = await readFile(join(home, 'workbuddy-theme', 'pet-window.json'), 'utf8')
+    petWindowScale = clampPetScale(JSON.parse(raw)?.scale)
+  } catch { petWindowScale = 1 }
+  return petWindowScale
+}
+
+function hookPetWindowExit() {
+  if (petWindowExitHooked) return
+  petWindowExitHooked = true
+  process.once('exit', () => {
+    try { petWindowChild?.kill() } catch { /* 已退出 */ }
+  })
+}
+
+function electronRuntimePath() {
+  const exe = process.platform === 'win32' ? 'electron.exe' : 'electron'
+  const home = homedir()
+  const candidates = [
+    process.env.DSH_WORKBUDDY_PET_ELECTRON,
+    join(home, '.dsh', 'workbuddy-theme', 'runtime', 'electron', exe),
+    join(home, '.agent-acta', 'widget-runtime', 'node_modules', 'electron', 'dist', exe),
+    process.env.LOCALAPPDATA ? join(process.env.LOCALAPPDATA, 'electron', 'dist', exe) : '',
+    process.env.APPDATA ? join(process.env.APPDATA, 'npm', 'node_modules', 'electron', 'dist', exe) : '',
+    join(home, 'node_modules', 'electron', 'dist', exe),
+  ]
+  for (const candidate of candidates) {
+    if (!candidate) continue
+    try { if (existsSync(candidate)) return candidate } catch { /* 忽略不可读路径 */ }
+  }
+  return null
+}
+
+function petWindowOpen() {
+  return petWindowChild !== null && petWindowChild.exitCode === null && !petWindowChild.killed
+}
+
+/* 宿主被强杀/非正常退出时，杀宠物进程的 exit 钩子不会执行，旧宠物会滞留
+   （心跳 45s 内新宿主起来甚至会一直赖着）。新宿主拉起宠物前按 PID 锁文件清掉旧的：
+   tasklist 确认 pid 存在且确实是 electron.exe 再杀，防止 pid 被复用误伤别人。 */
+function killStalePetWindow() {
+  try {
+    const home = process.env.DSH_HOME ?? join(homedir(), '.dsh')
+    const pidFile = join(home, 'workbuddy-theme', 'pet-window.pid')
+    readFile(pidFile, 'utf8').then((raw) => {
+      const pid = parseInt(String(raw).trim(), 10)
+      if (!Number.isFinite(pid) || pid <= 0) return
+      if (petWindowOpen() && petWindowChild.pid === pid) return
+      probeTasklist(pid).then((image) => {
+        if (!/electron\.exe/i.test(image)) return
+        const killer = spawn('taskkill', ['/PID', String(pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true })
+        killer.on('error', () => { /* 没有 taskkill 就放弃 */ })
+      }).catch(() => { /* 旧锁文件无效，忽略 */ })
+    }).catch(() => { /* 没有锁文件=没有旧宠物 */ })
+  } catch { /* 忽略 */ }
+}
+
+function probeTasklist(pid) {
+  return new Promise((resolve, reject) => {
+    const probe = spawn('tasklist', ['/FI', `PID eq ${pid}`, '/FO', 'CSV', '/NH'], { windowsHide: true })
+    let out = ''
+    probe.stdout.on('data', (chunk) => { out += chunk })
+    probe.on('error', reject)
+    probe.on('close', () => resolve(out))
+  })
+}
+
+function startPetWindow(ctx, petId) {
+  killStalePetWindow()
+  if (typeof petId === 'string' && petId !== '') petWindowPetId = petId
+  if (petWindowOpen()) return { ok: true, open: true, petId: petWindowPetId }
+  const electron = electronRuntimePath()
+  if (!electron) {
+    petWindowError = '缺少 Electron 运行时：可安装任意 Electron（如 npm i -g electron），或设置环境变量 DSH_WORKBUDDY_PET_ELECTRON 指向 electron.exe；装了 agent-acta 插件也会自动复用它的运行时。'
+    return { ok: false, open: false, error: petWindowError }
+  }
+  let port = 0
+  try { port = ctx.get('webServer')?.port ?? 0 } catch { /* 未就绪 */ }
+  if (!port) {
+    petWindowError = '宿主 webServer 还未就绪'
+    return { ok: false, open: false, error: petWindowError }
+  }
+  const url = new URL(`http://127.0.0.1:${port}${PET_WINDOW_BASE}/page`)
+  if (petWindowPetId) url.searchParams.set('pet', petWindowPetId)
+  let launchUrl = url.href
+  try {
+    const connection = ctx.get('connection')
+    if (connection !== undefined && connection !== null && typeof connection.authenticatedUrl === 'function') {
+      launchUrl = connection.authenticatedUrl(url.href)
+    }
+  } catch { /* 老宿主没有 connection，裸回环也能取到页面 */ }
+  const env = { ...process.env, DSH_WB_PET_URL: launchUrl, DSH_HOME: process.env.DSH_HOME ?? join(homedir(), '.dsh') }
+  delete env.ELECTRON_RUN_AS_NODE
+  hookPetWindowExit()
+  let child
+  try {
+    child = spawn(electron, [PET_PAGE_DIR], { env, stdio: 'ignore', windowsHide: true })
+  } catch (error) {
+    petWindowError = '宠物窗启动失败：' + String(error?.message ?? error)
+    return { ok: false, open: false, error: petWindowError }
+  }
+  petWindowChild = child
+  petWindowError = ''
+  child.once('error', (error) => {
+    petWindowError = '宠物窗进程出错：' + String(error?.message ?? error)
+    if (petWindowChild === child) petWindowChild = null
+  })
+  child.once('exit', () => { if (petWindowChild === child) petWindowChild = null })
+  return { ok: true, open: true, petId: petWindowPetId }
+}
+
+function stopPetWindow() {
+  const child = petWindowChild
+  petWindowChild = null
+  if (!child) return
+  try { child.kill() } catch { /* 已退出 */ }
+}
+
+/* ---- 会话活动：宠物气泡的活动数据源（自 theme index.js 迁入）----
+   会话日志是逐帧追加的 zstd；只取最近 24 个改动过的会话，
+   解压后还原标题、状态、最后一条消息。 */
+const ACTIVITY_LIMIT = 8
+const ACTIVITY_SCAN_LIMIT = 24
+const ACTIVITY_RUNNING_FRESH_MS = 30 * 60 * 1000
+const ACTIVITY_CACHE_TTL_MS = 2_000
+const activityFileCache = new Map()
+let activityInflight = null
+let activitySnapshotCache = null
+
+function decompressSessionLog(buf) {
+  // zstd 帧头 0x28b52ffd：日志是逐帧追加的，按 magic 切帧逐段解压。
+  const offs = []
+  for (let i = 0; i < buf.length - 3; i++) {
+    if (buf[i] === 0x28 && buf[i + 1] === 0xb5 && buf[i + 2] === 0x2f && buf[i + 3] === 0xfd) offs.push(i)
+  }
+  let text = ''
+  for (let k = 0; k < offs.length; k++) {
+    const end = k + 1 < offs.length ? offs[k + 1] : buf.length
+    try { text += zstdDecompressSync(buf.subarray(offs[k], end)).toString('utf8') } catch { /* 跳过坏帧 */ }
+  }
+  return text
+}
+
+function cleanSessionText(text) {
+  return text
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/`([^`]*)`/g, '$1')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/[*>#]+/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+function sessionTextOf(content) {
+  if (!Array.isArray(content)) return ''
+  const parts = []
+  for (const block of content) {
+    if (block && block.type === 'text' && typeof block.text === 'string' && block.text !== '') parts.push(block.text)
+  }
+  return parts.join(' ').trim()
+}
+
+function activityStatus(openTurn, lastReason, fresh) {
+  if (openTurn) return fresh ? 'running' : 'interrupted'
+  if (lastReason === 'failed' || lastReason === 'error') return 'failed'
+  if (lastReason === 'interrupted' || lastReason === 'canceled' || lastReason === 'cancelled') return 'interrupted'
+  if (lastReason === 'completed') return 'completed'
+  return 'idle'
+}
+
+async function parseActivityFile(path, info) {
+  const cached = activityFileCache.get(path)
+  if (cached !== undefined && cached.mtimeMs === info.mtimeMs && cached.size === info.size) return cached.record
+  let buf
+  try { buf = await readFile(path) } catch { return null }
+  const text = decompressSessionLog(buf)
+  let meta = null
+  let title = ''
+  let openTurn = false
+  let lastReason
+  let lastTime = 0
+  let lastUserText = ''
+  let lastAssistantText = ''
+  let turnAssistantText = ''
+  for (const line of text.split('\n')) {
+    if (!line) continue
+    let event
+    try { event = JSON.parse(line) } catch { continue }
+    const time = Number(event.time)
+    if (Number.isFinite(time) && time > lastTime) lastTime = time
+    if (event.type === 'session') {
+      meta = event
+      if (Number.isFinite(Number(event.createdAt)) && lastTime === 0) lastTime = Number(event.createdAt)
+      continue
+    }
+    if (event.type === 'session/title' && event.data && typeof event.data.title === 'string') {
+      title = event.data.title.trim()
+      continue
+    }
+    if (event.type === 'turn/start') {
+      openTurn = true
+      lastReason = undefined
+      turnAssistantText = ''
+      continue
+    }
+    if (event.type === 'turn/end') {
+      openTurn = false
+      lastReason = event.data && event.data.reason && typeof event.data.reason.kind === 'string' ? event.data.reason.kind : 'completed'
+      continue
+    }
+    if (event.type === 'user/message') {
+      const value = sessionTextOf(event.data && event.data.content)
+      if (value !== '') lastUserText = value
+      continue
+    }
+    if (event.type === 'assistant/message') {
+      const value = sessionTextOf(event.data && event.data.message && event.data.message.content)
+      if (value !== '') {
+        lastAssistantText = value
+        turnAssistantText = value
+      }
+    }
+  }
+  const id = meta && typeof meta.id === 'string' ? meta.id : basename(dirname(path))
+  const cwd = meta && typeof meta.cwd === 'string' ? meta.cwd : ''
+  if (meta !== null && Number(meta.delegationDepth) > 0) {
+    activityFileCache.set(path, { mtimeMs: info.mtimeMs, size: info.size, record: null })
+    return null
+  }
+  const firstUserLine = cleanSessionText(lastUserText.split('\n').map((line) => line.trim()).find(Boolean) ?? '')
+  if (title === '') title = firstUserLine.length > 60 ? firstUserLine.slice(0, 60) : firstUserLine
+  const detail = cleanSessionText((openTurn ? turnAssistantText : lastAssistantText) || lastUserText)
+  if (title === '' && detail === '') {
+    activityFileCache.set(path, { mtimeMs: info.mtimeMs, size: info.size, record: null })
+    return null
+  }
+  const fresh = Date.now() - info.mtimeMs < ACTIVITY_RUNNING_FRESH_MS
+  const record = {
+    id,
+    title: title === '' ? '未命名会话' : title,
+    workspace: cwd === '' ? '' : basename(cwd),
+    status: activityStatus(openTurn, lastReason, fresh),
+    detail: detail.length > 180 ? detail.slice(0, 180) + '…' : detail,
+    updatedAt: lastTime > 0 ? lastTime : Math.trunc(info.mtimeMs),
+  }
+  activityFileCache.set(path, { mtimeMs: info.mtimeMs, size: info.size, record })
+  return record
+}
+
+async function activitySnapshot() {
+  const now = Date.now()
+  if (activitySnapshotCache !== null && now - activitySnapshotCache.at < ACTIVITY_CACHE_TTL_MS) {
+    return activitySnapshotCache.value
+  }
+  if (activityInflight !== null) return activityInflight
+  activityInflight = (async () => {
+    const files = await sessionFiles()
+    const stats = await Promise.all(files.map(async (path) => {
+      try {
+        const info = await stat(path)
+        return { path, mtimeMs: info.mtimeMs, size: info.size }
+      } catch { return null }
+    }))
+    const recent = stats
+      .filter((item) => item !== null)
+      .sort((a, b) => b.mtimeMs - a.mtimeMs)
+      .slice(0, ACTIVITY_SCAN_LIMIT)
+    const records = (await Promise.all(recent.map((item) => parseActivityFile(item.path, item)))).filter((item) => item !== null)
+    records.sort((a, b) => b.updatedAt - a.updatedAt)
+    const value = { sessions: records.slice(0, ACTIVITY_LIMIT), scannedAt: Date.now() }
+    activitySnapshotCache = { at: Date.now(), value }
+    return value
+  })().finally(() => { activityInflight = null })
+  return activityInflight
+}
+
 function resolveDefaultRoute(ctx) {
   try {
     const selection = ctx.get('agentDefaultModel')?.currentSelection?.()
@@ -95,7 +568,7 @@ function resolveDefaultRoute(ctx) {
    只读数据，不持久化；按文件 mtime+size 缓存解析结果，重复请求只重扫改动过的文件。
    解析缓存文件沿用 theme 时代的 data/dsh-workbuddy-theme/usage-cache.json：
    历史数据零迁移，theme 侧同组路由已随拆分摘除，本文件是唯一读写方。 */
-const USAGE_BASE = '/dsh-play-pets/usage'
+const USAGE_BASE = '/dsh-familiars/usage'
 const USAGE_DAYS = 371
 const USAGE_CONCURRENCY = 8
 const usageCache = new Map()
@@ -430,9 +903,199 @@ export function apply(ctx) {
       })
     },
   })
+  add({
+    kind: 'prefix',
+    path: BASE,
+    handler: (req, res) => {
+      void (async () => {
+        const url = new URL(req.url ?? '/', 'http://localhost')
+        const path = url.pathname
+        if (req.method === 'GET' && path === `${BASE}/state`) {
+          if (!guarded(req, res)) return
+          sendJson(res, 200, { pets: await listPets() })
+          return
+        }
+        if (req.method === 'GET' && path.startsWith(`${BASE}/asset/`)) {
+          const id = decodeURIComponent(path.slice(`${BASE}/asset/`.length))
+          const dirs = await petDirs()
+          const dir = CLEAN_ID.test(id) ? dirs.get(id) : undefined
+          if (dir === undefined) {
+            sendJson(res, 404, { error: 'pet not found' })
+            return
+          }
+          let bytes = null
+          let type = 'image/webp'
+          for (const [name, type_] of [['spritesheet.webp', 'image/webp'], ['spritesheet.png', 'image/png']]) {
+            try {
+              bytes = await readFile(join(dir, name))
+              type = type_
+              break
+            } catch { /* 试下一种 */ }
+          }
+          if (bytes === null) {
+            sendJson(res, 404, { error: 'pet not found' })
+            return
+          }
+          res.writeHead(200, { 'content-type': type, 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' })
+          res.end(bytes)
+          return
+        }
+        // 打开宠物目录（自制宠物放这里）：只允许本机回环请求触发 explorer。
+        if (req.method === 'POST' && path === `${BASE}/open-dir`) {
+          const remote = req.socket.remoteAddress ?? ''
+          if (!['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(remote)) {
+            sendJson(res, 403, { ok: false, error: '只允许本机打开文件夹' })
+            return
+          }
+          if (!guarded(req, res)) return
+          const home = process.env.DSH_HOME ?? join(homedir(), '.dsh')
+          const dir = join(home, 'workbuddy-theme', 'pets')
+          await mkdir(dir, { recursive: true })
+          try {
+            const child = spawn('explorer', [dir], { stdio: 'ignore', windowsHide: true })
+            child.on('error', () => { /* explorer 打不开就忽略 */ })
+            sendJson(res, 200, { ok: true, dir })
+          } catch (error) {
+            sendJson(res, 500, { ok: false, error: String(error?.message ?? error) })
+          }
+          return
+        }
+        sendJson(res, 404, { error: 'not found' })
+      })().catch(() => {
+        if (!res.headersSent) sendJson(res, 500, { error: 'pet read failed' })
+        else res.end()
+      })
+    },
+  })
+  // 宠物活动框：最近会话的只读投影，异常一律降级为空列表（入口不报错）。
+  add({
+    kind: 'prefix',
+    path: ACTIVITY_BASE,
+    handler: (req, res) => {
+      void (async () => {
+        const url = new URL(req.url ?? '/', 'http://localhost')
+        if (req.method === 'GET' && url.pathname === `${ACTIVITY_BASE}/state`) {
+          if (!guarded(req, res)) return
+          try {
+            sendJson(res, 200, await activitySnapshot())
+          } catch {
+            sendJson(res, 200, { sessions: [], scannedAt: Date.now() })
+          }
+          return
+        }
+        if (req.method === 'POST' && url.pathname === `${ACTIVITY_BASE}/open-session`) {
+          if (!guarded(req, res)) return
+          let payload
+          try {
+            payload = await readJsonBody(req, 4096)
+          } catch {
+            sendJson(res, 400, { error: 'bad request' })
+            return
+          }
+          if (typeof payload?.id !== 'string' || payload.id === '') {
+            sendJson(res, 400, { error: 'session id required' })
+            return
+          }
+          pendingOpenSessionId = payload.id
+          pendingOpenSessionAt = Date.now()
+          pendingOpenSessionWorkspace = typeof payload.workspace === 'string' ? payload.workspace : ''
+          sendJson(res, 200, { ok: true })
+          return
+        }
+        if (req.method === 'GET' && url.pathname === `${ACTIVITY_BASE}/pending`) {
+          if (!guarded(req, res)) return
+          // 隐藏页也会轮询。队列不设「先到先得」，而是在 10 秒内对所有声明可见的页面重复投递，
+          // 客户端自己做去重；这样即使后台页先拿到，前台页也一定会在下一轮拿到。
+          if (url.searchParams.get('visible') !== '1' || pendingOpenSessionId === null || Date.now() - pendingOpenSessionAt > 10_000) {
+            pendingOpenSessionId = null
+            pendingOpenSessionWorkspace = ''
+            sendJson(res, 200, { id: null })
+            return
+          }
+          sendJson(res, 200, { id: pendingOpenSessionId, workspace: pendingOpenSessionWorkspace })
+          return
+        }
+        sendJson(res, 404, { error: 'not found' })
+      })().catch(() => {
+        if (!res.headersSent) sendJson(res, 500, { error: 'activity route failed' })
+        else res.end()
+      })
+    },
+  })
+  // 桌面宠物窗：页面本体 + 开关/状态。页面无敏感数据，浏览器直接取；状态接口只给应用内。
+  add({
+    kind: 'prefix',
+    path: PET_WINDOW_BASE,
+    handler: (req, res) => {
+      void (async () => {
+        const url = new URL(req.url ?? '/', 'http://localhost')
+        const path = url.pathname
+        if (req.method === 'GET' && path === `${PET_WINDOW_BASE}/page`) {
+          let html
+          try {
+            html = await readFile(join(PET_PAGE_DIR, 'index.html'))
+          } catch {
+            sendJson(res, 500, { error: 'pet window page missing' })
+            return
+          }
+          res.writeHead(200, {
+            'content-type': 'text/html; charset=utf-8',
+            'cache-control': 'no-store',
+            'x-content-type-options': 'nosniff',
+          })
+          res.end(html)
+          return
+        }
+        if (req.method === 'GET' && path === `${PET_WINDOW_BASE}/state`) {
+          if (!guarded(req, res)) return
+          sendJson(res, 200, { open: petWindowOpen(), petId: petWindowPetId, error: petWindowError, scale: await loadPetWindowScale() })
+          return
+        }
+        if (req.method === 'POST' && path === `${PET_WINDOW_BASE}/scale`) {
+          if (!guarded(req, res)) return
+          let payload
+          try { payload = await readJsonBody(req, 4096) } catch { payload = null }
+          const n = Number(payload?.scale)
+          if (!Number.isFinite(n)) {
+            sendJson(res, 400, { error: 'scale required' })
+            return
+          }
+          petWindowScale = clampPetScale(n)
+          sendJson(res, 200, { ok: true, scale: petWindowScale })
+          return
+        }
+        if (req.method === 'POST' && path === `${PET_WINDOW_BASE}/open`) {
+          if (!guarded(req, res)) return
+          let payload
+          try { payload = await readJsonBody(req, 4096) } catch { payload = null }
+          sendJson(res, 200, startPetWindow(ctx, payload?.pet))
+          return
+        }
+        if (req.method === 'POST' && path === `${PET_WINDOW_BASE}/close`) {
+          if (!guarded(req, res)) return
+          stopPetWindow()
+          sendJson(res, 200, { ok: true, open: false })
+          return
+        }
+        if (req.method === 'POST' && path === `${PET_WINDOW_BASE}/pet`) {
+          if (!guarded(req, res)) return
+          let payload
+          try { payload = await readJsonBody(req, 4096) } catch { payload = null }
+          if (typeof payload?.pet === 'string' && payload.pet !== '') petWindowPetId = payload.pet
+          sendJson(res, 200, { ok: true, petId: petWindowPetId })
+          return
+        }
+        sendJson(res, 404, { error: 'not found' })
+      })().catch(() => {
+        if (!res.headersSent) sendJson(res, 500, { error: 'pet window route failed' })
+        else res.end()
+      })
+    },
+  })
   // 冷扫描在启动后自动预热：首次打开概览卡就是缓存好的结果，不用等几十秒。
   setTimeout(() => { void usageHeatmap(ctx).catch(() => {}) }, 3000)
   return () => {
+    stopPetWindow()
     for (const dispose of disposers) {
       try { dispose?.() } catch { /* 已注销 */ }
     }

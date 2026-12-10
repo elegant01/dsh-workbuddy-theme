@@ -3,34 +3,11 @@
      *  新会话（composerHero）时在右端追加当前宠物，脚踩输入卡边框（CSS 门控显示）。 */
     function makeDock(React) {
       return function WorkBuddyDock(props) {
-        const [pet, setPet] = React.useState(null)
-        React.useEffect(() => {
-          let live = true
-          const load = () => {
-            petInfo().then((info) => { if (live) setPet(selectedPet(info)) })
-          }
-          load()
-          petListeners.add(load)
-          return () => {
-            live = false
-            petListeners.delete(load)
-          }
-        }, [])
         const cwd = props && props.session ? props.session.cwd : undefined
-        const hasCwd = typeof cwd === 'string' && cwd !== ''
-        // 新会话还没有 session（也就没有 cwd），但宠物要能爬到输入卡上，所以这里不整体返回 null。
-        if (!hasCwd && pet === null) return null
-        const name = hasCwd ? cwd.replace(/[\\/]+$/, '').split(/[\\/]/).pop() : null
+        if (typeof cwd !== 'string' || cwd === '') return null
+        const name = cwd.replace(/[\\/]+$/, '').split(/[\\/]/).pop()
         return React.createElement('div', { className: 'dsh-wb-actions' },
-          hasCwd ? React.createElement('span', { className: 'dsh-wb-action', title: cwd }, name) : null,
-          pet === null ? null : React.createElement('button', {
-            type: 'button',
-            className: 'dsh-wb-perch',
-            title: pet.name + ' · 打开 WorkBuddy 主题设置',
-            'aria-label': '打开 WorkBuddy 主题设置',
-            style: petFrameStyle(pet, 72),
-            onClick: openWorkBuddySettings,
-          }),
+          React.createElement('span', { className: 'dsh-wb-action', title: cwd }, name),
         )
       }
     }

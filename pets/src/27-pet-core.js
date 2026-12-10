@@ -1,0 +1,171 @@
+
+    /** 宠物联动：素材来自 Codex 原生目录 ~/.codex/pets，宿主端负责列目录、
+     *  客户端按名字展示并按本机记录选中。
+     *  贴图是 8 列 × 9/11 行的精灵表，静态预览取第 0 帧（idle 第一格）。 */
+    const PET_API = '/dsh-familiars/pet/state'
+    const PET_SWITCH_KEY = 'dsh-workbuddy-theme:pet'
+    const PET_ID_KEY = 'dsh-workbuddy-theme:pet-id'
+    let petRequest = null
+    const petListeners = new Set()
+    function petInfo() {
+      if (petRequest === null) {
+        petRequest = jsonOrNull(PET_API).then((info) => {
+          if (info !== null && Array.isArray(info.pets) && info.pets.length > 0) return info
+          // 宿主刚启动时接口可能还没挂上，失败不缓存，下次挂载再试一次。
+          petRequest = null
+          return null
+        })
+      }
+      return petRequest
+    }
+    /** 换宠物或目录变动后清缓存并通知所有已挂载的浮宠与设置行重新取值。 */
+    function refreshPets() {
+      petRequest = null
+      for (const fn of petListeners) {
+        try { fn() } catch { /* 单个订阅方出错不影响其他 */ }
+      }
+    }
+    function petEnabled() {
+      try { return localStorage.getItem(PET_SWITCH_KEY) !== '0' } catch { return true }
+    }
+    function writePetEnabled(on) {
+      try { localStorage.setItem(PET_SWITCH_KEY, on ? '1' : '0') } catch { /* 隐私模式写不了，忽略 */ }
+      applyPetGate()
+    }
+    function applyPetGate() {
+      document.documentElement.setAttribute('data-dsh-wb-pet', petsEnabled() && petEnabled() ? 'on' : 'off')
+    }
+
+    function selectedPet(info) {
+      if (!info) return null
+      const list = info.pets
+      let id = null
+      try { id = localStorage.getItem(PET_ID_KEY) } catch { id = null }
+      const pet = (typeof id === 'string' && list.find((item) => item.id === id)) || list[0]
+      if (!pet || typeof pet.url !== 'string' || pet.url === '') return null
+      return {
+        id: pet.id,
+        name: pet.name || pet.id,
+        url: pet.url,
+        version: Number(pet.version) || 1,
+      }
+    }
+    function petFrameStyle(pet, width) {
+      const rows = pet.version >= 2 ? 11 : 9
+      const cell = width * 208 / 192
+      return {
+        backgroundImage: 'url("' + pet.url + '")',
+        backgroundSize: (width * 8) + 'px ' + (cell * rows) + 'px',
+        backgroundPosition: '0 0',
+      }
+    }
+
+    /** 宠物点击：打开设置弹窗并切到 Familiars 分区。
+     *  宿主没有把设置开关暴露成服务（只有 settings.launcher 的 owner prop），
+     *  所以走用户同款路径：侧栏底部账号菜单 →「设置」→ 本插件导航行。
+     *  没装账号入口时，设置壳会自己渲染一个 aria-haspopup="dialog" 的按钮。
+     *  弹窗已打开时只切分区，不再重复点入口。 */
+    const FAMILIARS_SECTION_LABEL = 'Familiars'
+    const SETTINGS_MENU_LABELS = ['设置', 'Settings', '設定', 'Configuración', 'Paramètres', 'Einstellungen', 'Настройки', 'Configurações']
+
+    function findSettingsPanel() {
+      return document.querySelector('[data-shortcut-modal="settings"]')
+    }
+
+    function selectFamiliarsSection(panel) {
+      for (const row of panel.querySelectorAll('nav button')) {
+        if (row.textContent.trim() !== FAMILIARS_SECTION_LABEL) continue
+        row.scrollIntoView({ block: 'nearest' })
+        row.click()
+        return true
+      }
+      return false
+    }
+
+    /** 账号菜单里的「设置」项；菜单项可能带快捷键后缀，按前缀匹配各语言文案。 */
+    function findSettingsMenuEntry(scope) {
+      for (const item of (scope ?? document).querySelectorAll('[role="menuitem"]')) {
+        const text = item.textContent.trim()
+        if (SETTINGS_MENU_LABELS.some((label) => text.startsWith(label))) return item
+      }
+      return null
+    }
+
+    function findSettingsTrigger() {
+      const sidebar = document.querySelector('.wtg9ga_root')
+      const scope = sidebar ?? document
+      let dialog = null
+      for (const button of scope.querySelectorAll('button[aria-haspopup="dialog"][aria-expanded="false"]')) {
+        dialog = button
+      }
+      if (dialog !== null) return { mode: 'dialog', element: dialog }
+      // 默认组成是账号菜单：设置入口在侧栏 foot 最末，取最后一个菜单触发器。
+      let menu = null
+      for (const button of scope.querySelectorAll('button[aria-haspopup="menu"][aria-expanded]')) {
+        menu = button
+      }
+      return menu === null ? null : { mode: 'menu', element: menu }
+    }
+
+    /** 等设置弹窗挂出后切到本分区；React 提交发生在点击后，轮询若干帧。 */
+    function waitForSettingsPanel() {
+      let tries = 0
+      const tick = () => {
+        const panel = findSettingsPanel()
+        if (panel !== null) {
+          selectFamiliarsSection(panel)
+          return
+        }
+        if (++tries < 30) setTimeout(tick, 16)
+      }
+      setTimeout(tick, 16)
+    }
+
+    function openFamiliarsSettings() {
+      const open = findSettingsPanel()
+      if (open !== null) {
+        selectFamiliarsSection(open)
+        return
+      }
+      const trigger = findSettingsTrigger()
+      if (trigger === null) return
+      trigger.element.click()
+      if (trigger.mode === 'dialog') {
+        waitForSettingsPanel()
+        return
+      }
+      let tries = 0
+      const clickSettingsEntry = () => {
+        const entry = findSettingsMenuEntry()
+        if (entry !== null) {
+          entry.click()
+          waitForSettingsPanel()
+          return
+        }
+        if (++tries < 30) setTimeout(clickSettingsEntry, 16)
+      }
+      setTimeout(clickSettingsEntry, 16)
+    }
+
+    /** 发送消息时让浮宠蹦一下：点击委托到发送钮（GRgSLq_primary），
+     *  给输入卡右上角的 .dsh-wb-perch 加 is-hop 类播第 5 行跳跃帧，
+     *  animationend 自摘；新会话首屏之后 perch 会随 hero 卸载，届时空转。 */
+    function installPetHooks() {
+      const onClick = (event) => {
+        const target = event.target instanceof Element ? event.target : null
+        if (target === null || target.closest('[class*="GRgSLq_primary"]') === null) return
+        if (!petEnabled()) return
+        const perch = document.querySelector('.dsh-wb-perch')
+        if (perch === null) return
+        perch.classList.remove('is-hop')
+        void perch.offsetWidth
+        perch.classList.add('is-hop')
+        const done = () => {
+          perch.classList.remove('is-hop')
+          perch.removeEventListener('animationend', done)
+        }
+        perch.addEventListener('animationend', done)
+      }
+      document.addEventListener('click', onClick, true)
+      return () => document.removeEventListener('click', onClick, true)
+    }
