@@ -18,13 +18,17 @@
           }
         }, [])
         if (pet === null) return null
-        return React.createElement('button', {
-          type: 'button',
-          className: 'dsh-wb-perch',
-          title: pet.name + ' · 打开 Familiars 设置',
-          'aria-label': '打开 Familiars 设置',
-          style: petFrameStyle(pet, 72),
-          onClick: openFamiliarsSettings,
-        })
+        /* 立牌是 absolute 定位，锚点是 .dsh-wb-actions（position:relative）；
+           拆分后与 theme 的 cwd 名片各挂各的容器，这层包装必须自己带。 */
+        return React.createElement('div', { className: 'dsh-wb-actions' },
+          React.createElement('button', {
+            type: 'button',
+            className: 'dsh-wb-perch',
+            title: pet.name + ' · 打开 Familiars 设置',
+            'aria-label': '打开 Familiars 设置',
+            style: petFrameStyle(pet, 72),
+            onClick: openFamiliarsSettings,
+          }),
+        )
       }
     }
