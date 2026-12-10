@@ -20,7 +20,7 @@ dsh plugin --profile <你的 profile> add dsh-workbuddy-theme
 dsh plugin add dsh-familiars
 ```
 
-未安装时，主题设置页顶部会显示一张引导卡（带复制命令），装好后自动消失。
+未安装时，主题设置页顶部会显示一张引导卡，点「安装 Buddy 陪伴」由宿主插件管理直接装好（装好自动消失；也可手动 `dsh plugin add dsh-familiars`）。
 
 ## 它做了什么
 

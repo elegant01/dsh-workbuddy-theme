@@ -92,6 +92,7 @@ async function downloadFont(ctx) {
 /* ---- 设置页页脚：版本号/仓库地址直接读插件自己的 package.json，
    发布新版本后不用再手工同步任何常量。 ---- */
 const META_BASE = '/dsh-workbuddy-theme/meta'
+const FAMILIARS_API = '/dsh-workbuddy-theme/familiars'
 const PLUGIN_META_URL = new URL('./package.json', import.meta.url)
 let pluginMetaCache = null
 async function pluginMeta() {
@@ -464,6 +465,46 @@ export function apply(ctx) {
       })().catch(() => {
         if (!res.headersSent) sendJson(res, 500, { error: 'meta read failed' })
         else res.end()
+      })
+    },
+  })
+  /* 设置页引导卡「一键安装 Buddy 陪伴」：走宿主自己的 pluginManager.installBundle，
+     由宿主完成 pnpm 安装、profile 依赖/激活列表接线与热加载；失败时返回错误码。 */
+  add({
+    kind: 'prefix',
+    path: FAMILIARS_API,
+    handler: (req, res) => {
+      void (async () => {
+        const url = new URL(req.url ?? '/', 'http://localhost')
+        if (req.method === 'POST' && url.pathname === `${FAMILIARS_API}/install`) {
+          if (!guarded(req, res)) return
+          let manager
+          try {
+            manager = ctx.get('pluginManager')
+          } catch {
+            manager = undefined
+          }
+          if (!manager || typeof manager.installBundle !== 'function') {
+            sendJson(res, 503, { ok: false, error: { code: 'management-required' } })
+            return
+          }
+          const result = await manager.installBundle('dsh-familiars', {
+            enabled: true,
+            registry: 'https://registry.npmjs.org/',
+          })
+          sendJson(res, 200, {
+            ok: result?.application !== 'failed' && result?.application !== 'cancelled',
+            application: result?.application ?? 'failed',
+            target: result?.target ?? 'dsh-familiars',
+            error: result?.error ?? null,
+          })
+          return
+        }
+        sendJson(res, 404, { error: 'not found' })
+      })().catch((error) => {
+        if (!res.headersSent) {
+          sendJson(res, 500, { ok: false, error: { code: 'operation-error', diagnostic: String(error?.message ?? error) } })
+        } else res.end()
       })
     },
   })
