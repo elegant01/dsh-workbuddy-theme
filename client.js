@@ -2146,6 +2146,41 @@ html[data-dsh-wb] [data-row-key^="session:"]:has([data-state="warning"]) .dsh-wb
 .dsh-wb-github-sep { color: var(--dsw-alias-label-tertiary); }
 .dsh-wb-github-star { transition: color 120ms ease; }
 .dsh-wb-github:hover .dsh-wb-github-star { color: #e3b341; }
+/* 一次性引导卡：未装 Buddy 陪伴时提醒 + 复制安装命令；可关，页面其余部分保持干净。 */
+.dsh-wb-guide {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 12px 0 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 12px;
+  background-color: var(--dsw-alias-bg-layer-1);
+}
+.dsh-wb-guide-main { flex: 1; min-width: 0; }
+.dsh-wb-guide-title { font-size: 14px; line-height: 22px; font-weight: 600; color: var(--dsw-alias-label-primary); }
+.dsh-wb-guide-desc { margin-top: 2px; font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-secondary); }
+.dsh-wb-guide-cmd { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.dsh-wb-guide-cmd code {
+  padding: 4px 8px;
+  border-radius: 8px;
+  background-color: var(--dsw-alias-interactive-bg-hover);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-primary);
+}
+.dsh-wb-guide-close {
+  flex: none;
+  padding: 0 2px;
+  border: 0;
+  background: transparent;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 16px;
+  line-height: 20px;
+  cursor: pointer;
+}
+.dsh-wb-guide-close:hover { color: var(--dsw-alias-label-primary); }
 
 /* ============ 33. 模型品牌图标 ============
    DSH 模型菜单在名字 span 上带 data-provider-id / data-model-id（ModelSelect
@@ -3196,6 +3231,14 @@ html[data-dsh-wb] [data-chat-running] span[data-shimmer]::after {
         )
       }
 
+      /** 未装 Buddy 陪伴时的一次性引导卡。检测用 familiars apply 落的门控属性：
+          装了（哪怕总开关关着）属性就在；未装/卸载后完全不存在。 */
+      const FAMILIARS_INSTALL_CMD = 'dsh plugin add dsh-familiars'
+      const GUIDE_DISMISS_KEY = 'dsh-workbuddy-theme:familiars-guide'
+      function guideDismissed() {
+        try { return localStorage.getItem(GUIDE_DISMISS_KEY) === '1' } catch { return false }
+      }
+
       /** 从目录里找 provider/model 对；找不到返回 null。 */
       return function WorkBuddySection() {
         const [on, setOn] = React.useState(isEnabled)
@@ -3222,6 +3265,37 @@ html[data-dsh-wb] [data-chat-running] span[data-shimmer]::after {
           pluginInfo().then((info) => { if (live) setMeta(info) })
           return () => { live = false }
         }, [])
+        const [familiarsPresent] = React.useState(() => document.documentElement.hasAttribute('data-dsh-wb-pets'))
+        const [guideHidden, setGuideHidden] = React.useState(guideDismissed)
+        const [guideCopy, setGuideCopy] = React.useState('')
+        function dismissGuide() {
+          try { localStorage.setItem(GUIDE_DISMISS_KEY, '1') } catch { /* 隐私模式写不了，忽略 */ }
+          setGuideHidden(true)
+        }
+        function copyInstallCommand() {
+          const done = () => {
+            setGuideCopy('已复制')
+            setTimeout(() => setGuideCopy(''), 1600)
+          }
+          const fallback = () => {
+            const ta = document.createElement('textarea')
+            ta.value = FAMILIARS_INSTALL_CMD
+            ta.style.cssText = 'position:fixed;top:-40px;opacity:0'
+            document.body.appendChild(ta)
+            ta.select()
+            let good = false
+            try { good = document.execCommand('copy') } catch { good = false }
+            ta.remove()
+            if (good) done()
+            else {
+              setGuideCopy('复制失败，请手动选中')
+              setTimeout(() => setGuideCopy(''), 2000)
+            }
+          }
+          if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+            navigator.clipboard.writeText(FAMILIARS_INSTALL_CMD).then(done).catch(fallback)
+          } else fallback()
+        }
         const [importOpen, setImportOpen] = React.useState(false)
         const [importText, setImportText] = React.useState('')
         const [exportStatus, setExportStatus] = React.useState('')
@@ -3335,6 +3409,24 @@ html[data-dsh-wb] [data-chat-running] span[data-shimmer]::after {
         return h('div', { className: 'dsh-wb-panel' },
           h('div', { className: 'dsh-wb-panel-title' }, 'WorkBuddy 外观'),
           h('div', { className: 'dsh-wb-panel-hint' }, '复刻自 WorkBuddy 的设计令牌：中性灰底 + 薄荷绿交互色，正文 14/22，对话栏 848px。'),
+          !familiarsPresent && !guideHidden ? h('div', { className: 'dsh-wb-guide', role: 'note' },
+            h('div', { className: 'dsh-wb-guide-main' },
+              h('div', { className: 'dsh-wb-guide-title' }, '装上「Buddy 陪伴」，功能才齐全'),
+              h('div', { className: 'dsh-wb-guide-desc' }, '主题只负责外观。每轮模型标签、会话内搜索、概览卡、增强提示词、宠物立牌与桌宠窗在独立包 dsh-familiars 里；装好自动协作，装完重启 DSH 生效。'),
+              h('div', { className: 'dsh-wb-guide-cmd' },
+                h('code', null, FAMILIARS_INSTALL_CMD),
+                h('button', { type: 'button', className: 'dsh-wb-btn', onClick: copyInstallCommand },
+                  guideCopy === '' ? '复制命令' : guideCopy),
+              ),
+            ),
+            h('button', {
+              type: 'button',
+              className: 'dsh-wb-guide-close',
+              'aria-label': '不再提示',
+              title: '不再提示',
+              onClick: dismissGuide,
+            }, '×'),
+          ) : null,
           h(Row, {
             label: '启用 WorkBuddy 主题',
             desc: '关闭后立即回到 DSH 默认配色与字体，开关状态记在本机。',

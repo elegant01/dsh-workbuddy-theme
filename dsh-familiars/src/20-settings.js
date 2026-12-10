@@ -1,5 +1,9 @@
 
-    /** Familiars 设置页（settings.section: familiars）。
+    /** 设置页页脚数据：版本号与仓库地址由宿主端读本包 package.json 提供。 */
+    const FAMILIARS_META_API = '/dsh-familiars/meta/state'
+    const FAMILIARS_REPO_URL = 'https://github.com/elegant01/dsh-workbuddy-theme'
+
+    /** Buddy 陪伴设置页（settings.section: familiars）。
      *  行组件与分段按钮的类名跟 theme 设置页同名（.dsh-wb-row / .dsh-wb-segmented），
      *  样式在本包 WIDGET_CSS 里复制了一份小而全的：theme 不在时也能正常渲染。 */
     function makeSection(React) {
@@ -135,7 +139,16 @@
         const [petWindowOn, setPetWindowOn] = React.useState(petWindowEnabled)
         const [petWinError, setPetWinError] = React.useState(petWindowErrorText)
         const [petWinScale, setPetWinScale] = React.useState(100)
+        const [meta, setMeta] = React.useState(null)
         const scaleBusy = React.useRef(0)
+        React.useEffect(() => {
+          let live = true
+          jsonOrNull(FAMILIARS_META_API).then((info) => {
+            if (!live || info === null || typeof info.version !== 'string' || info.version === '') return
+            setMeta(info)
+          })
+          return () => { live = false }
+        }, [])
         React.useEffect(() => {
           let live = true
           enhanceCatalog().then((info) => { if (live) setCatalog(info ?? false) })
@@ -362,6 +375,29 @@
               }),
             ),
           ),
+          meta !== null ? h('div', { className: 'dsh-wb-footer' },
+            h('div', { className: 'dsh-wb-footer-meta' },
+              h('span', { className: 'dsh-wb-footer-name' }, 'Buddy 陪伴'),
+              meta.version !== ''
+                ? h('span', { className: 'dsh-wb-footer-version' }, 'v' + meta.version)
+                : null,
+            ),
+            h('div', { className: 'dsh-wb-footer-actions' },
+              h('a', {
+                className: 'dsh-wb-github',
+                href: meta.repo !== '' ? meta.repo : FAMILIARS_REPO_URL,
+                target: '_blank',
+                rel: 'noreferrer noopener',
+                title: '打开项目地址',
+              },
+                h('svg', { viewBox: '0 0 16 16', width: 14, height: 14, 'aria-hidden': 'true', style: { fill: 'currentColor' } },
+                  h('path', { d: 'M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.42 7.42 0 0 1 2-.27c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z' }),
+                ),
+                h('span', { className: 'dsh-wb-footer-url' },
+                  (meta.repo !== '' ? meta.repo : FAMILIARS_REPO_URL).replace(/^https?:\/\//, '')),
+              ),
+            ),
+          ) : null,
         )
       }
 

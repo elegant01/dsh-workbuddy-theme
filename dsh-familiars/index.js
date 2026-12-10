@@ -20,6 +20,7 @@ const ACTIVITY_BASE = '/dsh-familiars/activity'
 const PET_WINDOW_BASE = '/dsh-familiars/deskpet'
 
 const ENHANCE_BASE = '/dsh-familiars/enhance'
+const META_BASE = '/dsh-familiars/meta'
 
 const ENHANCE_MAX_INPUT = 20_000
 const ENHANCE_TIMEOUT_MS = 60_000
@@ -59,6 +60,25 @@ const ENHANCE_STYLES = {
 function sendJson(res, status, value) {
   res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-cache' })
   res.end(JSON.stringify(value))
+}
+
+/* ---- 设置页页脚：版本号/仓库地址直接读本包 package.json，发布新版本不用手改常量。 ---- */
+const PLUGIN_META_URL = new URL('./package.json', import.meta.url)
+let pluginMetaCache = null
+async function pluginMeta() {
+  if (pluginMetaCache !== null) return pluginMetaCache
+  try {
+    const pkg = JSON.parse(await readFile(PLUGIN_META_URL, 'utf8'))
+    pluginMetaCache = {
+      name: String(pkg.name ?? 'dsh-familiars'),
+      version: String(pkg.version ?? ''),
+      repo: String(pkg.repository?.url ?? '').replace(/^git\+/, '').replace(/\.git$/, ''),
+      homepage: String(pkg.homepage ?? ''),
+    }
+  } catch {
+    pluginMetaCache = { name: 'dsh-familiars', version: '', repo: '', homepage: '' }
+  }
+  return pluginMetaCache
 }
 
 function readJsonBody(req, limit) {
@@ -853,6 +873,24 @@ export function apply(ctx) {
         sendJson(res, 404, { error: 'not found' })
       })().catch(() => {
         if (!res.headersSent) sendJson(res, 500, { error: 'usage route failed' })
+        else res.end()
+      })
+    },
+  })
+  add({
+    kind: 'prefix',
+    path: META_BASE,
+    handler: (req, res) => {
+      void (async () => {
+        const url = new URL(req.url ?? '/', 'http://localhost')
+        if (req.method === 'GET' && url.pathname === `${META_BASE}/state`) {
+          if (!guarded(req, res)) return
+          sendJson(res, 200, await pluginMeta())
+          return
+        }
+        sendJson(res, 404, { error: 'not found' })
+      })().catch(() => {
+        if (!res.headersSent) sendJson(res, 500, { error: 'meta read failed' })
         else res.end()
       })
     },
