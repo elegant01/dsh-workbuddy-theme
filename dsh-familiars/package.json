@@ -1,7 +1,7 @@
 {
   "name": "dsh-familiars",
-  "version": "0.1.1",
-  "description": "WorkBuddy 附加功能 for DSH Web GUI — 每轮模型标签、会话内搜索、概览卡、增强提示词、宠物立牌与桌宠窗（Familiars），可独立于主题安装",
+  "version": "0.1.2",
+  "description": "Buddy 陪伴精灵 for DSH Web GUI — 会话内搜索、概览卡、每轮用量标签、增强提示词、小游戏、宠物立牌与透明桌宠窗，可独立安装",
   "keywords": [
     "dsh",
     "dsh-plugin",
