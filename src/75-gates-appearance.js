@@ -123,6 +123,19 @@
       document.documentElement.setAttribute('data-dsh-wb-icons', isEnabled() && iconsEnabled() ? 'on' : 'off')
     }
 
+    /** 回复时间后的坤坤运球（抠图版）：默认开；键名避开 text-dance 的旧 kun 键迁移。 */
+    const KUNGIF_KEY = 'dsh-workbuddy-theme:kun-gif'
+    function kunGifEnabled() {
+      try { return localStorage.getItem(KUNGIF_KEY) !== '0' } catch { return true }
+    }
+    function writeKunGif(on) {
+      try { localStorage.setItem(KUNGIF_KEY, on ? '1' : '0') } catch { /* 隐私模式写不了，忽略 */ }
+      applyKunGifGate()
+    }
+    function applyKunGifGate() {
+      document.documentElement.setAttribute('data-dsh-wb-kun-gif', isEnabled() && kunGifEnabled() ? 'on' : 'off')
+    }
+
     const gateListeners = new Set()
     function notifyGate() {
       for (const fn of gateListeners) {

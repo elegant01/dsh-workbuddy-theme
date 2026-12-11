@@ -102,6 +102,7 @@
         const [advanced, setAdvanced] = React.useState(advancedOpen)
         const [motion, setMotion] = React.useState(motionEnabled)
         const [icons, setIcons] = React.useState(iconsEnabled)
+        const [kunGif, setKunGif] = React.useState(kunGifEnabled)
         const [bootSplash, setBootSplash] = React.useState(bootSplashEnabled)
         const [bootSvg, setBootSvg] = React.useState(customBootSvg)
         const [bootSvgText, setBootSvgText] = React.useState('')
@@ -473,6 +474,19 @@
             }),
           }),
           h(Row, {
+            label: '坤坤运球',
+            desc: '透明底运球小人（原动图 89 帧抠图，浅深背景都融得进去）出现在三处：每条回复的时间后面（非最新轮悬停才显示）、思考行耗时后面、流式输出的文字末尾。',
+            control: h(Segmented, {
+              value: kunGif ? 'on' : 'off',
+              options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
+              onChange: (id) => {
+                const next = id === 'on'
+                writeKunGif(next)
+                setKunGif(next)
+              },
+            }),
+          }),
+          h(Row, {
             label: '浮层皮肤',
             desc: '右键菜单、模型下拉、账号菜单、toast 与滚动条统一成 WorkBuddy 浅色浮层：白卡、圆角 12、软阴影、hover 5% 黑；暗色一律沿用宿主。',
             control: h(Segmented, {
@@ -668,6 +682,7 @@
                   setCodehl(codehlEnabled())
                   setMotion(motionEnabled())
                   setIcons(iconsEnabled())
+                  setKunGif(kunGifEnabled())
                   setSurface(true)
                   setBootSplash(bootSplashEnabled())
                   setBootSvg(customBootSvg())
@@ -709,7 +724,7 @@
                   }
                   const IMPORT_KEYS = [
                     'enabled', 'bundled-font', 'accent', 'density', 'skin',
-                    'codehl', 'motion', 'icons', 'surface', 'boot-splash', 'boot-svg',
+                    'codehl', 'motion', 'icons', 'kun-gif', 'surface', 'boot-splash', 'boot-svg',
                   ]
                   let applied = 0
                   try {
@@ -732,6 +747,7 @@
                     applySurfaceGate()
                     applyMotionGate()
                     applyIconsGate()
+                    applyKunGifGate()
                     notifyGate()
                   } catch { /* 单个 gate 失败不影响其余 */ }
                   try {
@@ -746,6 +762,7 @@
                   setCodehl(codehlEnabled())
                   setMotion(motionEnabled())
                   setIcons(iconsEnabled())
+                  setKunGif(kunGifEnabled())
                   setSurface(surfaceEnabled())
                   setBootSplash(bootSplashEnabled())
                   setBootSvg(customBootSvg())
