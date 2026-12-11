@@ -172,6 +172,8 @@
           try { localStorage.setItem(PET_ID_KEY, id) } catch { /* 隐私模式写不了，忽略 */ }
           refreshPets()
           void petWindowRequest('pet', { pet: id })
+          // 彩蛋 E10 集邮家：每只宠物选中过一次即触发（触发后清空重新累计）。
+          eggsOnPetSelect(id)
         }
         function openPetDir(event) {
           const btn = event.currentTarget

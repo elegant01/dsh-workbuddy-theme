@@ -24,6 +24,17 @@
       let index = -1
       let observer = null
       let rescanTimer = null
+      /** 重复求值接管后置真：本闭包已死，open 等入口全部空转，
+       *  防止旧 keydown 监听再造出新浮层。 */
+      let retired = false
+      /** 当前带 is-cur 的组下标：翻页只动新旧两组，不再全量 toggle。 */
+      let curGroup = -1
+      /** 上一次成功扫描的现场快照：滚动/ MutationObserver 触发的重扫先比对，
+       *  作用域、文本、关键词都没变且高亮未被 React 冲掉就直接跳过重建。 */
+      let lastScope = null
+      let lastText = ''
+      let lastQuery = ''
+      let markTotal = 0
 
 
       /** 搜索范围：页面上可能同时挂着多个会话容器（后台会话），querySelector
@@ -73,9 +84,16 @@
         }
       }
 
+      /** 只切换新旧两组的 is-cur：命中量大时逐组 toggle 全部 mark 是翻页卡顿的主源。 */
       function setCurrent() {
-        for (let i = 0; i < groups.length; i++) {
-          for (const mark of groups[i]) mark.classList.toggle('is-cur', i === index)
+        if (curGroup !== index) {
+          if (curGroup >= 0 && curGroup < groups.length) {
+            for (const mark of groups[curGroup]) mark.classList.remove('is-cur')
+          }
+          if (index >= 0 && index < groups.length) {
+            for (const mark of groups[index]) mark.classList.add('is-cur')
+          }
+          curGroup = index
         }
         count.textContent = groups.length === 0 ? '无结果' : String(index + 1) + '/' + String(groups.length)
       }
@@ -89,7 +107,8 @@
 
       /** 全文拼接后跨节点查找：语法高亮/富文本会把一个词拆进多个文本节点，
        *  单节点匹配会漏。相邻文本节点不同父元素时插入边界，避免跨消息误拼。
-       *  命中收集后按文档序倒序注入，同一文本节点内的偏移不会被前面的拆分打乱。 */
+       *  命中收集后按文档序倒序注入，同一文本节点内的偏移不会被前面的拆分打乱。
+       *  大数据量口径：小写化只算一次、命中按段双指针归组，均为 O(全文+命中数)。 */
       function run(autofocus) {
         // 先断 observer 再动 DOM：拆 mark 的变更不能回流成下一次重扫（否则死循环闪烁）
         if (observer !== null) observer.disconnect()
@@ -98,6 +117,11 @@
         const prevIndex = index
         groups = []
         index = -1
+        curGroup = -1
+        lastScope = null
+        lastText = ''
+        lastQuery = query
+        markTotal = 0
         if (query === '') { count.textContent = ''; return }
         const scope = scopeForSearch()
         if (scope === null) { count.textContent = '未找到会话区'; return }
@@ -108,11 +132,14 @@
             if (parent === null) return NodeFilter.FILTER_REJECT
             const tag = parent.tagName
             if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'NOSCRIPT' || tag === 'TEXTAREA' || tag === 'MARK') return NodeFilter.FILTER_REJECT
-            if (typeof parent.closest === 'function' && parent.closest('.dsh-wb-search') !== null) return NodeFilter.FILTER_REJECT
+            // 搜索浮层自身、以及 composer（[data-composer-seat] 在 data-conversation-scroll 里面，
+            // 是 Lexical contenteditable）：Lexical 对账会把外来 mark 当脏 DOM 回滚，
+            // 用户在输入框里正在打的字会被清掉，必须整棵排除
+            if (typeof parent.closest === 'function' && parent.closest('.dsh-wb-search,[data-composer-seat],[contenteditable]') !== null) return NodeFilter.FILTER_REJECT
             return NodeFilter.FILTER_ACCEPT
           },
         })
-        // 拼接全文并记录每个文本节点的全局偏移
+        // 拼接全文并记录每个文本节点的全局偏移与长度（长度落缓存，后面不再回读 DOM）
         const segments = []
         let whole = ''
         while (walker.nextNode()) {
@@ -121,39 +148,55 @@
           if (!text) continue
           const last = segments[segments.length - 1]
           if (last !== undefined && last.node.parentElement !== node.parentElement) whole += '\n'
-          segments.push({ node, at: whole.length })
+          segments.push({ node, at: whole.length, len: text.length })
           whole += text
         }
         const hits = []
+        const lowered = whole.toLowerCase()
         let from = 0
         for (;;) {
-          const at = whole.toLowerCase().indexOf(needle, from)
+          const at = lowered.indexOf(needle, from)
           if (at < 0) break
           hits.push([at, at + needle.length])
           from = at + needle.length
         }
-        for (let i = hits.length - 1; i >= 0; i--) {
-          const [hitStart, hitEnd] = hits[i]
-          const group = []
-          for (let s = segments.length - 1; s >= 0; s--) {
-            const seg = segments[s]
-            const nodeLen = seg.node.nodeValue.length
-            const segEnd = seg.at + nodeLen
-            if (segEnd <= hitStart || seg.at >= hitEnd) continue
-            const start = Math.max(seg.at, hitStart) - seg.at
-            const end = Math.min(segEnd, hitEnd) - seg.at
+        // 命中按段归组：hits 与 segments 均升序，双指针一遍走完。
+        // （旧实现每个命中都倒扫全部段，O(命中数×段数) 且每轮都回读 nodeValue）
+        const perSeg = []
+        let si = 0
+        for (let h = 0; h < hits.length; h++) {
+          const hitStart = hits[h][0]
+          const hitEnd = hits[h][1]
+          while (si < segments.length && segments[si].at + segments[si].len <= hitStart) si++
+          for (let k = si; k < segments.length && segments[k].at < hitEnd; k++) {
+            const seg = segments[k]
+            const s = Math.max(seg.at, hitStart) - seg.at
+            const e = Math.min(seg.at + seg.len, hitEnd) - seg.at
+            let arr = perSeg[k]
+            if (arr === undefined) { arr = []; perSeg[k] = arr }
+            arr.push([s, e, h])
+          }
+        }
+        groups = hits.map(() => [])
+        for (let k = segments.length - 1; k >= 0; k--) {
+          const arr = perSeg[k]
+          if (arr === undefined) continue
+          const seg = segments[k]
+          for (let i = arr.length - 1; i >= 0; i--) {
+            const [s, e, h] = arr[i]
             const mark = document.createElement('mark')
             mark.className = MARK_CLASS
-            seg.node.splitText(end)
-            const mid = seg.node.splitText(start)
+            seg.node.splitText(e)
+            const mid = seg.node.splitText(s)
             seg.node.parentElement.insertBefore(mark, mid)
             mark.appendChild(mid)
-            group.push(mark)
+            groups[h].push(mark)
           }
-          group.reverse()
-          groups.push(group)
         }
-        groups.reverse()
+        for (const group of groups) group.reverse()
+        for (const group of groups) markTotal += group.length
+        lastScope = scope
+        lastText = scope.textContent
         if (observer !== null) observer.observe(document.body, { childList: true, subtree: true, characterData: true })
         if (groups.length > 0) {
           index = autofocus ? 0 : Math.min(Math.max(prevIndex, 0), groups.length - 1)
@@ -167,6 +210,11 @@
       function rescan() {
         if (!isOpen || input.value.trim() === '') return
         positionBar()
+        // 快路径：作用域/文本/关键词都没变且高亮数量对得上（未被 React 冲掉）就不用重建。
+        // 滚动触发的重扫大多落在这里，原来每次滚动停顿都要全量拆 mark 重扫一遍。
+        if (scopeForSearch() === lastScope && lastScope !== null && input.value.trim() === lastQuery
+          && lastScope.textContent === lastText
+          && document.querySelectorAll('mark.' + MARK_CLASS).length === markTotal) return
         run(false)
       }
 
@@ -252,6 +300,7 @@
       }
 
       function open() {
+        if (retired) return
         if (isOpen) { input.select(); return }
         ensureDom()
         positionBar()
@@ -271,6 +320,11 @@
         unwrapMarks()
         groups = []
         index = -1
+        curGroup = -1
+        lastScope = null
+        lastText = ''
+        lastQuery = ''
+        markTotal = 0
         count.textContent = ''
       }
 
@@ -280,12 +334,28 @@
         searchListeners.delete(gateWatcher)
       }
 
+      /** 宿主重复求值 client.js 时由新闭包调用：永久停用本闭包（拆浮层、收监听），
+       *  之后旧 keydown 等残留入口调 open 会直接空转。 */
+      function retire() {
+        retired = true
+        dispose()
+      }
+
       /** pets 总开关关掉时收起浮层、清高亮。 */
       const gateWatcher = () => { if (!petsEnabled()) close() }
       searchListeners.add(gateWatcher)
 
-      return { open, close, dispose }
+      return { open, close, dispose, retire }
     })()
+
+    /** 宿主要在会话窗口/视图重挂载时可能重复求值 client.js，每次求值都会造一个
+     *  新的 SEARCH 闭包：不处理的话旧浮层留在 body 上没人收，叠出多个搜索框。
+     *  用 window 上的交接位让新闭包退役旧闭包。 */
+    const prevSearch = window.__dshFamiliarsSearch
+    if (prevSearch !== null && typeof prevSearch === 'object' && typeof prevSearch.retire === 'function') {
+      try { prevSearch.retire() } catch { /* 旧闭包退役失败不挡新闭包 */ }
+    }
+    window.__dshFamiliarsSearch = { retire: () => SEARCH.retire() }
 
     /** 全局快捷键：Ctrl+F / Cmd+F 唤起（capture 拦截，避免宿主与浏览器内置查找抢占）。 */
     function installSearchHooks() {

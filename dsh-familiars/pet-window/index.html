@@ -95,6 +95,8 @@
     box-shadow: 0 4px 12px rgba(15, 23, 42, .16);
   }
   .empty.error { color: #d92d20; }
+  /* 彩蛋文字气泡：复用窄卡样式，只是不可点。 */
+  .item .card.toast-card { cursor: default; }
 
 </style>
 </head>
@@ -135,6 +137,12 @@
   let moved = false
   let startX = 0
   let startY = 0
+  // 彩蛋指令去重：只消费页面启动之后新到的 action/toast，启动前滞留的不重播。
+  let lastActionAt = Date.now()
+  let lastToastAt = Date.now()
+  // 文字气泡展示期间活动渲染让位，避免 loadActivity 把彩蛋卡冲掉。
+  let toastActive = false
+  let toastTimer = null
   const SCALE_MIN = 0.75
   const SCALE_MAX = 1.5
 
@@ -232,6 +240,7 @@
   // 窄卡堆叠：进行中的排最上，其余进行中/中断/失败的往下堆；一张卡都没有就不显示。
   function renderBubble() {
     if (mode !== 'bubble') return
+    if (toastActive) return
     const visible = activeSessions()
     if (errorText === '' && visible.length === 0 && !loading) {
       bubble.innerHTML = ''
@@ -258,6 +267,27 @@
     }
     bubble.innerHTML = parts.join('')
     scheduleBubbleSize()
+  }
+
+  // 彩蛋文字气泡：一张纯文本卡，4 秒淡出后收窗并恢复活动渲染。
+  function showToast(text) {
+    if (mode !== 'bubble') return
+    toastActive = true
+    bubble.classList.remove('closing')
+    bubble.innerHTML = '<div class="item"><div class="card toast-card">'
+      + '<span class="act-dot"></span>'
+      + '<span class="act-title">' + escapeHtml(text) + '</span></div></div>'
+    scheduleBubbleSize()
+    if (toastTimer !== null) clearTimeout(toastTimer)
+    toastTimer = setTimeout(() => {
+      toastTimer = null
+      toastActive = false
+      bubble.classList.add('closing')
+      setTimeout(() => {
+        if (window.wbPet) window.wbPet.closeBubble()
+        loadActivity(true)
+      }, 180)
+    }, 3800)
   }
 
   function syncActivityVisibility() {
@@ -420,17 +450,29 @@
         petId = st.petId
         loadPet()
       }
+      // 彩蛋一次性指令：action 直接播动作，toast 转给主进程弹文字气泡。
+      if (st && st.action && typeof st.action.name === 'string' && st.action.at > lastActionAt) {
+        lastActionAt = st.action.at
+        playAction(st.action.name === 'hop' ? 'hop' : 'wave')
+      }
+      if (st && st.toast && typeof st.toast.text === 'string' && st.toast.at > lastToastAt) {
+        lastToastAt = st.toast.at
+        if (window.wbPet && window.wbPet.toast) window.wbPet.toast(st.toast.text)
+      }
     } catch { /* 宿主未就绪 */ }
   }
 
   if (mode === 'bubble') {
     bindBubble()
     if (window.wbPet && window.wbPet.onCommand) {
-      window.wbPet.onCommand((action) => {
+      window.wbPet.onCommand((action, value) => {
         if (action === 'hide') bubble.classList.add('closing')
+        else if (action === 'toast') showToast(value)
         else if (action === 'refresh') { bubble.classList.remove('closing'); loadActivity(true) }
       })
     }
+    // 报到：主进程可能在窗口创建前就有彩蛋文本要发，ready 后补发不丢。
+    if (window.wbPet && window.wbPet.ready) window.wbPet.ready()
     loadActivity(false)
     setInterval(() => loadActivity(false), 5000)
   } else {

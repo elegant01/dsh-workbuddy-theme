@@ -1187,6 +1187,262 @@ html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch { display: block; 
   color: var(--dsw-alias-label-secondary);
   font-variant-numeric: tabular-nums;
 }
+
+/* ---------------- 彩蛋系统 ---------------- */
+
+/* 应用内提示（桌宠窗未开时的气泡降级）：右下角小卡，4 秒自收。 */
+.dsh-wb-egg-toast {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 9999;
+  max-width: 260px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--dsw-alias-bg-layer-1, #fff);
+  border: 1px solid var(--dsw-alias-border-secondary, rgba(15, 23, 42, .1));
+  box-shadow: 0 6px 16px rgba(15, 23, 42, .18);
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-primary);
+  animation: dsh-wb-egg-toast-in .18s ease-out;
+}
+.dsh-wb-egg-toast.out {
+  animation: dsh-wb-egg-toast-out .35s ease-in forwards;
+}
+@keyframes dsh-wb-egg-toast-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes dsh-wb-egg-toast-out {
+  to { opacity: 0; transform: translateY(6px); }
+}
+
+/* 立牌旁文本（今日运势 / 动作降级提示）：贴在立牌左侧，4 秒由 JS 摘除。 */
+.dsh-wb-perch-note {
+  position: absolute;
+  right: 82px;
+  top: 50%;
+  transform: translateY(-50%);
+  max-width: 190px;
+  padding: 4px 9px;
+  border-radius: 9px;
+  background: var(--dsw-alias-bg-layer-1, #fff);
+  border: 1px solid var(--dsw-alias-border-secondary, rgba(15, 23, 42, .1));
+  box-shadow: 0 4px 10px rgba(15, 23, 42, .14);
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--dsw-alias-label-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  z-index: 6;
+}
+
+/* 游戏结束浮层里的彩蛋行。 */
+.dsh-wb-ov-go-eggs {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+}
+.dsh-wb-ov-go-egg {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--wb-control-on, #2fbf71);
+}
+
+/* 收集册：彩蛋页隐藏热力图家族，面板顶满 body。 */
+.dsh-wb-ov.eggs .dsh-wb-ov-stats,
+.dsh-wb-ov.eggs .dsh-wb-ov-hm,
+.dsh-wb-ov.eggs .dsh-wb-ov-months,
+.dsh-wb-ov.eggs .dsh-wb-ov-hint {
+  display: none;
+}
+.dsh-wb-ov.eggs .dsh-wb-ov-body {
+  margin-top: 10px;
+  height: 200px;
+}
+.dsh-wb-ov-eggs {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  height: 100%;
+}
+.dsh-wb-ov-eggs-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  font-size: 12px;
+  color: var(--dsw-alias-label-secondary);
+}
+.dsh-wb-ov-eggs-count {
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary);
+}
+.dsh-wb-ov-eggs-rating {
+  flex: none;
+  padding: 1px 7px;
+  border-radius: 7px;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--wb-control-on, #2fbf71);
+  background: color-mix(in srgb, var(--wb-control-on, #2fbf71) 12%, transparent);
+}
+.dsh-wb-ov-eggs-bar {
+  flex: 1;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--dsw-alias-fill-secondary, rgba(15, 23, 42, .12));
+  overflow: hidden;
+}
+.dsh-wb-ov-eggs-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--wb-control-on, #2fbf71);
+  transition: width .3s ease-out;
+}
+.dsh-wb-ov-eggs-grid {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  grid-auto-rows: minmax(44px, auto);
+  gap: 6px;
+}
+.dsh-wb-ov-egg {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 1px;
+  padding: 4px 6px;
+  border-radius: 9px;
+  border: 1px dashed var(--dsw-alias-border-secondary, rgba(15, 23, 42, .16));
+  color: var(--dsw-alias-label-tertiary);
+  text-align: center;
+}
+.dsh-wb-ov-egg.lit {
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--wb-control-on, #2fbf71) 45%, transparent);
+  background: color-mix(in srgb, var(--wb-control-on, #2fbf71) 8%, var(--dsw-alias-bg-layer-1, #fff));
+  color: var(--dsw-alias-label-primary);
+}
+.dsh-wb-ov-egg.e12.lit {
+  border-color: color-mix(in srgb, var(--wb-control-on, #2fbf71) 80%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--wb-control-on, #2fbf71) 18%, transparent);
+}
+.dsh-wb-ov-egg-name {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+}
+.dsh-wb-ov-egg-date,
+.dsh-wb-ov-egg-sub {
+  font-size: 10px;
+  line-height: 14px;
+  color: var(--dsw-alias-label-tertiary);
+}
+.dsh-wb-ov-egg-badge {
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 13px;
+  padding: 0 5px;
+  border-radius: 6px;
+  color: #fff;
+  background: var(--wb-control-on, #2fbf71);
+}
+.dsh-wb-ov-eggs-foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.dsh-wb-ov-eggs-reset {
+  padding: 3px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--dsw-alias-border-secondary, rgba(15, 23, 42, .14));
+  background: transparent;
+  font-size: 11px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-secondary);
+  cursor: pointer;
+}
+.dsh-wb-ov-eggs-reset.confirm {
+  color: #d92d20;
+  border-color: color-mix(in srgb, #d92d20 50%, transparent);
+}
+
+/* 立牌身份牌：挂在立牌正下方，小签可展开成数据卡（纯展示）。 */
+.dsh-wb-perch-id {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  z-index: 6;
+}
+.dsh-wb-perch-idtag {
+  max-width: 120px;
+  padding: 2px 8px;
+  border-radius: 8px;
+  background: var(--dsw-alias-bg-layer-1, #fff);
+  border: 1px solid var(--dsw-alias-border-secondary, rgba(15, 23, 42, .1));
+  box-shadow: 0 2px 6px rgba(15, 23, 42, .1);
+  font-size: 10px;
+  line-height: 15px;
+  color: var(--dsw-alias-label-secondary);
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dsh-wb-perch-idtag:hover {
+  color: var(--dsw-alias-label-primary);
+  border-color: color-mix(in srgb, var(--wb-control-on, #2fbf71) 45%, transparent);
+}
+.dsh-wb-perch-idcard {
+  margin-top: 6px;
+  width: 172px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--dsw-alias-bg-layer-1, #fff);
+  border: 1px solid var(--dsw-alias-border-secondary, rgba(15, 23, 42, .1));
+  box-shadow: 0 6px 16px rgba(15, 23, 42, .16);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  animation: dsh-wb-egg-toast-in .15s ease-out;
+}
+.dsh-wb-perch-idrow {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 11px;
+  line-height: 16px;
+}
+.dsh-wb-perch-idrow > span:first-child {
+  flex: none;
+  color: var(--dsw-alias-label-tertiary);
+}
+.dsh-wb-perch-idrow > span:last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: right;
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary);
+}
 `
 
     /** 每轮底部模型标签：默认开。数据取宿主 turn-tail 的 routes（provider/model），
@@ -1523,6 +1779,17 @@ html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch { display: block; 
       let index = -1
       let observer = null
       let rescanTimer = null
+      /** 重复求值接管后置真：本闭包已死，open 等入口全部空转，
+       *  防止旧 keydown 监听再造出新浮层。 */
+      let retired = false
+      /** 当前带 is-cur 的组下标：翻页只动新旧两组，不再全量 toggle。 */
+      let curGroup = -1
+      /** 上一次成功扫描的现场快照：滚动/ MutationObserver 触发的重扫先比对，
+       *  作用域、文本、关键词都没变且高亮未被 React 冲掉就直接跳过重建。 */
+      let lastScope = null
+      let lastText = ''
+      let lastQuery = ''
+      let markTotal = 0
 
 
       /** 搜索范围：页面上可能同时挂着多个会话容器（后台会话），querySelector
@@ -1572,9 +1839,16 @@ html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch { display: block; 
         }
       }
 
+      /** 只切换新旧两组的 is-cur：命中量大时逐组 toggle 全部 mark 是翻页卡顿的主源。 */
       function setCurrent() {
-        for (let i = 0; i < groups.length; i++) {
-          for (const mark of groups[i]) mark.classList.toggle('is-cur', i === index)
+        if (curGroup !== index) {
+          if (curGroup >= 0 && curGroup < groups.length) {
+            for (const mark of groups[curGroup]) mark.classList.remove('is-cur')
+          }
+          if (index >= 0 && index < groups.length) {
+            for (const mark of groups[index]) mark.classList.add('is-cur')
+          }
+          curGroup = index
         }
         count.textContent = groups.length === 0 ? '无结果' : String(index + 1) + '/' + String(groups.length)
       }
@@ -1588,7 +1862,8 @@ html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch { display: block; 
 
       /** 全文拼接后跨节点查找：语法高亮/富文本会把一个词拆进多个文本节点，
        *  单节点匹配会漏。相邻文本节点不同父元素时插入边界，避免跨消息误拼。
-       *  命中收集后按文档序倒序注入，同一文本节点内的偏移不会被前面的拆分打乱。 */
+       *  命中收集后按文档序倒序注入，同一文本节点内的偏移不会被前面的拆分打乱。
+       *  大数据量口径：小写化只算一次、命中按段双指针归组，均为 O(全文+命中数)。 */
       function run(autofocus) {
         // 先断 observer 再动 DOM：拆 mark 的变更不能回流成下一次重扫（否则死循环闪烁）
         if (observer !== null) observer.disconnect()
@@ -1597,6 +1872,11 @@ html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch { display: block; 
         const prevIndex = index
         groups = []
         index = -1
+        curGroup = -1
+        lastScope = null
+        lastText = ''
+        lastQuery = query
+        markTotal = 0
         if (query === '') { count.textContent = ''; return }
         const scope = scopeForSearch()
         if (scope === null) { count.textContent = '未找到会话区'; return }
@@ -1607,11 +1887,14 @@ html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch { display: block; 
             if (parent === null) return NodeFilter.FILTER_REJECT
             const tag = parent.tagName
             if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'NOSCRIPT' || tag === 'TEXTAREA' || tag === 'MARK') return NodeFilter.FILTER_REJECT
-            if (typeof parent.closest === 'function' && parent.closest('.dsh-wb-search') !== null) return NodeFilter.FILTER_REJECT
+            // 搜索浮层自身、以及 composer（[data-composer-seat] 在 data-conversation-scroll 里面，
+            // 是 Lexical contenteditable）：Lexical 对账会把外来 mark 当脏 DOM 回滚，
+            // 用户在输入框里正在打的字会被清掉，必须整棵排除
+            if (typeof parent.closest === 'function' && parent.closest('.dsh-wb-search,[data-composer-seat],[contenteditable]') !== null) return NodeFilter.FILTER_REJECT
             return NodeFilter.FILTER_ACCEPT
           },
         })
-        // 拼接全文并记录每个文本节点的全局偏移
+        // 拼接全文并记录每个文本节点的全局偏移与长度（长度落缓存，后面不再回读 DOM）
         const segments = []
         let whole = ''
         while (walker.nextNode()) {
@@ -1620,39 +1903,55 @@ html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch { display: block; 
           if (!text) continue
           const last = segments[segments.length - 1]
           if (last !== undefined && last.node.parentElement !== node.parentElement) whole += '\n'
-          segments.push({ node, at: whole.length })
+          segments.push({ node, at: whole.length, len: text.length })
           whole += text
         }
         const hits = []
+        const lowered = whole.toLowerCase()
         let from = 0
         for (;;) {
-          const at = whole.toLowerCase().indexOf(needle, from)
+          const at = lowered.indexOf(needle, from)
           if (at < 0) break
           hits.push([at, at + needle.length])
           from = at + needle.length
         }
-        for (let i = hits.length - 1; i >= 0; i--) {
-          const [hitStart, hitEnd] = hits[i]
-          const group = []
-          for (let s = segments.length - 1; s >= 0; s--) {
-            const seg = segments[s]
-            const nodeLen = seg.node.nodeValue.length
-            const segEnd = seg.at + nodeLen
-            if (segEnd <= hitStart || seg.at >= hitEnd) continue
-            const start = Math.max(seg.at, hitStart) - seg.at
-            const end = Math.min(segEnd, hitEnd) - seg.at
+        // 命中按段归组：hits 与 segments 均升序，双指针一遍走完。
+        // （旧实现每个命中都倒扫全部段，O(命中数×段数) 且每轮都回读 nodeValue）
+        const perSeg = []
+        let si = 0
+        for (let h = 0; h < hits.length; h++) {
+          const hitStart = hits[h][0]
+          const hitEnd = hits[h][1]
+          while (si < segments.length && segments[si].at + segments[si].len <= hitStart) si++
+          for (let k = si; k < segments.length && segments[k].at < hitEnd; k++) {
+            const seg = segments[k]
+            const s = Math.max(seg.at, hitStart) - seg.at
+            const e = Math.min(seg.at + seg.len, hitEnd) - seg.at
+            let arr = perSeg[k]
+            if (arr === undefined) { arr = []; perSeg[k] = arr }
+            arr.push([s, e, h])
+          }
+        }
+        groups = hits.map(() => [])
+        for (let k = segments.length - 1; k >= 0; k--) {
+          const arr = perSeg[k]
+          if (arr === undefined) continue
+          const seg = segments[k]
+          for (let i = arr.length - 1; i >= 0; i--) {
+            const [s, e, h] = arr[i]
             const mark = document.createElement('mark')
             mark.className = MARK_CLASS
-            seg.node.splitText(end)
-            const mid = seg.node.splitText(start)
+            seg.node.splitText(e)
+            const mid = seg.node.splitText(s)
             seg.node.parentElement.insertBefore(mark, mid)
             mark.appendChild(mid)
-            group.push(mark)
+            groups[h].push(mark)
           }
-          group.reverse()
-          groups.push(group)
         }
-        groups.reverse()
+        for (const group of groups) group.reverse()
+        for (const group of groups) markTotal += group.length
+        lastScope = scope
+        lastText = scope.textContent
         if (observer !== null) observer.observe(document.body, { childList: true, subtree: true, characterData: true })
         if (groups.length > 0) {
           index = autofocus ? 0 : Math.min(Math.max(prevIndex, 0), groups.length - 1)
@@ -1666,6 +1965,11 @@ html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch { display: block; 
       function rescan() {
         if (!isOpen || input.value.trim() === '') return
         positionBar()
+        // 快路径：作用域/文本/关键词都没变且高亮数量对得上（未被 React 冲掉）就不用重建。
+        // 滚动触发的重扫大多落在这里，原来每次滚动停顿都要全量拆 mark 重扫一遍。
+        if (scopeForSearch() === lastScope && lastScope !== null && input.value.trim() === lastQuery
+          && lastScope.textContent === lastText
+          && document.querySelectorAll('mark.' + MARK_CLASS).length === markTotal) return
         run(false)
       }
 
@@ -1751,6 +2055,7 @@ html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch { display: block; 
       }
 
       function open() {
+        if (retired) return
         if (isOpen) { input.select(); return }
         ensureDom()
         positionBar()
@@ -1770,6 +2075,11 @@ html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch { display: block; 
         unwrapMarks()
         groups = []
         index = -1
+        curGroup = -1
+        lastScope = null
+        lastText = ''
+        lastQuery = ''
+        markTotal = 0
         count.textContent = ''
       }
 
@@ -1779,12 +2089,28 @@ html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch { display: block; 
         searchListeners.delete(gateWatcher)
       }
 
+      /** 宿主重复求值 client.js 时由新闭包调用：永久停用本闭包（拆浮层、收监听），
+       *  之后旧 keydown 等残留入口调 open 会直接空转。 */
+      function retire() {
+        retired = true
+        dispose()
+      }
+
       /** pets 总开关关掉时收起浮层、清高亮。 */
       const gateWatcher = () => { if (!petsEnabled()) close() }
       searchListeners.add(gateWatcher)
 
-      return { open, close, dispose }
+      return { open, close, dispose, retire }
     })()
+
+    /** 宿主要在会话窗口/视图重挂载时可能重复求值 client.js，每次求值都会造一个
+     *  新的 SEARCH 闭包：不处理的话旧浮层留在 body 上没人收，叠出多个搜索框。
+     *  用 window 上的交接位让新闭包退役旧闭包。 */
+    const prevSearch = window.__dshFamiliarsSearch
+    if (prevSearch !== null && typeof prevSearch === 'object' && typeof prevSearch.retire === 'function') {
+      try { prevSearch.retire() } catch { /* 旧闭包退役失败不挡新闭包 */ }
+    }
+    window.__dshFamiliarsSearch = { retire: () => SEARCH.retire() }
 
     /** 全局快捷键：Ctrl+F / Cmd+F 唤起（capture 拦截，避免宿主与浏览器内置查找抢占）。 */
     function installSearchHooks() {
@@ -1985,6 +2311,8 @@ html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch { display: block; 
           try { localStorage.setItem(PET_ID_KEY, id) } catch { /* 隐私模式写不了，忽略 */ }
           refreshPets()
           void petWindowRequest('pet', { pet: id })
+          // 彩蛋 E10 集邮家：每只宠物选中过一次即触发（触发后清空重新累计）。
+          eggsOnPetSelect(id)
         }
         function openPetDir(event) {
           const btn = event.currentTarget
@@ -2289,6 +2617,46 @@ html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch { display: block; 
       const CLOSE_SVG = h('svg', { viewBox: '0 0 16 16', 'aria-hidden': true },
         h('path', { d: 'm4 4 8 8M12 4l-8 8', stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'round' }))
 
+      /* 彩蛋收集册：已触发点亮（名称 + 首次时间），未触发只给问号不暴露条件；
+         底部总开关与二次确认的重置；数据由 31-eggs 引擎提供，触发后
+         notifyGate 广播让本组件重渲染。 */
+      function EggCollectionView() {
+        const [confirmReset, setConfirmReset] = React.useState(false)
+        const info = eggCollectionInfo()
+        const fmt = (ts) => {
+          const d = new Date(ts)
+          return `${d.getMonth() + 1}-${d.getDate()}`
+        }
+        return h('div', { className: 'dsh-wb-ov-eggs' },
+          h('div', { className: 'dsh-wb-ov-eggs-head' },
+            h('span', { className: 'dsh-wb-ov-eggs-count' }, `已收集 ${info.litCount}/${info.total}`),
+            h('span', { className: 'dsh-wb-ov-eggs-rating' }, info.rating),
+            h('div', { className: 'dsh-wb-ov-eggs-bar' },
+              h('span', { style: { width: `${Math.round((info.litCount / info.total) * 100)}%` } }))),
+          h('div', { className: 'dsh-wb-ov-eggs-grid' },
+            info.cells.map((cell) => h('div', {
+              key: cell.id,
+              className: 'dsh-wb-ov-egg' + (cell.lit ? ' lit' : '') + (cell.id === 'E12' ? ' e12' : ''),
+            },
+              h('span', { className: 'dsh-wb-ov-egg-name' }, cell.lit ? cell.name : '？'),
+              cell.lit && cell.firstAt > 0 ? h('span', { className: 'dsh-wb-ov-egg-date' }, fmt(cell.firstAt)) : null,
+              cell.sub !== '' ? h('span', { className: 'dsh-wb-ov-egg-sub' }, cell.sub) : null,
+              cell.badge ? h('span', { className: 'dsh-wb-ov-egg-badge' }, '30 天徽章') : null))),
+          h('div', { className: 'dsh-wb-ov-eggs-foot' },
+            h('button', {
+              type: 'button',
+              className: 'dsh-wb-ov-eggs-reset' + (confirmReset ? ' confirm' : ''),
+              onClick: () => {
+                if (confirmReset) {
+                  eggResetProgress()
+                  setConfirmReset(false)
+                } else {
+                  setConfirmReset(true)
+                }
+              },
+            }, confirmReset ? '确认重置？' : '重置收集')))
+      }
+
       const pad2 = (n) => String(n).padStart(2, '0')
       const dateKeyOf = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`
       const sameDay = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate()
@@ -2347,6 +2715,7 @@ html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch { display: block; 
         const [view, setView] = React.useState('tokens')
         const [tip, setTip] = React.useState(null)
         const [inv, setInv] = React.useState(null)
+        const [eggHints, setEggHints] = React.useState([])
         const cardRef = React.useRef(null)
         const bodyRef = React.useRef(null)
         const audioRef = React.useRef(null)
@@ -2356,6 +2725,8 @@ html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch { display: block; 
           food: null, score: 0, best: 0,
           timer: 0, speed: 150, bonusEaten: new Set(), sound: false,
           tset: null, piece: null,
+          // 彩蛋口径：单局单次消列最大值（E04）、开局历史最高分（E06）。
+          maxClear: 0, priorBest: 0,
         }).current
 
         React.useEffect(() => {
@@ -2478,7 +2849,7 @@ html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch { display: block; 
             }
           }
         }
-        const endGame = () => {
+        const endGame = (cause) => {
           stopTimer()
           game.over = true
           if (game.score > game.best) {
@@ -2486,6 +2857,11 @@ html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch { display: block; 
             writeBest(game.type === 'tetris' ? TETRIS_BEST_KEY : BEST_KEY, game.best)
           }
           beep(220)
+          // 彩蛋判定：cause 为 self/wall/stack；提示文案挂到结束浮层。
+          setEggHints(eggsOnGameEnd({
+            type: game.type, score: game.score, cause: cause ?? 'over',
+            maxClear: game.maxClear ?? 0, priorBest: game.priorBest ?? 0,
+          }))
           force()
         }
         const bestKeyOf = () => (game.type === 'tetris' ? TETRIS_BEST_KEY : BEST_KEY)
@@ -2501,7 +2877,7 @@ html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch { display: block; 
           const h = Math.max(...shape.map((p) => p[0])) + 1
           const r0 = Math.max(0, Math.min(ROWS - h, Math.floor((ROWS - h) / 2)))
           const c0 = 0
-          if (tetBlocked(shape, r0, c0)) { endGame(); return }
+          if (tetBlocked(shape, r0, c0)) { endGame('stack'); return }
           game.piece = { rots, rot, r: r0, c: c0 }
         }
         const tetLock = () => {
@@ -2531,6 +2907,7 @@ html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch { display: block; 
             }
           }
           if (cleared > 0) {
+            game.maxClear = Math.max(game.maxClear ?? 0, cleared)
             game.score += cleared * 10
             game.speed = Math.max(85, game.speed - 2 * cleared)
             beep(660)
@@ -2576,7 +2953,7 @@ html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch { display: block; 
           const nc = head.c + dir.c
           const hitsWall = nr < 0 || nr >= ROWS || nc < 0 || nc >= COLS
           const hitsSelf = game.snake.some((s, i) => i < game.snake.length - 1 && s.r === nr && s.c === nc)
-          if (hitsWall || hitsSelf) { endGame(); return }
+          if (hitsWall || hitsSelf) { endGame(hitsSelf ? 'self' : 'wall'); return }
           const ate = game.food !== null && nr === game.food.r && nc === game.food.c
           game.snake.unshift({ r: nr, c: nc })
           if (!ate) game.snake.pop()
@@ -2603,8 +2980,12 @@ html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch { display: block; 
             snake: [], dir: { r: 0, c: -1 }, nextDir: null, food: null,
             score: 0, speed: type === 'snake' ? 150 : 220, bonusEaten: new Set(),
             tset: type === 'tetris' ? new Set() : null, piece: null,
+            maxClear: 0,
           })
           game.best = readBest(bestKeyOf())
+          // 历史最高分快照：E06「新纪录」只认开局前就存在的纪录。
+          game.priorBest = game.best
+          setEggHints([])
           if (type === 'snake') {
             game.snake = [{ r: 3, c: 48 }, { r: 3, c: 49 }, { r: 3, c: 50 }]
             placeFood()
@@ -2701,7 +3082,8 @@ html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch { display: block; 
           : view === 'tokens'
             ? h('div', { className: 'dsh-wb-ov-stats' },
               kv('近一年 Tokens', h('span', null, fmtNum(payload.fresh), h('small', null, 'tok'))),
-              kv('缓存命中', h('span', null, fmtNum(Math.max(0, payload.total - payload.fresh)), h('small', null, 'tok'))))
+              kv('缓存命中', h('span', null, fmtNum(Math.max(0, payload.total - payload.fresh)), h('small', null, 'tok'))),
+              kv('彩蛋', `${eggCollectionInfo().litCount}/${eggCollectionInfo().total} · ${eggCollectionInfo().rating}`))
             : h('div', { className: 'dsh-wb-ov-stats' },
               kv('活跃天数', `${payload.activeDays} 天`),
               kv('连续', `${payload.streak} 天`))
@@ -2748,7 +3130,7 @@ html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch { display: block; 
 
         return h('div', {
           ref: (el) => { cardRef.current = el; if (props.popRef) props.popRef.current = el },
-          className: 'dsh-wb-ov' + (game.active ? ' game' : ''),
+          className: 'dsh-wb-ov' + (game.active ? ' game' : '') + (view === 'eggs' ? ' eggs' : ''),
           tabIndex: 0,
           'aria-label': '新会话概览：Tokens 热力图与像素小游戏',
           onClick: (e) => e.stopPropagation(),
@@ -2774,7 +3156,8 @@ html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch { display: block; 
           h('div', { className: 'dsh-wb-ov-head' },
             h('div', { className: 'dsh-wb-ov-tabs', role: 'group', 'aria-label': '切换会话与 Tokens 热力图' },
               h('button', { type: 'button', className: 'dsh-wb-ov-tab' + (view === 'sessions' ? ' on' : ''), onClick: () => { setView('sessions'); hidePopups() } }, '会话'),
-              h('button', { type: 'button', className: 'dsh-wb-ov-tab' + (view === 'tokens' ? ' on' : ''), onClick: () => { setView('tokens'); hidePopups() } }, 'Tokens')),
+              h('button', { type: 'button', className: 'dsh-wb-ov-tab' + (view === 'tokens' ? ' on' : ''), onClick: () => { setView('tokens'); hidePopups() } }, 'Tokens'),
+              h('button', { type: 'button', className: 'dsh-wb-ov-tab' + (view === 'eggs' ? ' on' : ''), onClick: () => { setView('eggs'); hidePopups() } }, '彩蛋')),
             h('button', { type: 'button', className: 'dsh-wb-ov-close', 'aria-label': '关闭概览', onClick: closeOverview }, CLOSE_SVG)),
           statsBlock,
           h('div', { className: 'dsh-wb-ov-body', ref: bodyRef },
@@ -2799,6 +3182,7 @@ html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch { display: block; 
                   ? h('span', { className: 'dsh-wb-ov-apple', dangerouslySetInnerHTML: { __html: APPLE_SVG } })
                   : null)
               })),
+            view === 'eggs' && !game.active ? h(EggCollectionView) : null,
             game.active ? null : h('div', { className: 'dsh-wb-ov-months' }, months.map((m) => h('span', { key: m.col, style: { gridColumnStart: m.col + 1 } }, MONTH[m.m]))),
             h('div', { className: 'dsh-wb-ov-hint' }, game.type === 'tetris'
               ? '↑↓ 移动 · ← 旋转 · → 加速 · 空格暂停 · Esc 退出'
@@ -2828,6 +3212,9 @@ html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch { display: block; 
             h('div', null,
               h('div', { className: 'dsh-wb-ov-go-title' }, '游戏结束'),
               h('div', { className: 'dsh-wb-ov-go-score' }, `得分 ${game.score} · 最高 ${game.best}`),
+              eggHints.length > 0
+                ? h('div', { className: 'dsh-wb-ov-go-eggs' }, eggHints.map((t, i) => h('div', { key: i, className: 'dsh-wb-ov-go-egg' }, t)))
+                : null,
               h('div', { className: 'dsh-wb-ov-go-actions' },
                 h('button', { type: 'button', className: 'dsh-wb-ov-go-btn primary', onClick: () => startGame(game.type) }, '再来一局'),
                 h('button', { type: 'button', className: 'dsh-wb-ov-go-btn', onClick: exitGame }, '返回热力图')))),
@@ -2915,7 +3302,12 @@ html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch { display: block; 
             'aria-label': '会话用量概览',
             'aria-haspopup': 'dialog',
             'aria-expanded': open,
-            onClick: () => { setOpen(!open) },
+            onClick: () => {
+              const next = !open
+              setOpen(next)
+              // 打开概览算一次「打开事件」：时段彩蛋（E07/E08）与连续打卡（E09）在这里判定。
+              if (next) eggsOnOverviewOpen()
+            },
           }, OV_ICON),
           h('div', { className: 'dsh-wb-ov-layer' + (open ? ' dsh-wb-ov-open' : '') },
             h('div', { className: 'dsh-wb-ov-scrim', onClick: () => { setOpen(false) } }),
@@ -3499,10 +3891,29 @@ html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch { display: block; 
 
     /** 宠物立牌：挂 conversation.input.dock（与 theme 的 cwd 名片同槽位各挂各的）。
      *  CSS §32 把它 absolute 摆到新会话输入卡右上角（hero 门控显示），
-     *  点击打开 Familiars 设置分区；对话页 hero 卸载时随槽位一起消失。 */
+     *  对话页 hero 卸载时随槽位一起消失。
+     *  指针口径（彩蛋 E01/E02 共用）：
+     *  - click：按下至抬起 <300ms 且未移动 → 打开设置 + 记一次连点；
+     *  - longpress：持续按下 ≥2000ms → 今日运势（不打开设置），清空连点计数；
+     *  - 300ms～2000ms 的抬起视为无效交互，不进任何计数。 */
+    /** 立牌身份牌：把散在各模块的数据收拢到宠物身上——宠物名、两个游戏的
+     *  最高分、彩蛋收集进度、连续打卡天数。纯展示，点开即看，不参与养成。
+     *  最高分 key 与概览卡共用（25-overview 的 BEST_KEY/TETRIS_BEST_KEY）。 */
+    function readPerchBest(key) {
+      try {
+        const n = Number(localStorage.getItem(key))
+        return Number.isSafeInteger(n) && n > 0 ? n : 0
+      } catch { return 0 }
+    }
+
     function makePerch(React) {
       return function WorkBuddyPerch() {
+        const h = React.createElement
         const [pet, setPet] = React.useState(null)
+        const [cardOpen, setCardOpen] = React.useState(false)
+        const [, force] = React.useReducer((x) => x + 1, 0)
+        const pressRef = React.useRef(null)
+        const idRef = React.useRef(null)
         React.useEffect(() => {
           let live = true
           const load = () => {
@@ -3510,24 +3921,625 @@ html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch { display: block; 
           }
           load()
           petListeners.add(load)
+          // 彩蛋进度/连续天数变化走 gateListeners 广播，身份牌跟着刷新。
+          gateListeners.add(force)
           return () => {
             live = false
             petListeners.delete(load)
+            gateListeners.delete(force)
+            if (pressRef.current !== null && pressRef.current.timer !== null) {
+              clearTimeout(pressRef.current.timer)
+            }
           }
         }, [])
+        React.useEffect(() => {
+          if (!cardOpen) return undefined
+          const onDocDown = (event) => {
+            if (idRef.current !== null && !idRef.current.contains(event.target)) setCardOpen(false)
+          }
+          document.addEventListener('mousedown', onDocDown)
+          return () => document.removeEventListener('mousedown', onDocDown)
+        }, [cardOpen])
         if (pet === null) return null
         /* 立牌是 absolute 定位，锚点是 .dsh-wb-actions（position:relative）；
            拆分后与 theme 的 cwd 名片各挂各的容器，这层包装必须自己带。 */
-        return React.createElement('div', { className: 'dsh-wb-actions' },
-          React.createElement('button', {
+        const onPointerDown = (event) => {
+          if (event.button !== 0) return
+          pressRef.current = {
+            at: Date.now(),
+            moved: false,
+            long: false,
+            startX: event.clientX,
+            startY: event.clientY,
+            timer: setTimeout(() => {
+              if (pressRef.current === null || pressRef.current.moved) return
+              pressRef.current.long = true
+              pressRef.current.timer = null
+              const text = eggsPerchFortune(pet.name)
+              if (text !== null) eggShowPerchNote(text)
+            }, 2000),
+          }
+        }
+        const onPointerMove = (event) => {
+          const press = pressRef.current
+          if (press === null || press.moved) return
+          const dx = event.clientX - press.startX
+          const dy = event.clientY - press.startY
+          if (Math.abs(dx) + Math.abs(dy) > 8) {
+            press.moved = true
+            if (press.timer !== null) { clearTimeout(press.timer); press.timer = null }
+          }
+        }
+        const onPointerUp = () => {
+          const press = pressRef.current
+          if (press === null) return
+          pressRef.current = null
+          if (press.timer !== null) clearTimeout(press.timer)
+          const dt = Date.now() - press.at
+          // 长按已触发：运势已出、连点已清，抬起不做事。
+          if (press.long) return
+          // 移动过的手势是拖动意图，什么也不算。
+          if (press.moved) return
+          // click：打开设置 + 连点计数；300ms～2000ms 是无效交互，两边都不进。
+          if (dt < 300) {
+            openFamiliarsSettings()
+            eggsOnPerchClick()
+          }
+        }
+        const onPointerCancel = () => {
+          const press = pressRef.current
+          if (press !== null && press.timer !== null) clearTimeout(press.timer)
+          pressRef.current = null
+        }
+        // 键盘激活（Enter/空格）兜底：鼠标走 pointer 链路，detail=0 的 click 只在键盘时补开设置。
+        const onClick = (event) => {
+          if (event.detail === 0) openFamiliarsSettings()
+        }
+        const idRow = (label, value) => h('div', { className: 'dsh-wb-perch-idrow' },
+          h('span', null, label),
+          h('span', null, value))
+        // 最高分 key 与概览卡同源（25-overview 内的局部常量，这里按约定字面量取用）。
+        const snakeBest = readPerchBest('dsh-workbuddy-theme:snake-best')
+        const tetrisBest = readPerchBest('dsh-workbuddy-theme:tetris-best')
+        const eggInfo = eggCollectionInfo()
+        const streak = eggStreakDays()
+        return h('div', { className: 'dsh-wb-actions' },
+          h('button', {
             type: 'button',
             className: 'dsh-wb-perch',
             title: pet.name + ' · 打开 Familiars 设置',
             'aria-label': '打开 Familiars 设置',
             style: petFrameStyle(pet, 72),
-            onClick: openFamiliarsSettings,
+            onPointerDown,
+            onPointerMove,
+            onPointerUp,
+            onPointerCancel,
+            onClick,
           }),
+          h('div', { className: 'dsh-wb-perch-id', ref: idRef },
+            h('button', {
+              type: 'button',
+              className: 'dsh-wb-perch-idtag',
+              title: '宠物身份牌',
+              'aria-expanded': cardOpen,
+              onClick: () => setCardOpen(!cardOpen),
+            }, pet.name),
+            cardOpen ? h('div', { className: 'dsh-wb-perch-idcard' },
+              idRow('宠物', pet.name),
+              idRow('贪吃蛇最高', snakeBest > 0 ? String(snakeBest) : '还没玩过'),
+              idRow('方块最高', tetrisBest > 0 ? String(tetrisBest) : '还没玩过'),
+              idRow('彩蛋收集', `${eggInfo.litCount}/${eggInfo.total} · ${eggInfo.rating}`),
+              idRow('连续打卡', streak > 0 ? `${streak} 天` : '今天第一天'),
+            ) : null,
+          ),
         )
+      }
+    }
+
+    /** 彩蛋系统：12 条隐藏规则、收集册与气泡队列。
+     *  判定全在浏览器侧；宿主只提供整份持久化（/dsh-familiars/eggs/state）
+     *  与桌宠窗指令通道（deskpet/action、deskpet/toast）。
+     *  编号 E01–E12 固定，保持稀有性；文案集中在 EGG_TEXT/EGG_FORTUNES 一处。 */
+    const EGGS_API = '/dsh-familiars/eggs/state'
+    const EGGS_CACHE_KEY = 'dsh-workbuddy-theme:eggs-state'
+
+    /* 彩蛋无开关（他定案：彩蛋不需要开关，固定常开）；pets 总开关撤部件时
+       立牌/概览入口本来就不渲染，事件源消失自然不触发。 */
+    function eggsEnabled() { return true }
+
+    /* 文案表：气泡单条 ≤24 字，立牌单行 ≤16 字。 */
+    const EGG_TEXT = {
+      E01: ['手痒了吧？歇一会儿', '连点五下，它都听见了', '再点要收按摩费了'],
+      E03: '就差 10 分破整百，可惜',
+      E04: '四行！漂亮的一次清屏',
+      E05: '撞到自己了，转弯别急',
+      E06: '新纪录！给你鼓掌',
+      E07: '都这个点了，还不睡？',
+      E08: '早啊，今日份元气到账',
+      E10: '集齐全部宠物，集邮家！',
+      E11: '它听见你叫它名字了',
+      E12: '彩蛋全收集！你是最强的',
+    }
+    const EGG_FORTUNES = [
+      '大吉：适合开工', '中吉：稳步推进', '小吉：小有收获', '吉：平常心就好',
+      '末吉：慢一点更稳', '凶：别硬撑，先喝水', '大凶：今天宜摸鱼', '吉：灵感在路上',
+      '小凶：记得保存草稿', '中吉：贵人是好工具', '大吉：适合发版', '平：适合整理桌面',
+    ]
+    const EGG_DEFS = [
+      { id: 'E01', name: '手痒', once: false },
+      { id: 'E02', name: '今日运势', once: false },
+      { id: 'E03', name: '就差一点', once: false },
+      { id: 'E04', name: '四行！', once: false },
+      { id: 'E05', name: '自己撞自己', once: false },
+      { id: 'E06', name: '新纪录', once: true },
+      { id: 'E07', name: '还不睡', once: false },
+      { id: 'E08', name: '早起鸟', once: false },
+      { id: 'E09', name: '连续打卡', once: true },
+      { id: 'E10', name: '集邮家', once: false },
+      { id: 'E11', name: '关键词', once: false },
+      { id: 'E12', name: '全收集', once: true },
+    ]
+    const EGG_DEF_MAP = Object.fromEntries(EGG_DEFS.map((d) => [d.id, d]))
+    const EGG_STREAK_TIERS = [3, 7, 30]
+
+    function defaultEggState() {
+      return {
+        version: 1,
+        eggs: {},
+        streak: { days: 0, lastOpenDate: '', maxSeenDate: '' },
+        triedPets: [],
+        awards: {},
+        settings: { enabled: true, muteBubble: false },
+      }
+    }
+    let eggState = defaultEggState()
+    let eggStateLoaded = false
+    let eggSaveTimer = null
+
+    function eggNormalizeState(raw) {
+      const base = defaultEggState()
+      if (raw === null || typeof raw !== 'object') return base
+      if (raw.eggs !== null && typeof raw.eggs === 'object' && !Array.isArray(raw.eggs)) base.eggs = raw.eggs
+      if (raw.streak !== null && typeof raw.streak === 'object') {
+        base.streak.days = Number(raw.streak.days) || 0
+        base.streak.lastOpenDate = typeof raw.streak.lastOpenDate === 'string' ? raw.streak.lastOpenDate : ''
+        base.streak.maxSeenDate = typeof raw.streak.maxSeenDate === 'string' ? raw.streak.maxSeenDate : ''
+      }
+      if (Array.isArray(raw.triedPets)) base.triedPets = raw.triedPets.filter((id) => typeof id === 'string')
+      if (raw.awards !== null && typeof raw.awards === 'object' && !Array.isArray(raw.awards)) base.awards = raw.awards
+      return base
+    }
+
+    /* 宿主接口优先；宿主未重启（接口 404）时退回 localStorage 镜像，
+       功能不瘸，重启后镜像会盖回宿主。 */
+    function eggLoad() {
+      if (eggStateLoaded) return Promise.resolve()
+      return jsonOrNull(EGGS_API)
+        .then((info) => {
+          if (info !== null && typeof info === 'object' && 'state' in info) {
+            eggState = eggNormalizeState(info.state)
+          } else {
+            let cached = null
+            try { cached = JSON.parse(localStorage.getItem(EGGS_CACHE_KEY) || 'null') } catch { cached = null }
+            eggState = eggNormalizeState(cached)
+          }
+          eggStateLoaded = true
+        })
+        .catch(() => { eggStateLoaded = true })
+    }
+    function eggSave() {
+      try { localStorage.setItem(EGGS_CACHE_KEY, JSON.stringify(eggState)) } catch { /* 写不了忽略 */ }
+      if (eggSaveTimer !== null) clearTimeout(eggSaveTimer)
+      eggSaveTimer = setTimeout(() => {
+        eggSaveTimer = null
+        fetch(EGGS_API, {
+          method: 'PUT',
+          headers: { 'x-dsh-workbuddy': 'dsh', 'content-type': 'application/json' },
+          body: JSON.stringify(eggState),
+          cache: 'no-store',
+        }).catch(() => { /* 宿主接口未就绪时只留镜像 */ })
+      }, 400)
+    }
+
+    /* ---------------- 触发记录与节流 ---------------- */
+
+    const EGG_REPEAT_GAP_MS = 10 * 60 * 1000   // 可重复彩蛋同编号最小间隔
+    const EGG_BUBBLE_GAP_MS = 8 * 1000         // 任意两条气泡最小间隔（一次性豁免）
+    const EGG_ONCE_DELAY_MS = 4 * 1000         // 一次性彩蛋固定延迟
+    const EGG_SHOW_MS = 3800
+    let eggBubbleBusyUntil = 0
+
+    function eggDateKey(d) {
+      const p = (n) => String(n).padStart(2, '0')
+      return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
+    }
+    function eggDaysDiff(a, b) {
+      if (a === '' || b === '') return null
+      const ta = new Date(a + 'T00:00:00').getTime()
+      const tb = new Date(b + 'T00:00:00').getTime()
+      if (!Number.isFinite(ta) || !Number.isFinite(tb)) return null
+      return Math.round((tb - ta) / 86400000)
+    }
+
+    /** 记录一次触发。返回 true=这次算数（一次性未触发过、间隔达标）。
+     *  opts.scope：E06 按 snake/tetris 各记一次；opts.tier：E09 每档一次。 */
+    function eggRecord(id, opts) {
+      const def = EGG_DEF_MAP[id]
+      if (def === undefined) return false
+      const now = Date.now()
+      const scope = opts !== undefined && typeof opts.scope === 'string' ? opts.scope : null
+      const tier = opts !== undefined && typeof opts.tier === 'number' ? opts.tier : null
+      let rec = eggState.eggs[id]
+      if (tier !== null) {
+        if (rec !== undefined && Array.isArray(rec.tiers) && rec.tiers.includes(tier)) return false
+        if (rec === undefined) rec = { firstAt: now, lastAt: now, count: 0, once: true, tiers: [] }
+        rec.tiers.push(tier)
+        rec.count = rec.tiers.length
+        rec.lastAt = now
+        if (rec.firstAt === undefined) rec.firstAt = now
+        eggState.eggs[id] = rec
+        eggSave()
+        return true
+      }
+      if (scope !== null) {
+        if (rec !== undefined && rec.scopes !== undefined && rec.scopes[scope] !== undefined) return false
+        if (rec === undefined) rec = { firstAt: now, lastAt: now, count: 0, once: def.once, scopes: {} }
+        rec.scopes[scope] = now
+        rec.count = Object.keys(rec.scopes).length
+        rec.lastAt = now
+        if (rec.firstAt === undefined) rec.firstAt = now
+        eggState.eggs[id] = rec
+        eggSave()
+        return true
+      }
+      if (def.once && rec !== undefined) return false
+      if (!def.once && rec !== undefined && now - Number(rec.lastAt || 0) < EGG_REPEAT_GAP_MS) return false
+      if (rec === undefined) rec = { firstAt: now, lastAt: now, count: 0, once: def.once }
+      rec.count = (Number(rec.count) || 0) + 1
+      rec.lastAt = now
+      if (rec.firstAt === undefined) rec.firstAt = now
+      eggState.eggs[id] = rec
+      eggSave()
+      return true
+    }
+
+    function eggPlayBubble(text) {
+      const play = () => {
+        if (petWindowEnabled() || petWindowOpenKnown) {
+          petWindowRequest('toast', { text }).then((result) => {
+            if (result === null || result.open !== true) eggShowLocalToast(text)
+          })
+          return
+        }
+        eggShowLocalToast(text)
+      }
+      play()
+    }
+
+    /** 气泡输出：可重复彩蛋遵守 8 秒间隔（同刻多余丢弃），
+     *  一次性彩蛋固定延迟 4 秒入队、豁免间隔。 */
+    function eggShowBubble(id, text) {
+      const def = EGG_DEF_MAP[id]
+      const now = Date.now()
+      if (def !== undefined && def.once) {
+        const start = Math.max(now, eggBubbleBusyUntil) + EGG_ONCE_DELAY_MS
+        eggBubbleBusyUntil = start + EGG_SHOW_MS
+        setTimeout(() => eggPlayBubble(text), start - now)
+        return
+      }
+      if (now < eggBubbleBusyUntil) return
+      eggBubbleBusyUntil = now + EGG_SHOW_MS
+      setTimeout(() => eggPlayBubble(text), 0)
+    }
+
+    let eggLocalToastEl = null
+    function eggShowLocalToast(text) {
+      try {
+        if (eggLocalToastEl !== null) eggLocalToastEl.remove()
+        const el = document.createElement('div')
+        el.className = 'dsh-wb-egg-toast'
+        el.textContent = text
+        document.body.appendChild(el)
+        eggLocalToastEl = el
+        setTimeout(() => el.classList.add('out'), EGG_SHOW_MS - 350)
+        setTimeout(() => { if (eggLocalToastEl === el) eggLocalToastEl = null; el.remove() }, EGG_SHOW_MS)
+      } catch { /* DOM 不可用时静默 */ }
+    }
+
+    /** 宠物动作：桌宠窗开着才点播；关着降级为立牌文本。 */
+    function eggPlayAction(name, fallbackText) {
+      if (petWindowEnabled() || petWindowOpenKnown) {
+        petWindowRequest('action', { action: name }).then((result) => {
+          if (result === null || result.open !== true) eggShowPerchNote(fallbackText)
+        })
+        return
+      }
+      eggShowPerchNote(fallbackText)
+    }
+
+    let eggPerchNoteEl = null
+    function eggShowPerchNote(text) {
+      try {
+        const anchor = document.querySelector('.dsh-wb-actions')
+        if (anchor === null || text === '') { eggShowLocalToast(text); return }
+        if (eggPerchNoteEl !== null) eggPerchNoteEl.remove()
+        const el = document.createElement('div')
+        el.className = 'dsh-wb-perch-note'
+        el.textContent = text
+        anchor.appendChild(el)
+        eggPerchNoteEl = el
+        setTimeout(() => { if (eggPerchNoteEl === el) eggPerchNoteEl = null; el.remove() }, 4000)
+      } catch { /* 立牌不在场就走应用内提示 */ eggShowLocalToast(text) }
+    }
+
+    /** 记录 + 输出一体化：返回 true=本次生效。 */
+    function eggEmit(id, text, opts) {
+      if (!eggsEnabled()) return false
+      const fresh = eggRecord(id, opts)
+      if (!fresh) return false
+      eggShowBubble(id, text)
+      checkEgg12()
+      notifyGate()
+      return true
+    }
+
+    function checkEgg12() {
+      if (eggState.awards.E12 !== undefined) return
+      const done = EGG_DEFS.every((d) => d.id === 'E12' || eggState.eggs[d.id] !== undefined)
+      if (!done) return
+      eggState.awards.E12 = { at: Date.now() }
+      eggState.eggs.E12 = { firstAt: Date.now(), lastAt: Date.now(), count: 1, once: true }
+      eggSave()
+      eggShowBubble('E12', EGG_TEXT.E12)
+      notifyGate()
+    }
+
+    /* ---------------- E01 / E02：立牌 ---------------- */
+
+    let perchClickCount = 0
+    let perchClickLastAt = 0
+    function eggsPerchResetClicks() {
+      perchClickCount = 0
+      perchClickLastAt = 0
+    }
+    /** 单击（<300ms 未移动）：打开设置的同时记一次连点。 */
+    function eggsOnPerchClick() {
+      const now = Date.now()
+      perchClickCount = now - perchClickLastAt < 800 ? perchClickCount + 1 : 1
+      perchClickLastAt = now
+      if (perchClickCount >= 5) {
+        perchClickCount = 0
+        eggEmit('E01', EGG_TEXT.E01[Math.floor(Math.random() * EGG_TEXT.E01.length)])
+      }
+    }
+    /** 长按触发时清空连点计数（同一手势不两边算）。 */
+    function eggsPerchFortune(petName) {
+      if (!eggsEnabled()) return null
+      const today = eggDateKey(new Date())
+      let seed = 0
+      const src = today + '|' + petName
+      for (let i = 0; i < src.length; i++) seed = (seed * 31 + src.charCodeAt(i)) >>> 0
+      const text = EGG_FORTUNES[seed % EGG_FORTUNES.length]
+      eggsPerchResetClicks()
+      // 运势走立牌通道不走气泡：直接记录，不占用气泡队列。
+      if (eggRecord('E02')) {
+        checkEgg12()
+        notifyGate()
+      }
+      return text
+    }
+
+    /* ---------------- E03–E06：小游戏 ---------------- */
+
+    /** 游戏结束上报。返回游戏内提示文案（结束浮层加一行）；气泡/动作在此函数内发。 */
+    function eggsOnGameEnd(info) {
+      if (!eggsEnabled()) return []
+      const hints = []
+      const candidates = []
+      if (info.type === 'snake') {
+        if (info.score > 0 && info.score % 100 === 90) candidates.push({ id: 'E03', text: EGG_TEXT.E03 })
+        if (info.cause === 'self') candidates.push({ id: 'E05', text: EGG_TEXT.E05 })
+      } else if (info.type === 'tetris') {
+        if (info.maxClear === 4) candidates.push({ id: 'E04', text: EGG_TEXT.E04 })
+      }
+      // 同一时刻多条命中：按编号取第一条，其余丢弃。
+      candidates.sort((a, b) => (a.id < b.id ? -1 : 1))
+      if (candidates.length > 0) {
+        const first = candidates[0]
+        if (eggEmit(first.id, first.text)) hints.push(first.text)
+      }
+      // E06 一次性：不参与丢弃，两个游戏各记一次。
+      if (info.priorBest > 0 && info.score > info.priorBest) {
+        const scope = info.type === 'tetris' ? 'tetris' : 'snake'
+        if (eggEmit('E06', EGG_TEXT.E06, { scope })) {
+          hints.push(EGG_TEXT.E06)
+          eggPlayAction('hop', EGG_TEXT.E06)
+        }
+      }
+      return hints
+    }
+
+    /* ---------------- E07 / E08 / E09：时段与连续打卡 ---------------- */
+
+    function eggDailyCheck() {
+      if (!eggsEnabled()) return
+      const now = new Date()
+      const today = eggDateKey(now)
+      const hour = now.getHours()
+      const slot = hour < 5 ? 'E07' : (hour >= 5 && hour < 8 ? 'E08' : null)
+      if (slot !== null) {
+        const rec = eggState.eggs[slot]
+        if (rec === undefined || rec.lastFiredDate !== today) {
+          const fresh = eggRecord(slot)
+          if (fresh) {
+            eggState.eggs[slot].lastFiredDate = today
+            eggSave()
+            eggShowBubble(slot, EGG_TEXT[slot])
+            checkEgg12()
+            notifyGate()
+          }
+        }
+      }
+      const s = eggState.streak
+      if (s.lastOpenDate === today) return
+      if (s.maxSeenDate !== '' && today < s.maxSeenDate) {
+        // 时钟回拨：不计数也不清零，maxSeenDate 只增不减。
+        s.lastOpenDate = today
+        eggSave()
+        return
+      }
+      const diff = eggDaysDiff(s.lastOpenDate, today)
+      s.days = diff === 1 ? s.days + 1 : 1
+      if (s.maxSeenDate === '' || today > s.maxSeenDate) s.maxSeenDate = today
+      s.lastOpenDate = today
+      eggSave()
+      for (const tier of EGG_STREAK_TIERS) {
+        if (s.days >= tier) {
+          eggEmit('E09', `连续打卡 ${tier} 天，保持！`, { tier })
+        }
+      }
+    }
+    function eggsOnOverviewOpen() {
+      eggDailyCheck()
+    }
+
+    /* ---------------- E10：集邮家（9 只宠物各选中一次） ---------------- */
+
+    function eggsOnPetSelect(id) {
+      if (!eggsEnabled() || typeof id !== 'string' || id === '') return
+      if (!eggState.triedPets.includes(id)) {
+        eggState.triedPets.push(id)
+        eggSave()
+      }
+      petInfo().then((info) => {
+        const total = (info !== null && Array.isArray(info.pets) ? info.pets : []).length
+        // 目录里至少两只才玩集邮；只有一只时点了就集齐太水。
+        if (total >= 2 && eggState.triedPets.length >= total) {
+          eggState.triedPets = []
+          eggSave()
+          eggEmit('E10', EGG_TEXT.E10)
+        }
+      }).catch(() => { /* 目录读取失败不判 */ })
+    }
+
+    /* ---------------- E11：关键词（聊天输入框命中宠物名） ---------------- */
+
+    function eggNormalizeText(t) {
+      return String(t)
+        .trim()
+        .toLowerCase()
+        .replace(/[！-～]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xfee0))
+        .replace(/　/g, ' ')
+        .replace(/\s+/g, ' ')
+    }
+
+    /* ---------------- 收集册数据 ---------------- */
+
+    function eggCollectionInfo() {
+      const cells = EGG_DEFS.map((def) => {
+        const rec = eggState.eggs[def.id]
+        const lit = rec !== undefined
+        let sub = ''
+        let badge = false
+        if (def.id === 'E09' && lit) {
+          const tiers = Array.isArray(rec.tiers) ? rec.tiers : []
+          const top = tiers.length > 0 ? Math.max(...tiers) : 0
+          sub = top > 0 ? `连续 ${top} 天` : ''
+          badge = top >= 30
+        }
+        return { id: def.id, name: def.name, lit, firstAt: lit ? Number(rec.firstAt) || 0 : 0, sub, badge }
+      })
+      const litCount = cells.filter((c) => c.lit).length
+      const rating = litCount === 0 ? '未开始' : litCount <= 4 ? '铜' : litCount <= 8 ? '银' : litCount <= 11 ? '金' : '全收集'
+      return { cells, litCount, total: EGG_DEFS.length, rating }
+    }
+
+    /** 立牌身份牌用的只读摘要：连续打卡天数（引擎内部状态，不外露写口）。 */
+    function eggStreakDays() {
+      return Number(eggState.streak.days) || 0
+    }
+
+    function eggResetProgress() {
+      const keep = eggState.settings
+      eggState = defaultEggState()
+      eggState.settings = keep
+      eggSave()
+      notifyGate()
+    }
+
+    /* ---------------- 调试入口（伪造连续天数用） ---------------- */
+
+    function installEggDebug() {
+      try {
+        window.__wbEggs = {
+          state: () => eggState,
+          fakeStreak(days) {
+            const n = Math.max(0, Math.floor(Number(days) || 0))
+            const today = eggDateKey(new Date())
+            const yesterday = eggDateKey(new Date(Date.now() - 86400000))
+            eggState.streak.days = n
+            eggState.streak.lastOpenDate = yesterday
+            eggState.streak.maxSeenDate = yesterday
+            eggSave()
+            eggDailyCheck()
+            return eggState.streak.days === n ? `${n} 天连续已模拟（今日=${today}）` : '模拟失败'
+          },
+          reset: eggResetProgress,
+        }
+      } catch { /* 无 window 环境忽略 */ }
+    }
+
+    /* ---------------- 安装 ---------------- */
+
+    function installEggHooks() {
+      let disposed = false
+      eggLoad().then(() => {
+        if (disposed) return
+        eggDailyCheck()
+        // 状态是异步来的：加载完成后通知概览/收集册按真实进度重渲染。
+        notifyGate()
+      })
+      installEggDebug()
+
+      // E11：聊天输入框监听（去抖 300ms）；命中宠物名后本轮不再触发，
+      // 点发送钮视为新一轮开始。归一化：trim + 小写 + 全角转半角 + 折叠空白。
+      let debounceTimer = null
+      let turnFired = false
+      const onInput = (event) => {
+        if (!eggsEnabled()) return
+        const el = event.target instanceof Element ? event.target : null
+        if (el === null) return
+        if (!el.matches('textarea, input[type="text"], [contenteditable="true"]')) return
+        if (el.closest('[data-composer-input], [data-composer-card]') === null) return
+        if (debounceTimer !== null) clearTimeout(debounceTimer)
+        debounceTimer = setTimeout(() => {
+          debounceTimer = null
+          if (turnFired) return
+          const raw = 'value' in el ? el.value : el.textContent
+          const value = eggNormalizeText(raw)
+          if (value === '') return
+          petInfo().then((info) => {
+            const pet = selectedPet(info)
+            if (pet === null) return
+            if (value !== eggNormalizeText(pet.name)) return
+            turnFired = true
+            if (eggEmit('E11', EGG_TEXT.E11)) eggPlayAction('wave', EGG_TEXT.E11)
+          }).catch(() => { /* 宠物信息不可用不判 */ })
+        }, 300)
+      }
+      // 发送钮点击 = 新一轮对话开始，解除本轮锁定。
+      const onSend = (event) => {
+        const target = event.target instanceof Element ? event.target : null
+        if (target === null || target.closest('[class*="GRgSLq_primary"]') === null) return
+        turnFired = false
+      }
+      document.addEventListener('input', onInput, true)
+      document.addEventListener('click', onSend, true)
+      return () => {
+        disposed = true
+        if (debounceTimer !== null) clearTimeout(debounceTimer)
+        document.removeEventListener('input', onInput, true)
+        document.removeEventListener('click', onSend, true)
       }
     }
 
@@ -3573,6 +4585,7 @@ html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch { display: block; 
       applyPetGate()
       track(installSearchHooks())
       track(installPetHooks())
+      track(installEggHooks())
       track(watchPendingSessions())
       void syncPetWindow()
       window.addEventListener('focus', () => { lastFocusAt = Date.now() })

@@ -21,6 +21,7 @@ const PET_WINDOW_BASE = '/dsh-familiars/deskpet'
 
 const ENHANCE_BASE = '/dsh-familiars/enhance'
 const META_BASE = '/dsh-familiars/meta'
+const EGGS_BASE = '/dsh-familiars/eggs'
 
 const ENHANCE_MAX_INPUT = 20_000
 const ENHANCE_TIMEOUT_MS = 60_000
@@ -326,6 +327,10 @@ let pendingOpenSessionAt = 0
 let pendingOpenSessionWorkspace = ''
 let petWindowExitHooked = false
 let petWindowScale = null
+/* 彩蛋给桌宠窗的一次性指令：宠物页 300ms 轮询 state 时取走，按 at 去重。
+   action 播动作（wave/hop），toast 在气泡窗弹一条纯文本（4 秒自收）。 */
+let petWindowPendingAction = null
+let petWindowPendingToast = null
 
 function clampPetScale(value) {
   const n = Number(value)
@@ -732,6 +737,42 @@ async function saveUsageStore(ctx, store) {
   }
 }
 
+/* ---- 彩蛋进度持久化：与用量缓存同目录，客户端全权维护内容，
+   宿主只做整份读/写（tmp + rename 原子替换），不解析规则。 ---- */
+const EGGS_STORE_FILE = 'easterEggs.json'
+const EGGS_STORE_MAX_BYTES = 64 * 1024
+
+function eggsStorePath(ctx) {
+  let root
+  try { root = ctx.get?.('profileContext')?.dir } catch { /* profileContext 未注入 */ }
+  if (!root) root = join(homedir(), '.dsh', 'profiles', 'desktop')
+  return join(root, 'data', 'dsh-workbuddy-theme', EGGS_STORE_FILE)
+}
+
+async function loadEggsStore(ctx) {
+  try {
+    const raw = await readFile(eggsStorePath(ctx), 'utf8')
+    if (raw.length > EGGS_STORE_MAX_BYTES) return null
+    const json = JSON.parse(raw)
+    if (json !== null && typeof json === 'object' && !Array.isArray(json)) return json
+  } catch { /* 缺文件或坏文件都当空 */ }
+  return null
+}
+
+async function saveEggsStore(ctx, value) {
+  const path = eggsStorePath(ctx)
+  const tmp = `${path}.${process.pid}.tmp`
+  try {
+    await mkdir(dirname(path), { recursive: true })
+    await writeFile(tmp, JSON.stringify(value))
+    await rename(tmp, path)
+    return true
+  } catch {
+    await unlink(tmp).catch(() => {})
+    return false
+  }
+}
+
 /* 冷扫描要几十秒：启动后预热一次。并发请求共享同一次扫描，不重复解压。 */
 let usageInflight = null
 function usageHeatmap(ctx) {
@@ -1107,6 +1148,43 @@ export function apply(ctx) {
       })
     },
   })
+  // 彩蛋进度：客户端整份读写，规则判定全在浏览器侧。
+  add({
+    kind: 'prefix',
+    path: EGGS_BASE,
+    handler: (req, res) => {
+      void (async () => {
+        const url = new URL(req.url ?? '/', 'http://localhost')
+        const path = url.pathname
+        if (req.method === 'GET' && path === `${EGGS_BASE}/state`) {
+          if (!guarded(req, res)) return
+          sendJson(res, 200, { state: await loadEggsStore(ctx) })
+          return
+        }
+        if (req.method === 'PUT' && path === `${EGGS_BASE}/state`) {
+          if (!guarded(req, res)) return
+          let payload
+          try {
+            payload = await readJsonBody(req, EGGS_STORE_MAX_BYTES)
+          } catch (error) {
+            sendJson(res, error?.code === 'body_too_large' ? 413 : 400, { error: 'bad request' })
+            return
+          }
+          if (payload === null || typeof payload !== 'object' || Array.isArray(payload)) {
+            sendJson(res, 400, { error: 'state must be an object' })
+            return
+          }
+          const ok = await saveEggsStore(ctx, payload)
+          sendJson(res, ok ? 200 : 500, { ok })
+          return
+        }
+        sendJson(res, 404, { error: 'not found' })
+      })().catch(() => {
+        if (!res.headersSent) sendJson(res, 500, { error: 'eggs route failed' })
+        else res.end()
+      })
+    },
+  })
   // 桌面宠物窗：页面本体 + 开关/状态。页面无敏感数据，浏览器直接取；状态接口只给应用内。
   add({
     kind: 'prefix',
@@ -1133,7 +1211,39 @@ export function apply(ctx) {
         }
         if (req.method === 'GET' && path === `${PET_WINDOW_BASE}/state`) {
           if (!guarded(req, res)) return
-          sendJson(res, 200, { open: petWindowOpen(), petId: petWindowPetId, error: petWindowError, scale: await loadPetWindowScale() })
+          sendJson(res, 200, {
+            open: petWindowOpen(), petId: petWindowPetId, error: petWindowError, scale: await loadPetWindowScale(),
+            action: petWindowPendingAction, toast: petWindowPendingToast,
+          })
+          return
+        }
+        // 彩蛋动作点播：只允许白名单动作名；宠物页按 at 去重，重放不致命。
+        if (req.method === 'POST' && path === `${PET_WINDOW_BASE}/action`) {
+          if (!guarded(req, res)) return
+          let payload
+          try { payload = await readJsonBody(req, 4096) } catch { payload = null }
+          const name = typeof payload?.action === 'string' ? payload.action : ''
+          if (name !== 'wave' && name !== 'hop') {
+            sendJson(res, 400, { error: 'action must be wave or hop' })
+            return
+          }
+          petWindowPendingAction = { name, at: Date.now() }
+          sendJson(res, 200, { ok: true, open: petWindowOpen() })
+          return
+        }
+        // 彩蛋文字气泡：窗没开时直接报 open=false，客户端降级为应用内提示。
+        if (req.method === 'POST' && path === `${PET_WINDOW_BASE}/toast`) {
+          if (!guarded(req, res)) return
+          let payload
+          try { payload = await readJsonBody(req, 4096) } catch { payload = null }
+          const text = typeof payload?.text === 'string' ? payload.text.trim().slice(0, 32) : ''
+          if (text === '') {
+            sendJson(res, 400, { error: 'text required' })
+            return
+          }
+          const open = petWindowOpen()
+          if (open) petWindowPendingToast = { text, at: Date.now() }
+          sendJson(res, 200, { ok: true, open })
           return
         }
         if (req.method === 'POST' && path === `${PET_WINDOW_BASE}/scale`) {
