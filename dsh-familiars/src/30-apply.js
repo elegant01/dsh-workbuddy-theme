@@ -41,6 +41,7 @@
       applyPetGate()
       track(installSearchHooks())
       track(installPetHooks())
+      track(installEggHooks())
       track(watchPendingSessions())
       void syncPetWindow()
       window.addEventListener('focus', () => { lastFocusAt = Date.now() })

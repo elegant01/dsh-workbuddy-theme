@@ -72,6 +72,46 @@
       const CLOSE_SVG = h('svg', { viewBox: '0 0 16 16', 'aria-hidden': true },
         h('path', { d: 'm4 4 8 8M12 4l-8 8', stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'round' }))
 
+      /* 彩蛋收集册：已触发点亮（名称 + 首次时间），未触发只给问号不暴露条件；
+         底部总开关与二次确认的重置；数据由 31-eggs 引擎提供，触发后
+         notifyGate 广播让本组件重渲染。 */
+      function EggCollectionView() {
+        const [confirmReset, setConfirmReset] = React.useState(false)
+        const info = eggCollectionInfo()
+        const fmt = (ts) => {
+          const d = new Date(ts)
+          return `${d.getMonth() + 1}-${d.getDate()}`
+        }
+        return h('div', { className: 'dsh-wb-ov-eggs' },
+          h('div', { className: 'dsh-wb-ov-eggs-head' },
+            h('span', { className: 'dsh-wb-ov-eggs-count' }, `已收集 ${info.litCount}/${info.total}`),
+            h('span', { className: 'dsh-wb-ov-eggs-rating' }, info.rating),
+            h('div', { className: 'dsh-wb-ov-eggs-bar' },
+              h('span', { style: { width: `${Math.round((info.litCount / info.total) * 100)}%` } }))),
+          h('div', { className: 'dsh-wb-ov-eggs-grid' },
+            info.cells.map((cell) => h('div', {
+              key: cell.id,
+              className: 'dsh-wb-ov-egg' + (cell.lit ? ' lit' : '') + (cell.id === 'E12' ? ' e12' : ''),
+            },
+              h('span', { className: 'dsh-wb-ov-egg-name' }, cell.lit ? cell.name : '？'),
+              cell.lit && cell.firstAt > 0 ? h('span', { className: 'dsh-wb-ov-egg-date' }, fmt(cell.firstAt)) : null,
+              cell.sub !== '' ? h('span', { className: 'dsh-wb-ov-egg-sub' }, cell.sub) : null,
+              cell.badge ? h('span', { className: 'dsh-wb-ov-egg-badge' }, '30 天徽章') : null))),
+          h('div', { className: 'dsh-wb-ov-eggs-foot' },
+            h('button', {
+              type: 'button',
+              className: 'dsh-wb-ov-eggs-reset' + (confirmReset ? ' confirm' : ''),
+              onClick: () => {
+                if (confirmReset) {
+                  eggResetProgress()
+                  setConfirmReset(false)
+                } else {
+                  setConfirmReset(true)
+                }
+              },
+            }, confirmReset ? '确认重置？' : '重置收集')))
+      }
+
       const pad2 = (n) => String(n).padStart(2, '0')
       const dateKeyOf = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`
       const sameDay = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate()
@@ -130,6 +170,7 @@
         const [view, setView] = React.useState('tokens')
         const [tip, setTip] = React.useState(null)
         const [inv, setInv] = React.useState(null)
+        const [eggHints, setEggHints] = React.useState([])
         const cardRef = React.useRef(null)
         const bodyRef = React.useRef(null)
         const audioRef = React.useRef(null)
@@ -139,6 +180,8 @@
           food: null, score: 0, best: 0,
           timer: 0, speed: 150, bonusEaten: new Set(), sound: false,
           tset: null, piece: null,
+          // 彩蛋口径：单局单次消列最大值（E04）、开局历史最高分（E06）。
+          maxClear: 0, priorBest: 0,
         }).current
 
         React.useEffect(() => {
@@ -261,7 +304,7 @@
             }
           }
         }
-        const endGame = () => {
+        const endGame = (cause) => {
           stopTimer()
           game.over = true
           if (game.score > game.best) {
@@ -269,6 +312,11 @@
             writeBest(game.type === 'tetris' ? TETRIS_BEST_KEY : BEST_KEY, game.best)
           }
           beep(220)
+          // 彩蛋判定：cause 为 self/wall/stack；提示文案挂到结束浮层。
+          setEggHints(eggsOnGameEnd({
+            type: game.type, score: game.score, cause: cause ?? 'over',
+            maxClear: game.maxClear ?? 0, priorBest: game.priorBest ?? 0,
+          }))
           force()
         }
         const bestKeyOf = () => (game.type === 'tetris' ? TETRIS_BEST_KEY : BEST_KEY)
@@ -284,7 +332,7 @@
           const h = Math.max(...shape.map((p) => p[0])) + 1
           const r0 = Math.max(0, Math.min(ROWS - h, Math.floor((ROWS - h) / 2)))
           const c0 = 0
-          if (tetBlocked(shape, r0, c0)) { endGame(); return }
+          if (tetBlocked(shape, r0, c0)) { endGame('stack'); return }
           game.piece = { rots, rot, r: r0, c: c0 }
         }
         const tetLock = () => {
@@ -314,6 +362,7 @@
             }
           }
           if (cleared > 0) {
+            game.maxClear = Math.max(game.maxClear ?? 0, cleared)
             game.score += cleared * 10
             game.speed = Math.max(85, game.speed - 2 * cleared)
             beep(660)
@@ -359,7 +408,7 @@
           const nc = head.c + dir.c
           const hitsWall = nr < 0 || nr >= ROWS || nc < 0 || nc >= COLS
           const hitsSelf = game.snake.some((s, i) => i < game.snake.length - 1 && s.r === nr && s.c === nc)
-          if (hitsWall || hitsSelf) { endGame(); return }
+          if (hitsWall || hitsSelf) { endGame(hitsSelf ? 'self' : 'wall'); return }
           const ate = game.food !== null && nr === game.food.r && nc === game.food.c
           game.snake.unshift({ r: nr, c: nc })
           if (!ate) game.snake.pop()
@@ -386,8 +435,12 @@
             snake: [], dir: { r: 0, c: -1 }, nextDir: null, food: null,
             score: 0, speed: type === 'snake' ? 150 : 220, bonusEaten: new Set(),
             tset: type === 'tetris' ? new Set() : null, piece: null,
+            maxClear: 0,
           })
           game.best = readBest(bestKeyOf())
+          // 历史最高分快照：E06「新纪录」只认开局前就存在的纪录。
+          game.priorBest = game.best
+          setEggHints([])
           if (type === 'snake') {
             game.snake = [{ r: 3, c: 48 }, { r: 3, c: 49 }, { r: 3, c: 50 }]
             placeFood()
@@ -484,7 +537,8 @@
           : view === 'tokens'
             ? h('div', { className: 'dsh-wb-ov-stats' },
               kv('近一年 Tokens', h('span', null, fmtNum(payload.fresh), h('small', null, 'tok'))),
-              kv('缓存命中', h('span', null, fmtNum(Math.max(0, payload.total - payload.fresh)), h('small', null, 'tok'))))
+              kv('缓存命中', h('span', null, fmtNum(Math.max(0, payload.total - payload.fresh)), h('small', null, 'tok'))),
+              kv('彩蛋', `${eggCollectionInfo().litCount}/${eggCollectionInfo().total} · ${eggCollectionInfo().rating}`))
             : h('div', { className: 'dsh-wb-ov-stats' },
               kv('活跃天数', `${payload.activeDays} 天`),
               kv('连续', `${payload.streak} 天`))
@@ -531,7 +585,7 @@
 
         return h('div', {
           ref: (el) => { cardRef.current = el; if (props.popRef) props.popRef.current = el },
-          className: 'dsh-wb-ov' + (game.active ? ' game' : ''),
+          className: 'dsh-wb-ov' + (game.active ? ' game' : '') + (view === 'eggs' ? ' eggs' : ''),
           tabIndex: 0,
           'aria-label': '新会话概览：Tokens 热力图与像素小游戏',
           onClick: (e) => e.stopPropagation(),
@@ -557,7 +611,8 @@
           h('div', { className: 'dsh-wb-ov-head' },
             h('div', { className: 'dsh-wb-ov-tabs', role: 'group', 'aria-label': '切换会话与 Tokens 热力图' },
               h('button', { type: 'button', className: 'dsh-wb-ov-tab' + (view === 'sessions' ? ' on' : ''), onClick: () => { setView('sessions'); hidePopups() } }, '会话'),
-              h('button', { type: 'button', className: 'dsh-wb-ov-tab' + (view === 'tokens' ? ' on' : ''), onClick: () => { setView('tokens'); hidePopups() } }, 'Tokens')),
+              h('button', { type: 'button', className: 'dsh-wb-ov-tab' + (view === 'tokens' ? ' on' : ''), onClick: () => { setView('tokens'); hidePopups() } }, 'Tokens'),
+              h('button', { type: 'button', className: 'dsh-wb-ov-tab' + (view === 'eggs' ? ' on' : ''), onClick: () => { setView('eggs'); hidePopups() } }, '彩蛋')),
             h('button', { type: 'button', className: 'dsh-wb-ov-close', 'aria-label': '关闭概览', onClick: closeOverview }, CLOSE_SVG)),
           statsBlock,
           h('div', { className: 'dsh-wb-ov-body', ref: bodyRef },
@@ -582,6 +637,7 @@
                   ? h('span', { className: 'dsh-wb-ov-apple', dangerouslySetInnerHTML: { __html: APPLE_SVG } })
                   : null)
               })),
+            view === 'eggs' && !game.active ? h(EggCollectionView) : null,
             game.active ? null : h('div', { className: 'dsh-wb-ov-months' }, months.map((m) => h('span', { key: m.col, style: { gridColumnStart: m.col + 1 } }, MONTH[m.m]))),
             h('div', { className: 'dsh-wb-ov-hint' }, game.type === 'tetris'
               ? '↑↓ 移动 · ← 旋转 · → 加速 · 空格暂停 · Esc 退出'
@@ -611,6 +667,9 @@
             h('div', null,
               h('div', { className: 'dsh-wb-ov-go-title' }, '游戏结束'),
               h('div', { className: 'dsh-wb-ov-go-score' }, `得分 ${game.score} · 最高 ${game.best}`),
+              eggHints.length > 0
+                ? h('div', { className: 'dsh-wb-ov-go-eggs' }, eggHints.map((t, i) => h('div', { key: i, className: 'dsh-wb-ov-go-egg' }, t)))
+                : null,
               h('div', { className: 'dsh-wb-ov-go-actions' },
                 h('button', { type: 'button', className: 'dsh-wb-ov-go-btn primary', onClick: () => startGame(game.type) }, '再来一局'),
                 h('button', { type: 'button', className: 'dsh-wb-ov-go-btn', onClick: exitGame }, '返回热力图')))),
@@ -698,7 +757,12 @@
             'aria-label': '会话用量概览',
             'aria-haspopup': 'dialog',
             'aria-expanded': open,
-            onClick: () => { setOpen(!open) },
+            onClick: () => {
+              const next = !open
+              setOpen(next)
+              // 打开概览算一次「打开事件」：时段彩蛋（E07/E08）与连续打卡（E09）在这里判定。
+              if (next) eggsOnOverviewOpen()
+            },
           }, OV_ICON),
           h('div', { className: 'dsh-wb-ov-layer' + (open ? ' dsh-wb-ov-open' : '') },
             h('div', { className: 'dsh-wb-ov-scrim', onClick: () => { setOpen(false) } }),

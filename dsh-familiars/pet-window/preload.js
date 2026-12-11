@@ -17,6 +17,10 @@ contextBridge.exposeInMainWorld('wbPet', {
   dragEnd: () => ipcRenderer.send('wb-pet:drag-end'),
   reload: () => ipcRenderer.send('wb-pet:reload'),
   quit: () => ipcRenderer.send('wb-pet:quit'),
+  // 彩蛋文字气泡：宠物页轮询宿主 state 拿到 toast 后转发给主进程弹气泡窗。
+  toast: (text) => ipcRenderer.send('wb-pet:toast', text),
+  // 气泡页加载完成后报到：主进程据此补发「创建前就到了」的 toast 命令。
+  ready: () => ipcRenderer.send('wb-pet:ready'),
   onCommand: (callback) => {
     ipcRenderer.on('wb-pet:cmd', (event, action, value) => { callback(action, value) })
   },

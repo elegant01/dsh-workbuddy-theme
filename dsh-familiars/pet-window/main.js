@@ -251,6 +251,32 @@ ipcMain.on('wb-pet:scale', (event, value) => { applyScale(value) })
 ipcMain.on('wb-pet:toggle-bubble', () => { showBubble() })
 ipcMain.on('wb-pet:close-bubble', () => { hideBubble() })
 
+/* 彩蛋文字气泡：复用气泡窗口，渲染页收到 'toast' 命令后画纯文本卡并 4 秒自收。
+   气泡窗还没创建时先记下内容，等渲染页 wb-pet:ready 报到后补发，避免命令丢失。 */
+let pendingToastText = null
+ipcMain.on('wb-pet:toast', (event, text) => {
+  if (!petWin || petWin.isDestroyed()) return
+  const value = String(text ?? '').trim().slice(0, 32)
+  if (value === '') return
+  pendingToastText = value
+  if (bubbleWin && !bubbleWin.isDestroyed()) {
+    const pending = pendingToastText
+    pendingToastText = null
+    showBubble()
+    bubbleWin.webContents.send('wb-pet:cmd', 'toast', pending)
+    return
+  }
+  showBubble()
+})
+ipcMain.on('wb-pet:ready', () => {
+  if (pendingToastText === null) return
+  if (!bubbleWin || bubbleWin.isDestroyed()) return
+  const pending = pendingToastText
+  pendingToastText = null
+  bubbleOpen = true
+  bubbleWin.webContents.send('wb-pet:cmd', 'toast', pending)
+})
+
 // 气泡页量出真实高度再报过来；首次先摆位再显示，避免先显示一个空窗。
 // 气泡不抢焦点（showInactive），失焦也不收——它是贴着宠物的常驻提示。
 ipcMain.on('wb-pet:bubble-size', (event, height) => {

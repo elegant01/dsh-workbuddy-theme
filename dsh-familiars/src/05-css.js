@@ -1110,4 +1110,260 @@ html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch { display: block; 
   color: var(--dsw-alias-label-secondary);
   font-variant-numeric: tabular-nums;
 }
+
+/* ---------------- 彩蛋系统 ---------------- */
+
+/* 应用内提示（桌宠窗未开时的气泡降级）：右下角小卡，4 秒自收。 */
+.dsh-wb-egg-toast {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 9999;
+  max-width: 260px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--dsw-alias-bg-layer-1, #fff);
+  border: 1px solid var(--dsw-alias-border-secondary, rgba(15, 23, 42, .1));
+  box-shadow: 0 6px 16px rgba(15, 23, 42, .18);
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-primary);
+  animation: dsh-wb-egg-toast-in .18s ease-out;
+}
+.dsh-wb-egg-toast.out {
+  animation: dsh-wb-egg-toast-out .35s ease-in forwards;
+}
+@keyframes dsh-wb-egg-toast-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes dsh-wb-egg-toast-out {
+  to { opacity: 0; transform: translateY(6px); }
+}
+
+/* 立牌旁文本（今日运势 / 动作降级提示）：贴在立牌左侧，4 秒由 JS 摘除。 */
+.dsh-wb-perch-note {
+  position: absolute;
+  right: 82px;
+  top: 50%;
+  transform: translateY(-50%);
+  max-width: 190px;
+  padding: 4px 9px;
+  border-radius: 9px;
+  background: var(--dsw-alias-bg-layer-1, #fff);
+  border: 1px solid var(--dsw-alias-border-secondary, rgba(15, 23, 42, .1));
+  box-shadow: 0 4px 10px rgba(15, 23, 42, .14);
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--dsw-alias-label-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  z-index: 6;
+}
+
+/* 游戏结束浮层里的彩蛋行。 */
+.dsh-wb-ov-go-eggs {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+}
+.dsh-wb-ov-go-egg {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--wb-control-on, #2fbf71);
+}
+
+/* 收集册：彩蛋页隐藏热力图家族，面板顶满 body。 */
+.dsh-wb-ov.eggs .dsh-wb-ov-stats,
+.dsh-wb-ov.eggs .dsh-wb-ov-hm,
+.dsh-wb-ov.eggs .dsh-wb-ov-months,
+.dsh-wb-ov.eggs .dsh-wb-ov-hint {
+  display: none;
+}
+.dsh-wb-ov.eggs .dsh-wb-ov-body {
+  margin-top: 10px;
+  height: 200px;
+}
+.dsh-wb-ov-eggs {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  height: 100%;
+}
+.dsh-wb-ov-eggs-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  font-size: 12px;
+  color: var(--dsw-alias-label-secondary);
+}
+.dsh-wb-ov-eggs-count {
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary);
+}
+.dsh-wb-ov-eggs-rating {
+  flex: none;
+  padding: 1px 7px;
+  border-radius: 7px;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--wb-control-on, #2fbf71);
+  background: color-mix(in srgb, var(--wb-control-on, #2fbf71) 12%, transparent);
+}
+.dsh-wb-ov-eggs-bar {
+  flex: 1;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--dsw-alias-fill-secondary, rgba(15, 23, 42, .12));
+  overflow: hidden;
+}
+.dsh-wb-ov-eggs-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--wb-control-on, #2fbf71);
+  transition: width .3s ease-out;
+}
+.dsh-wb-ov-eggs-grid {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  grid-auto-rows: minmax(44px, auto);
+  gap: 6px;
+}
+.dsh-wb-ov-egg {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 1px;
+  padding: 4px 6px;
+  border-radius: 9px;
+  border: 1px dashed var(--dsw-alias-border-secondary, rgba(15, 23, 42, .16));
+  color: var(--dsw-alias-label-tertiary);
+  text-align: center;
+}
+.dsh-wb-ov-egg.lit {
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--wb-control-on, #2fbf71) 45%, transparent);
+  background: color-mix(in srgb, var(--wb-control-on, #2fbf71) 8%, var(--dsw-alias-bg-layer-1, #fff));
+  color: var(--dsw-alias-label-primary);
+}
+.dsh-wb-ov-egg.e12.lit {
+  border-color: color-mix(in srgb, var(--wb-control-on, #2fbf71) 80%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--wb-control-on, #2fbf71) 18%, transparent);
+}
+.dsh-wb-ov-egg-name {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+}
+.dsh-wb-ov-egg-date,
+.dsh-wb-ov-egg-sub {
+  font-size: 10px;
+  line-height: 14px;
+  color: var(--dsw-alias-label-tertiary);
+}
+.dsh-wb-ov-egg-badge {
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 13px;
+  padding: 0 5px;
+  border-radius: 6px;
+  color: #fff;
+  background: var(--wb-control-on, #2fbf71);
+}
+.dsh-wb-ov-eggs-foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.dsh-wb-ov-eggs-reset {
+  padding: 3px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--dsw-alias-border-secondary, rgba(15, 23, 42, .14));
+  background: transparent;
+  font-size: 11px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-secondary);
+  cursor: pointer;
+}
+.dsh-wb-ov-eggs-reset.confirm {
+  color: #d92d20;
+  border-color: color-mix(in srgb, #d92d20 50%, transparent);
+}
+
+/* 立牌身份牌：挂在立牌正下方，小签可展开成数据卡（纯展示）。 */
+.dsh-wb-perch-id {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  z-index: 6;
+}
+.dsh-wb-perch-idtag {
+  max-width: 120px;
+  padding: 2px 8px;
+  border-radius: 8px;
+  background: var(--dsw-alias-bg-layer-1, #fff);
+  border: 1px solid var(--dsw-alias-border-secondary, rgba(15, 23, 42, .1));
+  box-shadow: 0 2px 6px rgba(15, 23, 42, .1);
+  font-size: 10px;
+  line-height: 15px;
+  color: var(--dsw-alias-label-secondary);
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dsh-wb-perch-idtag:hover {
+  color: var(--dsw-alias-label-primary);
+  border-color: color-mix(in srgb, var(--wb-control-on, #2fbf71) 45%, transparent);
+}
+.dsh-wb-perch-idcard {
+  margin-top: 6px;
+  width: 172px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--dsw-alias-bg-layer-1, #fff);
+  border: 1px solid var(--dsw-alias-border-secondary, rgba(15, 23, 42, .1));
+  box-shadow: 0 6px 16px rgba(15, 23, 42, .16);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  animation: dsh-wb-egg-toast-in .15s ease-out;
+}
+.dsh-wb-perch-idrow {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 11px;
+  line-height: 16px;
+}
+.dsh-wb-perch-idrow > span:first-child {
+  flex: none;
+  color: var(--dsw-alias-label-tertiary);
+}
+.dsh-wb-perch-idrow > span:last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: right;
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary);
+}
 `
