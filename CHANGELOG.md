@@ -3,6 +3,31 @@
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 本插件只做视觉，不以破坏性方式改变结构，因此主版本号的变化只代表「选择器策略或视觉规范的整体换代」。
 
+## 2.3.1 — 2026-12-13
+
+适配 DSH 0.3.0-rc.1：CSS Modules 类名从「_名_哈希」后缀式翻为「哈希_名」前缀式。
+
+### 修复
+
+- **终端/命令输出块**：块根、banner、输出区、prompt、cwd、command、展开钮、
+  复制钮的皮肤在 0.3.0 下全部失配。改为双锚点——新版用宿主新增的稳定属性
+  `data-terminal` / `data-terminal-banner` / `data-terminal-output` /
+  `data-terminal-prompt` 定位，旧版（0.2.2-rc.5 及以前）保留 `_xxx_15hvo`
+  子串；复制成功的「已复制」文字反馈 JS 同步兼容两种结构。
+- **菜单材质子层**：`[data-menu-material] > [class*="_material_"]` 子串失效，
+  改为 `_material`（新旧两代类名都命中），输入浮层/右键菜单恢复实白无磨砂。
+- **Markdown 正文**：`_markdown_` 前缀失配导致正文排版整体回退宿主样式，
+  改为 `_markdown`；菜单分组标题、toast 白卡与动作链接同步改为
+  `_heading` / `_toast` 子串（toast 显式排除 `toastError` / `toastSuccess`
+  语义色子元素，避免误染）。
+
+### 验证
+
+- 对 0.3.0-rc.1 安装包内 app.asar 逐项核对：槽位、宿主服务
+  （theme/slots/llm/webServer/pluginManager）、99 个图标字形、全部 data-*
+  锚点均在；失配项仅上述类名哈希族，已全部修复。
+- 无头 Chrome 双结构断言 18/18 通过（0.3.0 新类名 + 0.2.2 旧类名各跑一遍）。
+
 ## 2.3.0 — 2026-12-11
 
 「坤坤运球」小部件与独立开关。

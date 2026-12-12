@@ -2,7 +2,7 @@
       const timers = new WeakMap()
       const onClick = (event) => {
         const target = event.target instanceof Element ? event.target : null
-        const btn = target?.closest('[class*="_copyButton_15hvo"]')
+        const btn = target?.closest('[class*="_copyButton_15hvo"], [data-terminal] [data-terminal-banner] [class*="_copyButton"]')
         if (!btn) return
         setTimeout(() => {
           btn.classList.add('dsh-wb-copied')

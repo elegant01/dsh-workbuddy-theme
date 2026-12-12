@@ -859,7 +859,7 @@ window.__ModuleLoader__.load({
 [data-dsh-wb][data-dsh-wb-density="roomy"] { --wb-fs-body: 15px; --wb-lh-body: 23px; }
 
 /* ============ 1. 对话区正文 ============ */
-[class*="_markdown_"] { letter-spacing: 0.1px; }
+[class*="_markdown"] { letter-spacing: 0.1px; }
 
 /* 用户消息气泡：data-message-bubble 由 UserMessageBubble 发布（稳定属性），
    ._bubble_1sgyj_1 是全局样式类名，仅作兜底。
@@ -960,30 +960,30 @@ window.__ModuleLoader__.load({
 }
 
 /* ============ 5. 代码块 ============ */
-[data-dsh-wb] [class*="_markdown_"] pre { border-radius: 8px; }
+[data-dsh-wb] [class*="_markdown"] pre { border-radius: 8px; }
 
 /* ============ 6. 正文排版 ============ */
 /* WorkBuddy 正文行高 22px（DSH 是 24px），段间距 12px（DSH 16px），
    整体更紧凑。用 --dsh-content-font-delta 联动设置里的字号调节。 */
-[data-dsh-wb] [class*="_markdown_"] {
+[data-dsh-wb] [class*="_markdown"] {
   letter-spacing: 0;
   font-size: var(--wb-fs-body);
   line-height: var(--wb-lh-body);
 }
-[data-dsh-wb] [class*="_markdown_"] p {
+[data-dsh-wb] [class*="_markdown"] p {
   margin: 12px 0;
 }
-[data-dsh-wb] [class*="_markdown_"] :where(h1, h2, h3) {
+[data-dsh-wb] [class*="_markdown"] :where(h1, h2, h3) {
   margin: 24px 0 12px;
 }
-[data-dsh-wb] [class*="_markdown_"] :where(h4, h5, h6) {
+[data-dsh-wb] [class*="_markdown"] :where(h4, h5, h6) {
   margin: 16px 0 8px;
 }
 
 /* ============ 7. 行内代码 ============
    DSH 默认是「。5px 边框 + 浅底方块」，WorkBuddy 是无边框、只靠底色区分，
    圆角 4px。去掉边框让它更像文字而不是控件。 */
-[data-dsh-wb] [class*="_markdown_"] :not(pre) > code {
+[data-dsh-wb] [class*="_markdown"] :not(pre) > code {
   border: 0;
   border-radius: 4px;
   padding: 1px 5px;
@@ -1041,7 +1041,7 @@ html[data-dsh-wb-codehl="on"]:has(body[data-ds-dark-theme]) {
   --shiki-token-punctuation: var(--dsw-alias-label-primary);
   --shiki-token-link: #79c0ff;
 }
-html[data-dsh-wb-codehl="on"] [class*="_markdown_"] pre span[style*="--shiki-token-comment"] {
+html[data-dsh-wb-codehl="on"] [class*="_markdown"] pre span[style*="--shiki-token-comment"] {
   font-style: italic;
 }
 
@@ -1095,14 +1095,14 @@ html[data-dsh-wb-motion="on"] :is([data-tool][data-state="running"], [data-tool]
 
 /* ============ 9. 引用块 ============
    WorkBuddy 用 3px 品牌色淡线（不是灰），文字降一档。 */
-[data-dsh-wb] [class*="_markdown_"] blockquote {
+[data-dsh-wb] [class*="_markdown"] blockquote {
   border-left: 3px solid var(--dsw-static-neutral-bluish-200);
   padding: 2px 0 2px 14px;
   margin: 16px 0;
   color: var(--dsw-alias-label-secondary);
 }
-[data-dsh-wb] [class*="_markdown_"] blockquote p:first-child { margin-top: 0; }
-[data-dsh-wb] [class*="_markdown_"] blockquote p:last-child { margin-bottom: 0; }
+[data-dsh-wb] [class*="_markdown"] blockquote p:first-child { margin-top: 0; }
+[data-dsh-wb] [class*="_markdown"] blockquote p:last-child { margin-bottom: 0; }
 
 /* ============ 10. 表格 ============
    DSH 默认无外框。WorkBuddy 是「圆角外框 + 表头淡底 + 行分隔线」。
@@ -1141,11 +1141,11 @@ html[data-dsh-wb-motion="on"] :is([data-tool][data-state="running"], [data-tool]
 
 /* ============ 11. 列表 ============
    WorkBuddy 项目符号是中性灰小圆点，行间距 6px。 */
-[data-dsh-wb] [class*="_markdown_"] :where(ul, ol) { margin: 12px 0; padding-left: 20px; }
-[data-dsh-wb] [class*="_markdown_"] li::marker { color: var(--dsw-alias-label-tertiary); }
+[data-dsh-wb] [class*="_markdown"] :where(ul, ol) { margin: 12px 0; padding-left: 20px; }
+[data-dsh-wb] [class*="_markdown"] li::marker { color: var(--dsw-alias-label-tertiary); }
 
 /* ============ 12. 分隔线 ============ */
-[data-dsh-wb] [class*="_markdown_"] hr {
+[data-dsh-wb] [class*="_markdown"] hr {
   margin: 24px 0;
   height: 1px;
   background: var(--dsw-alias-border-l2);
@@ -1181,11 +1181,11 @@ html[data-dsh-wb-motion="on"] :is([data-tool][data-state="running"], [data-tool]
 
 /* ============ 16. 链接 ============
    WorkBuddy 链接是品牌深绿 #009273，无下划线，悬停才加虚线。 */
-[data-dsh-wb] [class*="_markdown_"] a {
+[data-dsh-wb] [class*="_markdown"] a {
   color: var(--dsw-alias-link);
   text-decoration: none;
 }
-[data-dsh-wb] [class*="_markdown_"] a:hover {
+[data-dsh-wb] [class*="_markdown"] a:hover {
   text-decoration: underline dotted;
   text-underline-offset: 3px;
 }
@@ -1526,14 +1526,14 @@ html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [role="menu"] [rol
   background: rgba(0, 194, 154, .10);
 }
 /* 分组标题（模型菜单的 sticky heading）去宿主灰底。 */
-html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [role="menu"] [class*="_heading_"] {
+html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [role="menu"] [class*="_heading"] {
   background: transparent;
 }
 html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [role="menu"] [role="separator"] {
   background: rgba(0, 0, 0, .06);
 }
 /* toast 白卡：容器换底换字，动作链接换品牌绿；语义图标色沿用宿主（琥珀/成功绿）。 */
-html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [class*="_toast_"] {
+html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [class*="_toast"]:not([class*="_toastError"]):not([class*="_toastSuccess"]) {
   background: #ffffff;
   color: rgba(0, 0, 0, .92);
   border-radius: 12px;
@@ -1541,7 +1541,7 @@ html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [class*="_toast_"]
   padding: 11px 14px;
   font-size: 13.5px;
 }
-html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [class*="_toast_"] [class*="_action_"] {
+html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [class*="_toast"]:not([class*="_toastError"]):not([class*="_toastSuccess"]) [class*="_action"] {
   color: #00c29a;
 }
 
@@ -1579,7 +1579,7 @@ html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [data-shortcut-mod
    宿主材质是「70% 白 + 磨砂」，WorkBuddy 是实白；落点用 data-menu-material
    （宿主发布的稳定属性），子层类名 _material_* 做兜底。外壳圆角/软影同样
    挂这个属性，覆盖没有 role=menu 的 @ 菜单与命令面板。 */
-html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [data-menu-material] > [class*="_material_"] {
+html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [data-menu-material] > [class*="_material"] {
   background: #ffffff;
   backdrop-filter: none;
 }
@@ -1613,35 +1613,46 @@ html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [class*="Zf6DNq_ca
   box-shadow: 0 10px 30px rgba(0, 0, 0, .10);
 }
 
-/* 终端/命令输出块（_block_15hvo_*）：底色和圆角本来就与代码块同令牌，
+/* 终端/命令输出块：底色和圆角本来就与代码块同令牌，
    缺的是头部节奏、字号和复制钮样式。四处对齐代码块：
    ① 头部与 banner 同底、上下 8px；② 输出 12.5/20（行高变量同步，
    runState 定位跟着走）；③ 复制钮从常驻文字变 24px 图标圆钮，
    复制成功后由 JS 挂 .dsh-wb-copied 短暂恢复「已复制」文字反馈；
-   ④ 底部「展开全部」居中、12px。错误状态色沿用宿主语义红。 */
-html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [class*="_block_15hvo"] {
+   ④ 底部「展开全部」居中、12px。错误状态色沿用宿主语义红。
+   锚点跨版本：0.2.2-rc.5 用「_名_哈希」后缀类名，0.3.0 起互换为
+   「哈希_名」前缀（YktDMq_block），同时新增 data-terminal* 稳定属性；
+   两代选择器并列，宿主再换哈希也只需补一侧。 */
+html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [class*="_block_15hvo"],
+html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [data-terminal][class*="_block"] {
   --dsl-terminal-line-height: 20px;
 }
-html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [class*="_header_15hvo"] {
+html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [class*="_header_15hvo"],
+html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [data-terminal] [data-terminal-banner] {
   padding-top: 8px;
   padding-bottom: 8px;
   background: var(--dsw-alias-markdown-code-block-banner);
 }
 html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [class*="_output_15hvo"],
-html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [class*="_prompt_15hvo"] {
+html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [data-terminal] [data-terminal-output],
+html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [class*="_prompt_15hvo"],
+html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [data-terminal-banner] > [class*="_prompt"] {
   font-size: 12.5px;
 }
-html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [class*="_cwd_15hvo"] {
+html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [class*="_cwd_15hvo"],
+html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [data-terminal] [data-terminal-prompt] {
   font-size: 12px;
 }
-html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [class*="_command_15hvo"] {
+html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [class*="_command_15hvo"],
+html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [data-terminal] [data-terminal-banner] [class*="_command"] {
   font-weight: 500;
 }
-html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [class*="_expand_15hvo"] {
+html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [class*="_expand_15hvo"],
+html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [data-terminal] [class*="_expand"] {
   text-align: center;
   font-size: 12px;
 }
-html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [class*="_copyButton_15hvo"] {
+html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [class*="_copyButton_15hvo"],
+html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [data-terminal] [data-terminal-banner] [class*="_copyButton"] {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1658,7 +1669,8 @@ html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [class*="_copyButt
   white-space: nowrap;
   overflow: hidden;
 }
-html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [class*="_copyButton_15hvo"]::before {
+html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [class*="_copyButton_15hvo"]::before,
+html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [data-terminal] [data-terminal-banner] [class*="_copyButton"]::before {
   content: "";
   flex: none;
   width: 14px;
@@ -1667,20 +1679,23 @@ html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [class*="_copyButt
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.4'%3E%3Crect x='5.5' y='5.5' width='8' height='8' rx='1.5'/%3E%3Cpath d='M10.5 3.5v-1a1 1 0 0 0-1-1h-7a1 1 0 0 0-1 1v7a1 1 0 0 0 1 1h1'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 @media (hover: hover) {
-  html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [class*="_copyButton_15hvo"]:hover {
+  html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [class*="_copyButton_15hvo"]:hover,
+  html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [data-terminal] [data-terminal-banner] [class*="_copyButton"]:hover {
     background: rgba(0, 0, 0, .05);
     color: var(--dsw-alias-label-secondary);
   }
 }
 /* 复制成功：宿主把文字切成「已复制」，这里把按钮展开成 图标+文字。 */
-html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [class*="_copyButton_15hvo"].dsh-wb-copied {
+html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [class*="_copyButton_15hvo"].dsh-wb-copied,
+html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [data-terminal] [data-terminal-banner] [class*="_copyButton"].dsh-wb-copied {
   width: auto;
   padding: 0 7px;
   font-size: 12px;
   line-height: 20px;
   color: var(--dsw-alias-label-secondary);
 }
-html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [class*="_copyButton_15hvo"].dsh-wb-copied::before {
+html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [class*="_copyButton_15hvo"].dsh-wb-copied::before,
+html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [data-terminal] [data-terminal-banner] [class*="_copyButton"].dsh-wb-copied::before {
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.8'%3E%3Cpath d='M3 8.5l3.3 3.3L13 5'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 
@@ -3173,7 +3188,7 @@ html[data-dsh-wb-kun-gif="on"] [data-streaming] > div > *:last-child::after {
       const timers = new WeakMap()
       const onClick = (event) => {
         const target = event.target instanceof Element ? event.target : null
-        const btn = target?.closest('[class*="_copyButton_15hvo"]')
+        const btn = target?.closest('[class*="_copyButton_15hvo"], [data-terminal] [data-terminal-banner] [class*="_copyButton"]')
         if (!btn) return
         setTimeout(() => {
           btn.classList.add('dsh-wb-copied')
