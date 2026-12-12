@@ -3,6 +3,16 @@
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 本插件只做视觉，不以破坏性方式改变结构，因此主版本号的变化只代表「选择器策略或视觉规范的整体换代」。
 
+## 2.3.2 — 2026-12-13
+
+安装包减重：解包体积从 5.3 MB 降到约 0.7 MB。
+
+### 变更
+
+- `package.json` 的 `files` 从整个 `docs` 目录收窄为 `docs/screenshots`。
+  `docs/mockups` 下的 31 个开发期 A/B 稿与调试 dump（约 4.4 MB）不再随包发布，
+  运行时本就不依赖它们；仅保留 README 引用的 `docs/screenshots/theme.png`。
+
 ## 2.3.1 — 2026-12-13
 
 适配 DSH 0.3.0-rc.1：CSS Modules 类名从「_名_哈希」后缀式翻为「哈希_名」前缀式。
