@@ -1,6 +1,6 @@
 {
   "name": "dsh-familiars",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Buddy 陪伴精灵 for DSH Web GUI — 会话内搜索、概览卡、每轮用量标签、增强提示词、小游戏、宠物立牌与透明桌宠窗，可独立安装",
   "keywords": [
     "dsh",

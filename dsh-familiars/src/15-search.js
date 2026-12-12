@@ -47,7 +47,7 @@
         return el.getClientRects().length > 0
       }
       function hasMessages(el) {
-        return el.querySelector('[data-message-bubble],[class*="_markdown_"]') !== null
+        return el.querySelector('[data-message-bubble],[class*="_markdown"]') !== null
       }
       function scopeForSearch() {
         const list = document.querySelectorAll('[data-conversation-scroll]')
