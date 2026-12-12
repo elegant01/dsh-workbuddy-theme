@@ -2,6 +2,22 @@
 
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## 0.2.1 — 2026-12-13
+
+适配 DSH 0.3.0-rc.1。
+
+### 修复
+
+- **会话内搜索的消息容器探测**：兜底选择器 `[class*="_markdown_"]` 在 0.3.0
+  失配（CSS Modules 哈希从前缀后缀互换），改为 `_markdown`，新旧两代宿主
+  都命中。主判定 `[data-message-bubble]` 不受影响，此前表现为兜底分支失效。
+
+### 验证
+
+- 对 0.3.0-rc.1 app.asar 逐项核对：全部槽位、`setDraft` / `notify` /
+  `llm.prepareCall` / `webServer.register` / `connection.authenticatedUrl`
+  契约、`tokenUsage` 字段、全部 data-* 与哈希类锚点均在；唯一失配项已修。
+
 ## 0.2.0 — 2026-12-11
 
 彩蛋系统、宠物身份牌与搜索性能批次。
