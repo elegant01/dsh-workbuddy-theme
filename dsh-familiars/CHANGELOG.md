@@ -2,6 +2,31 @@
 
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## 0.3.0 — 2026-12-13
+
+接入 DSH 0.3.0 新增的会话面板与消息/划词扩展点，全部带独立开关。
+
+### 新增
+
+- **会话面板「Buddy」分节**：`conversation.session.panel.section`（order 150）
+  列出宠物、贪吃蛇/方块最高分、彩蛋收集与连续打卡；标题右侧
+  `section.actions` 显示彩蛋进度。旧宿主无面板时静默不出现。
+- **完成提醒**：订阅 `ctx.uiSession.sessionStatus`，别的会话跑完/出错时
+  桌宠冒气泡（宠物窗未开降级为应用内提示，15 秒节流）；正在看的会话不打扰。
+- **划词搜索**：`conversation.chat.selection-actions` 增加「搜这段」，
+  带着选中文字打开会话内搜索（搜索浮层支持初词）。
+- **消息改写**：`conversation.chat.user-actions` 增加「改写」，把这条用户消息
+  放回输入框并走增强提示词链路；改写进行中通过 `sessionPanelActivities`
+  上报到 running 岛。
+- **设置页**：Buddy 分组新增 4 个开关（会话面板分节 / 完成提醒 / 划词搜索 /
+  消息改写），互不影响。
+
+### 验证
+
+- 0.3.0-rc.1 的 slot 目录（150 条）与 `sessionPanelActivities`、
+  `uiSession.sessionStatus` 契约逐项核对；桩 slots/React 冒烟下 `apply()`
+  跑通，5 个新组件全部无错渲染，活动 `observe` 返回正常。
+
 ## 0.2.1 — 2026-12-13
 
 适配 DSH 0.3.0-rc.1。

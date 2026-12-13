@@ -1443,6 +1443,53 @@ html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch { display: block; 
   font-weight: 600;
   color: var(--dsw-alias-label-primary);
 }
+
+/* ============ 0.3.0 新扩展点 ============ */
+/* 用户消息操作行里的「改写」：跟宿主 icon 动作同排，做成小文字按钮。 */
+.dsh-wb-ua {
+  flex: none;
+  height: 20px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 11px;
+  line-height: 20px;
+  cursor: pointer;
+}
+.dsh-wb-ua:hover {
+  background: rgba(0, 0, 0, .05);
+  color: var(--dsw-alias-label-secondary);
+}
+html:has(body[data-ds-dark-theme]) .dsh-wb-ua:hover {
+  background: rgba(255, 255, 255, .08);
+}
+/* 划词浮条里的「搜这段」：与「引用」按钮同排版，用品牌色描出附加动作。 */
+.dsh-wb-selaction {
+  border: 0;
+  border-radius: 7px;
+  padding: 4px 9px;
+  background: transparent;
+  color: var(--wb-control-on, var(--wb-pets-fallback-control-on));
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 18px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.dsh-wb-selaction:hover {
+  background: rgba(0, 194, 154, .10);
+}
+/* 「Buddy」分节行：宿主负责 28px 行高与三栏对齐，这里只补图标墨色。 */
+.dsh-wb-panel-buddy-row [data-row-part="icon"] {
+  color: var(--wb-control-on, var(--wb-pets-fallback-control-on));
+}
+.dsh-wb-panel-buddy-count {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--dsw-alias-label-tertiary);
+}
 `
 
     /** 每轮底部模型标签：默认开。数据取宿主 turn-tail 的 routes（provider/model），
@@ -2054,15 +2101,31 @@ html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch { display: block; 
         })
       }
 
-      function open() {
+      /** 打开浮层。initialQuery 用于「搜这段」：带初词打开并立即高亮。 */
+      function open(initialQuery) {
         if (retired) return
-        if (isOpen) { input.select(); return }
+        const preset = typeof initialQuery === 'string' ? initialQuery : ''
+        if (isOpen) {
+          if (preset !== '') {
+            input.value = preset
+            index = -1
+            run(true)
+          } else {
+            input.select()
+          }
+          return
+        }
         ensureDom()
+        if (preset !== '') input.value = preset
         positionBar()
         isOpen = true
         root.hidden = false
         input.focus()
-        input.select()
+        if (preset !== '') {
+          index = -1
+        } else {
+          input.select()
+        }
         startWatch()
         if (input.value.trim() !== '') run(true)
       }
@@ -2272,6 +2335,10 @@ html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch { display: block; 
         const [enhanceOn, setEnhanceOn] = React.useState(enhanceEnabled)
         const [enhanceModel, setEnhanceModelState] = React.useState(enhanceModelChoice)
         const [enhanceStyle, setEnhanceStyleState] = React.useState(enhanceStyleChoice)
+        const [buddyPanel, setBuddyPanelState] = React.useState(buddyPanelEnabled)
+        const [buddyNotify, setBuddyNotifyState] = React.useState(buddyNotifyEnabled)
+        const [buddySelect, setBuddySelectState] = React.useState(buddySelectEnabled)
+        const [buddyUA, setBuddyUAState] = React.useState(buddyUserActionEnabled)
         const [catalog, setCatalog] = React.useState(null)
         const [pets, setPets] = React.useState([])
         const [petOn, setPetOn] = React.useState(petEnabled)
@@ -2460,6 +2527,58 @@ html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch { display: block; 
                 const next = id === 'default' ? '' : id
                 writeEnhanceStyle(next)
                 setEnhanceStyleState(next)
+              },
+            }),
+          }),
+          h(Row, {
+            label: '会话面板分节',
+            desc: 'DSH 0.3.0 会话头部右侧的「会话面板」里加一节 Buddy：宠物、贪吃蛇/方块最高分、彩蛋收集、连续打卡；标题右侧显示彩蛋进度。旧版 DSH 没有这个面板，开关保留但不出现。',
+            control: h(Segmented, {
+              value: buddyPanel ? 'on' : 'off',
+              options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
+              onChange: (id) => {
+                const next = id === 'on'
+                writeBuddyPanel(next)
+                setBuddyPanelState(next)
+              },
+            }),
+          }),
+          h(Row, {
+            label: '会话完成提醒',
+            desc: '别的会话跑完或出错时，让桌宠冒一句气泡（宠物窗没开就用应用内小提示）；正在看的会话不打扰，15 秒内最多一次。',
+            control: h(Segmented, {
+              value: buddyNotify ? 'on' : 'off',
+              options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
+              onChange: (id) => {
+                const next = id === 'on'
+                writeBuddyNotify(next)
+                setBuddyNotifyState(next)
+              },
+            }),
+          }),
+          h(Row, {
+            label: '划词搜索',
+            desc: '选中对话文字时，划词浮条里「引用」后面多一个「搜这段」，点一下带着选区打开会话内搜索。',
+            control: h(Segmented, {
+              value: buddySelect ? 'on' : 'off',
+              options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
+              onChange: (id) => {
+                const next = id === 'on'
+                writeBuddySelect(next)
+                setBuddySelectState(next)
+              },
+            }),
+          }),
+          h(Row, {
+            label: '消息改写',
+            desc: '每条用户消息的操作行里加「改写」：把这条原文放回输入框，再用增强提示词同款链路润色一遍（每次消耗所选模型额度）。',
+            control: h(Segmented, {
+              value: buddyUA ? 'on' : 'off',
+              options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
+              onChange: (id) => {
+                const next = id === 'on'
+                writeBuddyUserAction(next)
+                setBuddyUAState(next)
               },
             }),
           }),
@@ -3483,6 +3602,7 @@ html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch { display: block; 
           abortRef.current = controller
           setEnhancing(true)
           setError(null)
+          buddyEnhanceBegin(props.sessionId, '增强提示词中…')
           fetch(ENHANCE_API + '/run', {
             method: 'POST',
             headers: { 'content-type': 'application/json', 'x-dsh-workbuddy': 'dsh' },
@@ -3513,6 +3633,7 @@ html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch { display: block; 
               notifyEnhanceError(props.sessionId, '增强失败：' + message)
             })
             .finally(() => {
+              buddyEnhanceEnd(props.sessionId)
               if (abortRef.current === controller) abortRef.current = null
               setEnhancing(false)
             })
@@ -4542,6 +4663,321 @@ html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch { display: block; 
         document.removeEventListener('click', onSend, true)
       }
     }
+    /* ---------------- 0.3.0 新扩展点：会话面板 / 完成提醒 / 划词 / 消息改写 ----------------
+       全部按宿主 0.3.0 的 Slot 与 Remote 契约挂载：
+         · conversation.session.panel.section      —— 右栏会话面板的「Buddy」分节
+         · conversation.session.panel.section.actions —— 分节标题右侧的彩蛋进度
+         · conversation.chat.selection-actions      —— 划词浮条里的「搜这段」
+         · conversation.chat.user-actions           —— 用户消息操作行里的「改写」
+         · ctx.sessionPanelActivities              —— 改写进行中上报到 running 岛
+         · ctx.uiSession.sessionStatus             —— 别的会话跑完/出错时桌宠播报
+       旧宿主上没有这些声明，slots.inject / ctx.inject 不会回调，自然降级；
+       每项一个独立开关，默认开。 */
+
+    const BUDDY_PANEL_KEY = 'dsh-familiars:panel-section'
+    const BUDDY_NOTIFY_KEY = 'dsh-familiars:pet-notify'
+    const BUDDY_SELECT_KEY = 'dsh-familiars:selection-action'
+    const BUDDY_UA_KEY = 'dsh-familiars:user-action'
+    const buddyGateListeners = new Set()
+
+    function buddySwitch(key) {
+      try { return localStorage.getItem(key) !== '0' } catch { return true }
+    }
+    function buddyWrite(key, on) {
+      try {
+        if (on) localStorage.removeItem(key)
+        else localStorage.setItem(key, '0')
+      } catch { /* 隐私模式写不了，忽略 */ }
+      for (const fn of buddyGateListeners) {
+        try { fn() } catch { /* 单个订阅方出错不影响其他 */ }
+      }
+    }
+    function buddyPanelEnabled() { return buddySwitch(BUDDY_PANEL_KEY) }
+    function buddyNotifyEnabled() { return buddySwitch(BUDDY_NOTIFY_KEY) }
+    function buddySelectEnabled() { return buddySwitch(BUDDY_SELECT_KEY) }
+    function buddyUserActionEnabled() { return buddySwitch(BUDDY_UA_KEY) }
+    function writeBuddyPanel(on) { buddyWrite(BUDDY_PANEL_KEY, on) }
+    function writeBuddyNotify(on) { buddyWrite(BUDDY_NOTIFY_KEY, on) }
+    function writeBuddySelect(on) { buddyWrite(BUDDY_SELECT_KEY, on) }
+    function writeBuddyUserAction(on) { buddyWrite(BUDDY_UA_KEY, on) }
+
+    /** 面板行图标：16px 线性小 glyph，跟随行墨色。 */
+    function buddyGlyph(name) {
+      const common = { xmlns: 'http://www.w3.org/2000/svg', width: 16, height: 16, viewBox: '0 0 16 16', fill: 'none', stroke: 'currentColor', strokeWidth: 1.3, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true' }
+      const path = (d) => ({ d })
+      const map = {
+        pet: [path('M5 7.5c0-1.8 1.3-3 3-3s3 1.2 3 3v3.2c0 .7-.6 1.3-1.3 1.3h-3.4c-.7 0-1.3-.6-1.3-1.3z'), path('M3.4 4.6c.5-.7 1.3-.6 1.7.1l.5 1M12.6 4.6c-.5-.7-1.3-.6-1.7.1l-.5 1')],
+        snake: [path('M3 11.5h7.5a2 2 0 0 0 0-4H6a2 2 0 0 1 0-4h5'), path('M3 11.5l1.6-1.4M3 11.5l1.6 1.4')],
+        block: [path('M3 3h4v4H3zM9 3h4v4H9zM3 9h4v4H3zM9 9h4v4H9z')],
+        egg: [path('M8 2.2c2.4 0 4.2 3 4.2 5.9 0 2.4-1.9 4.7-4.2 4.7S3.8 10.5 3.8 8.1C3.8 5.2 5.6 2.2 8 2.2z'), path('M6.6 6.4c.5-.6 1-.9 1.6-1')],
+        streak: [path('M8.5 2.5c.4 1.6-.6 2.3-1.4 3.3-.7.9-.9 2 .1 2.9-.5-1.6.6-2.2 1.3-3.1.3 1.7 2 2.4 2 4.2 0 1.7-1.2 3-3 3s-3-1.4-3-3.1c0-1.4.7-2.4 1.6-3.5C7 5.1 8.1 4 8.5 2.5z')],
+      }
+      return React.createElement('svg', common, (map[name] || map.pet).map((p, i) => React.createElement('path', { key: i, ...p })))
+    }
+
+    function buddyReadBest(key) {
+      try {
+        const n = Number(localStorage.getItem(key))
+        return Number.isFinite(n) && n > 0 ? n : 0
+      } catch { return 0 }
+    }
+
+    /** 「Buddy」分节：宠物、两个小游戏最高分、彩蛋收集、连续打卡。
+     *  纯静态事实，行按宿主的 data-session-panel-row 约定排版（图标 / 单行文字 / 行尾值）。 */
+    function makeBuddyPanelSection(React) {
+      const h = React.createElement
+      function BuddyRow(props) {
+        return h('div', { className: 'dsh-wb-panel-buddy-row', 'data-session-panel-row': '' },
+          h('span', { 'data-row-part': 'body' },
+            h('span', { 'data-row-part': 'icon' }, buddyGlyph(props.icon)),
+            h('span', { 'data-row-part': 'content' }, props.label),
+          ),
+          h('span', { 'data-row-part': 'trailing' }, props.value),
+        )
+      }
+      return function BuddyPanelSection() {
+        const [, setTick] = React.useState(0)
+        const [pet, setPet] = React.useState(null)
+        React.useEffect(() => {
+          let live = true
+          const load = () => {
+            petInfo().then((info) => { if (live) setPet(selectedPet(info)) })
+          }
+          load()
+          const rerender = () => setTick((value) => value + 1)
+          gateListeners.add(rerender)
+          petListeners.add(load)
+          buddyGateListeners.add(rerender)
+          return () => {
+            live = false
+            gateListeners.delete(rerender)
+            petListeners.delete(load)
+            buddyGateListeners.delete(rerender)
+          }
+        }, [])
+        if (!petsEnabled() || !buddyPanelEnabled()) return null
+        const snakeBest = buddyReadBest('dsh-workbuddy-theme:snake-best')
+        const tetrisBest = buddyReadBest('dsh-workbuddy-theme:tetris-best')
+        const eggInfo = eggCollectionInfo()
+        const streak = eggStreakDays()
+        return h('div', { className: 'dsh-wb-panel-buddy' },
+          h(BuddyRow, { icon: 'pet', label: '宠物', value: pet !== null ? pet.name : '未就绪' }),
+          h(BuddyRow, { icon: 'snake', label: '贪吃蛇最高', value: snakeBest > 0 ? String(snakeBest) : '还没玩过' }),
+          h(BuddyRow, { icon: 'block', label: '方块最高', value: tetrisBest > 0 ? String(tetrisBest) : '还没玩过' }),
+          h(BuddyRow, { icon: 'egg', label: '彩蛋收集', value: eggInfo.litCount + '/' + eggInfo.total + ' · ' + eggInfo.rating }),
+          h(BuddyRow, { icon: 'streak', label: '连续打卡', value: streak > 0 ? streak + ' 天' : '今天第一天' }),
+        )
+      }
+    }
+
+    /** 分节标题右侧的只读进度（key = 分节 id）。 */
+    function makeBuddySectionTrailing(React) {
+      return function BuddyTrailing() {
+        const [, setTick] = React.useState(0)
+        React.useEffect(() => {
+          const rerender = () => setTick((value) => value + 1)
+          gateListeners.add(rerender)
+          buddyGateListeners.add(rerender)
+          return () => {
+            gateListeners.delete(rerender)
+            buddyGateListeners.delete(rerender)
+          }
+        }, [])
+        if (!petsEnabled() || !buddyPanelEnabled()) return null
+        const info = eggCollectionInfo()
+        return React.createElement('span', { className: 'dsh-wb-panel-buddy-count' },
+          '彩蛋 ' + info.litCount + '/' + info.total)
+      }
+    }
+
+    /** 划词浮条动作：把选中的文字直接灌进会话内搜索。 */
+    function makeBuddySelectionAction(React) {
+      return function BuddySelectionAction(props) {
+        if (!petsEnabled() || !buddySelectEnabled()) return null
+        return React.createElement('button', {
+          type: 'button',
+          className: 'dsh-wb-selaction',
+          onPointerDown: (event) => { try { event.preventDefault() } catch { /* 忽略 */ } },
+          onClick: () => {
+            const text = typeof props.readText === 'function' ? props.readText() : null
+            if (text === null || String(text).trim() === '') {
+              try { props.dismiss?.() } catch { /* 忽略 */ }
+              return
+            }
+            try { props.clearSelection?.() } catch { /* 忽略 */ }
+            try { props.dismiss?.() } catch { /* 忽略 */ }
+            SEARCH.open(String(text).slice(0, 200))
+          },
+        }, '搜这段')
+      }
+    }
+
+    /** 从用户消息气泡里取正文（宿主 0.3.0 的 data-message-bubble 稳定锚点）。 */
+    function buddyBubbleText(el) {
+      if (!el || typeof el.closest !== 'function') return ''
+      const bubble = el.closest('[data-message-bubble]')
+      if (bubble === null) return ''
+      const markdown = bubble.querySelector('[class*="_markdown"]')
+      const target = markdown !== null ? markdown : bubble
+      return String(target.textContent || '').replace(/\s+\n/g, '\n').trim().slice(0, 4000)
+    }
+
+    /** 用户消息操作：把这条消息放进输入框并走一遍增强。 */
+    function rewriteWithBuddy(text, actions, sessionId) {
+      const source = String(text || '').trim()
+      if (source === '' || !actions || typeof actions.setDraft !== 'function') return
+      try {
+        actions.setDraft(source)
+        actions.focus?.()
+      } catch { /* 宿主拒绝时保持现状 */ }
+      if (!enhanceEnabled()) {
+        try { eggShowLocalToast('增强未开启，原文已放回输入框') } catch { /* 忽略 */ }
+        return
+      }
+      buddyEnhanceBegin(sessionId, '改写提示词中…')
+      fetch(ENHANCE_API + '/run', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-dsh-workbuddy': 'dsh' },
+        body: JSON.stringify({ text: source, style: enhanceStyleChoice(), ...enhanceRoute() }),
+      })
+        .then((response) => response.json().catch(() => null).then((json) => ({ response, json })))
+        .then(({ response, json }) => {
+          if (!response.ok || json === null || typeof json.text !== 'string') {
+            const message = response.status === 404 || response.status === 405
+              ? '增强暂不可用：需要重启 DSH 后生效'
+              : (json?.error?.message ?? '增强失败（HTTP ' + response.status + '）')
+            notifyEnhanceError(sessionId, message)
+            return
+          }
+          try {
+            actions.setDraft(json.text)
+            actions.focus?.()
+          } catch { /* 忽略 */ }
+        })
+        .catch((error) => {
+          if (error?.name === 'AbortError') return
+          notifyEnhanceError(sessionId, '增强失败：' + String(error?.message ?? error))
+        })
+        .finally(() => buddyEnhanceEnd(sessionId))
+    }
+
+    function makeBuddyUserAction(React) {
+      return function BuddyUserAction(props) {
+        if (!petsEnabled() || !buddyUserActionEnabled()) return null
+        const actions = props.inputActions
+        if (!actions || typeof actions.setDraft !== 'function') return null
+        return React.createElement('button', {
+          type: 'button',
+          className: 'dsh-wb-ua',
+          title: '让 Buddy 改写这条消息',
+          'aria-label': '让 Buddy 改写这条消息',
+          onClick: (event) => {
+            rewriteWithBuddy(buddyBubbleText(event.currentTarget), actions, props.sessionId)
+          },
+        }, '改写')
+      }
+    }
+
+    /* ---------------- 改写进行中：running 岛活动 ---------------- */
+
+    const buddyActivityEntries = new Map() // sessionId -> { text, startedAt }
+    const buddyActivityListeners = new Set()
+    function buddyActivityNotify() {
+      for (const fn of buddyActivityListeners) {
+        try { fn() } catch { /* 单个订阅方出错不影响其他 */ }
+      }
+    }
+    function buddyEnhanceBegin(sessionId, text) {
+      if (typeof sessionId !== 'string' || sessionId === '') return
+      buddyActivityEntries.set(sessionId, { text: String(text || '改写提示词中…'), startedAt: Date.now() })
+      buddyActivityNotify()
+    }
+    function buddyEnhanceEnd(sessionId) {
+      if (typeof sessionId !== 'string') return
+      if (!buddyActivityEntries.delete(sessionId)) return
+      buddyActivityNotify()
+    }
+    function buddyActivitySnapshot(sessionId) {
+      return {
+        getSnapshot: () => {
+          const entry = buddyActivityEntries.get(sessionId)
+          return entry === undefined
+            ? []
+            : [{ id: 'buddy-rewrite', status: 'running', text: entry.text, time: entry.startedAt }]
+        },
+        subscribe: (listener) => {
+          buddyActivityListeners.add(listener)
+          return () => { buddyActivityListeners.delete(listener) }
+        },
+      }
+    }
+
+    /** 只有宿主提供 sessionPanelActivities 时才注册（0.3.0+）。 */
+    function installBuddyActivity(ctx) {
+      if (!ctx || typeof ctx.inject !== 'function') return
+      try {
+        ctx.inject(['sessionPanelActivities'], (inner) => {
+          const off = inner.sessionPanelActivities.register({
+            id: 'familiars-buddy',
+            title: () => 'Buddy 改写',
+            order: 260,
+            showOnIsland: true,
+            observe: (sessionId) => buddyActivitySnapshot(sessionId),
+          })
+          return () => { try { off() } catch { /* 忽略 */ } }
+        })
+      } catch (error) {
+        console.info('[dsh-familiars] 活动岛注册跳过：', error)
+      }
+    }
+
+    /* ---------------- 完成提醒：别的会话跑完/出错时桌宠播报 ---------------- */
+
+    let buddyAnnounceAt = 0
+    function buddyAnnounce(text) {
+      const now = Date.now()
+      if (now - buddyAnnounceAt < 15000) return
+      buddyAnnounceAt = now
+      petWindowRequest('toast', { text }).then((result) => {
+        // 宠物窗没开：降级成应用内小 toast（与彩蛋同一条通道）。
+        if (result === null || result.open !== true) {
+          try { eggShowLocalToast(text) } catch { /* 忽略 */ }
+        }
+      })
+    }
+
+    function installBuddyCompletionWatch(ctx) {
+      if (!ctx || typeof ctx.inject !== 'function') return
+      try {
+        ctx.inject(['uiSession', 'uiSession.sessionStatus'], (inner) => {
+          const status = inner.uiSession.sessionStatus
+          if (!status || typeof status.getSnapshot !== 'function' || typeof status.subscribe !== 'function') return undefined
+          let previous = null
+          const check = () => {
+            let snapshot
+            try { snapshot = status.getSnapshot() } catch { return }
+            if (previous === null) {
+              previous = new Map(snapshot)
+              return
+            }
+            let message = null
+            snapshot.forEach((state, id) => {
+              const was = previous.get(id)
+              if (message === null && state.completionUnread === true && !(was && was.completionUnread === true)) {
+                message = state.completionFailed === true ? '有个会话出错了' : '有个会话跑完了'
+              }
+            })
+            previous = new Map(snapshot)
+            if (message !== null && petsEnabled() && buddyNotifyEnabled()) buddyAnnounce(message)
+          }
+          const off = status.subscribe(check)
+          check()
+          return () => { try { off() } catch { /* 忽略 */ } }
+        })
+      } catch (error) {
+        console.info('[dsh-familiars] 完成提醒跳过：', error)
+      }
+    }
 
     /** ---------------- 插件入口 ---------------- */
 
@@ -4561,6 +4997,16 @@ html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch { display: block; 
       attach('conversation.input.right', { id: 'workbuddy-enhance', order: 10 }, makeEnhanceButton(React))
       attach('conversation.input.right', { id: 'workbuddy-overview-entry', order: 9 }, makeOverviewEntry(React))
       attach('conversation.input.dock', { id: 'workbuddy-perch', order: 31 }, makePerch(React))
+
+      // 0.3.0 新扩展点：会话面板分节 / 划词动作 / 用户消息动作（旧宿主无声明时不回调）。
+      attach('conversation.session.panel.section', {
+        id: 'buddy',
+        order: 150,
+        label: () => 'Buddy',
+      }, makeBuddyPanelSection(React))
+      attach('conversation.session.panel.section.actions', { key: 'buddy' }, makeBuddySectionTrailing(React))
+      attach('conversation.chat.selection-actions', { id: 'buddy-search', order: 30 }, makeBuddySelectionAction(React))
+      attach('conversation.chat.user-actions', { id: 'buddy-rewrite', order: 30 }, makeBuddyUserAction(React))
 
       // 设置分组：order 18 与 theme 的「WorkBuddy 外观」同档；theme 不在时它照样出现
       attach('settings.section', {
@@ -4587,6 +5033,9 @@ html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch { display: block; 
       track(installPetHooks())
       track(installEggHooks())
       track(watchPendingSessions())
+      // 0.3.0：改写进行中上报 running 岛 + 其它会话完成时桌宠播报。
+      installBuddyActivity(ctx)
+      installBuddyCompletionWatch(ctx)
       void syncPetWindow()
       window.addEventListener('focus', () => { lastFocusAt = Date.now() })
       if (document.hasFocus()) lastFocusAt = Date.now()

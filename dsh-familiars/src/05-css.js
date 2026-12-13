@@ -1366,4 +1366,51 @@ html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch { display: block; 
   font-weight: 600;
   color: var(--dsw-alias-label-primary);
 }
+
+/* ============ 0.3.0 新扩展点 ============ */
+/* 用户消息操作行里的「改写」：跟宿主 icon 动作同排，做成小文字按钮。 */
+.dsh-wb-ua {
+  flex: none;
+  height: 20px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 11px;
+  line-height: 20px;
+  cursor: pointer;
+}
+.dsh-wb-ua:hover {
+  background: rgba(0, 0, 0, .05);
+  color: var(--dsw-alias-label-secondary);
+}
+html:has(body[data-ds-dark-theme]) .dsh-wb-ua:hover {
+  background: rgba(255, 255, 255, .08);
+}
+/* 划词浮条里的「搜这段」：与「引用」按钮同排版，用品牌色描出附加动作。 */
+.dsh-wb-selaction {
+  border: 0;
+  border-radius: 7px;
+  padding: 4px 9px;
+  background: transparent;
+  color: var(--wb-control-on, var(--wb-pets-fallback-control-on));
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 18px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.dsh-wb-selaction:hover {
+  background: rgba(0, 194, 154, .10);
+}
+/* 「Buddy」分节行：宿主负责 28px 行高与三栏对齐，这里只补图标墨色。 */
+.dsh-wb-panel-buddy-row [data-row-part="icon"] {
+  color: var(--wb-control-on, var(--wb-pets-fallback-control-on));
+}
+.dsh-wb-panel-buddy-count {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--dsw-alias-label-tertiary);
+}
 `

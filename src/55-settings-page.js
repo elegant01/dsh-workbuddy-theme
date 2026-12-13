@@ -98,6 +98,7 @@
         const [drift, setDriftState] = React.useState(DRIFT.active)
         const [codehl, setCodehl] = React.useState(codehlEnabled)
         const [surface, setSurface] = React.useState(surfaceEnabled)
+        const [placeholder, setPlaceholderState] = React.useState(placeholderEnabled)
         const [menuEntry, setMenuEntry] = React.useState(menuEntryEnabled)
         const [advanced, setAdvanced] = React.useState(advancedOpen)
         const [motion, setMotion] = React.useState(motionEnabled)
@@ -488,7 +489,7 @@
           }),
           h(Row, {
             label: '浮层皮肤',
-            desc: '右键菜单、模型下拉、账号菜单、toast 与滚动条统一成 WorkBuddy 浅色浮层：白卡、圆角 12、软阴影、hover 5% 黑；暗色一律沿用宿主。',
+            desc: '右键菜单、模型下拉、账号菜单、toast、滚动条与会话面板统一成 WorkBuddy 浅色浮层：白卡、圆角 12、软阴影、hover 5% 黑；暗色一律沿用宿主。',
             control: h(Segmented, {
               value: surface ? 'on' : 'off',
               options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
@@ -496,6 +497,19 @@
                 const next = id === 'on'
                 writeSurface(next)
                 setSurface(next)
+              },
+            }),
+          }),
+          h(Row, {
+            label: '输入框占位提示',
+            desc: '空输入框里轮播 6 条 WorkBuddy 风格引导语（@ 文件、/ 命令、换行与搜索快捷键等）替代宿主固定提示；关掉回退宿主原样。新会话或刷新后生效。',
+            control: h(Segmented, {
+              value: placeholder ? 'on' : 'off',
+              options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
+              onChange: (id) => {
+                const next = id === 'on'
+                writePlaceholder(next)
+                setPlaceholderState(next)
               },
             }),
           }),

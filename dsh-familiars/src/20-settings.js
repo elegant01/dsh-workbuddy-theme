@@ -133,6 +133,10 @@
         const [enhanceOn, setEnhanceOn] = React.useState(enhanceEnabled)
         const [enhanceModel, setEnhanceModelState] = React.useState(enhanceModelChoice)
         const [enhanceStyle, setEnhanceStyleState] = React.useState(enhanceStyleChoice)
+        const [buddyPanel, setBuddyPanelState] = React.useState(buddyPanelEnabled)
+        const [buddyNotify, setBuddyNotifyState] = React.useState(buddyNotifyEnabled)
+        const [buddySelect, setBuddySelectState] = React.useState(buddySelectEnabled)
+        const [buddyUA, setBuddyUAState] = React.useState(buddyUserActionEnabled)
         const [catalog, setCatalog] = React.useState(null)
         const [pets, setPets] = React.useState([])
         const [petOn, setPetOn] = React.useState(petEnabled)
@@ -321,6 +325,58 @@
                 const next = id === 'default' ? '' : id
                 writeEnhanceStyle(next)
                 setEnhanceStyleState(next)
+              },
+            }),
+          }),
+          h(Row, {
+            label: '会话面板分节',
+            desc: 'DSH 0.3.0 会话头部右侧的「会话面板」里加一节 Buddy：宠物、贪吃蛇/方块最高分、彩蛋收集、连续打卡；标题右侧显示彩蛋进度。旧版 DSH 没有这个面板，开关保留但不出现。',
+            control: h(Segmented, {
+              value: buddyPanel ? 'on' : 'off',
+              options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
+              onChange: (id) => {
+                const next = id === 'on'
+                writeBuddyPanel(next)
+                setBuddyPanelState(next)
+              },
+            }),
+          }),
+          h(Row, {
+            label: '会话完成提醒',
+            desc: '别的会话跑完或出错时，让桌宠冒一句气泡（宠物窗没开就用应用内小提示）；正在看的会话不打扰，15 秒内最多一次。',
+            control: h(Segmented, {
+              value: buddyNotify ? 'on' : 'off',
+              options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
+              onChange: (id) => {
+                const next = id === 'on'
+                writeBuddyNotify(next)
+                setBuddyNotifyState(next)
+              },
+            }),
+          }),
+          h(Row, {
+            label: '划词搜索',
+            desc: '选中对话文字时，划词浮条里「引用」后面多一个「搜这段」，点一下带着选区打开会话内搜索。',
+            control: h(Segmented, {
+              value: buddySelect ? 'on' : 'off',
+              options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
+              onChange: (id) => {
+                const next = id === 'on'
+                writeBuddySelect(next)
+                setBuddySelectState(next)
+              },
+            }),
+          }),
+          h(Row, {
+            label: '消息改写',
+            desc: '每条用户消息的操作行里加「改写」：把这条原文放回输入框，再用增强提示词同款链路润色一遍（每次消耗所选模型额度）。',
+            control: h(Segmented, {
+              value: buddyUA ? 'on' : 'off',
+              options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
+              onChange: (id) => {
+                const next = id === 'on'
+                writeBuddyUserAction(next)
+                setBuddyUAState(next)
               },
             }),
           }),

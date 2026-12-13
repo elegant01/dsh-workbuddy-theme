@@ -1699,6 +1699,129 @@ html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [data-terminal] [d
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.8'%3E%3Cpath d='M3 8.5l3.3 3.3L13 5'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 
+/* ============ 27. 会话面板（0.3.0 新增右栏）============
+   0.3.0 给对话区加了「会话面板」：头部 toggle（含 running 岛）、docked/overlay
+   两种形态的面板、分节标题、活动行与 hover 卡。宿主自己已经全部走
+   --dsw-alias-* 令牌，这里只补白卡形状、标题排印、行悬停与品牌绿点缀。
+   锚点全部用稳定 data-*（data-session-panel*、data-row-part），不受构建哈希
+   改名影响；暗色一律沿用宿主。 */
+html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [data-session-panel] {
+  border-radius: var(--dsw-radius-xl);
+  background: #ffffff;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .10), 0 0 0 1px rgba(0, 0, 0, .04);
+  padding-left: 10px;
+  padding-right: calc(10px - 2px - var(--dsh-scrollbar-width, 0px));
+}
+html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [data-session-panel="overlay"] {
+  box-shadow: 0 16px 40px rgba(0, 0, 0, .18), 0 0 0 1px rgba(0, 0, 0, .05);
+}
+/* 分节：标题行 12px 半粗、悬停 3% 黑底、圆角 8；正文与行留白更像 WorkBuddy 卡片。 */
+html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [data-session-panel-section] {
+  padding: 5px 0 7px;
+}
+html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [data-session-panel-section] > :first-child {
+  border-radius: 8px;
+  transition: background-color .15s ease;
+}
+@media (hover: hover) {
+  html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [data-session-panel-section] > :first-child:hover {
+    background: rgba(0, 0, 0, .03);
+  }
+}
+html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [data-session-panel-section] h2 {
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 600;
+  letter-spacing: .02em;
+  color: var(--dsw-alias-label-secondary);
+}
+/* 计数徽标：总量徽标换品牌绿 12% 底。 */
+html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [data-activity-badges] [data-activity-badge="total"] {
+  background: rgba(0, 194, 154, .12);
+  color: #009e82;
+}
+/* 行：28px 单行、圆角 8、悬停 4% 黑底；两行行的第二行保持三级灰。 */
+html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [data-session-panel-row] {
+  border-radius: 8px;
+}
+html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [data-session-panel-row] [data-row-part="content"] {
+  font-size: 12.5px;
+}
+html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [data-session-panel-row] [data-row-part="detail"] {
+  font-size: 11.5px;
+  color: var(--dsw-alias-label-tertiary);
+}
+html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [data-session-panel-row] [data-row-part="trailing"] {
+  font-size: 11.5px;
+  color: var(--dsw-alias-label-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [data-session-panel-row]:not(.dsh-wb-panel-buddy-row) [data-row-part="icon"] {
+  color: var(--dsw-alias-label-tertiary);
+}
+/* 头部 toggle：圆角 8、悬停 5% 黑；running 时宿主自己画绿光，不覆盖。 */
+html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [data-session-panel-toggle] {
+  border-radius: 8px;
+  color: var(--dsw-alias-label-secondary);
+}
+@media (hover: hover) {
+  html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [data-session-panel-toggle]:hover {
+    background: rgba(0, 0, 0, .05);
+  }
+}
+
+/* ============ 28. 划词浮条（0.3.0 Quote 气泡）============
+   选中文字后弹出的 [data-selection-action-bar]：白卡 + 软阴影 + 8 圆角，
+   「引用」按钮用品牌绿字，其余动作用次级墨色。 */
+html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [data-selection-action-bar] {
+  background: #ffffff;
+  border-radius: 10px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .16), 0 0 0 1px rgba(0, 0, 0, .05);
+  padding: 4px;
+  gap: 2px;
+}
+html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [data-selection-action-bar] button {
+  border-radius: 7px;
+  padding: 4px 9px;
+  font-size: 12.5px;
+  line-height: 18px;
+  color: rgba(0, 0, 0, .78);
+  background: transparent;
+}
+html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [data-selection-action-bar] button:first-child {
+  color: #009e82;
+  font-weight: 500;
+}
+/* Buddy 追加的动作（.dsh-wb-selaction）与「引用」同色，不被上面的基础墨色盖掉。 */
+html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [data-selection-action-bar] button.dsh-wb-selaction {
+  color: #009e82;
+  font-weight: 500;
+}
+@media (hover: hover) {
+  html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [data-selection-action-bar] button:hover {
+    background: rgba(0, 0, 0, .05);
+    color: rgba(0, 0, 0, .92);
+  }
+  html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [data-selection-action-bar] button:first-child:hover {
+    background: rgba(0, 194, 154, .10);
+    color: #009e82;
+  }
+  html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [data-selection-action-bar] button.dsh-wb-selaction:hover {
+    background: rgba(0, 194, 154, .10);
+    color: #009e82;
+  }
+}
+
+/* ============ 29. 空输入框引导语（0.3.0 placeholder chain）============
+   组件本体在 20-slot-static.js，这里只对齐宿主占位文字的色阶。 */
+[data-dsh-wb] .dsh-wb-placeholder {
+  color: var(--dsw-alias-label-dimmed);
+  font: inherit;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 `
 
 
@@ -3141,6 +3264,24 @@ html[data-dsh-wb-kun-gif="on"] [data-streaming] > div > *:last-child::after {
 
     /** 会话行右侧的小圆点。
      *  宿主 ownProps 里给的是 { sessionId }，只用来做 key 的稳定来源。 */
+    /** 空输入框引导语（0.3.0 chain slot）。
+     *  select 返回非 null 时宿主把结果作为 matched 传进来；这里 6 秒轮播一条。
+     *  关掉开关时组件直接不渲染，链路自然回落宿主内置提示。 */
+    function makePlaceholder(React) {
+      return function WorkBuddyPlaceholder(props) {
+        const [index, setIndex] = React.useState(() => Math.floor(Math.random() * PLACEHOLDER_POOL.length))
+        React.useEffect(() => {
+          const timer = setInterval(() => {
+            setIndex((value) => (value + 1) % PLACEHOLDER_POOL.length)
+          }, 6000)
+          return () => clearInterval(timer)
+        }, [])
+        if (!props || props.matched === null || props.matched === undefined) return null
+        if (!placeholderEnabled()) return null
+        return React.createElement('span', { className: 'dsh-wb-placeholder' }, PLACEHOLDER_POOL[index])
+      }
+    }
+
     function makeTrailing(React) {
       return function WorkBuddyTrailing() {
         return React.createElement('span', { className: 'dsh-wb-dot', 'aria-hidden': 'true' })
@@ -3320,6 +3461,7 @@ html[data-dsh-wb-kun-gif="on"] [data-streaming] > div > *:last-child::after {
         const [drift, setDriftState] = React.useState(DRIFT.active)
         const [codehl, setCodehl] = React.useState(codehlEnabled)
         const [surface, setSurface] = React.useState(surfaceEnabled)
+        const [placeholder, setPlaceholderState] = React.useState(placeholderEnabled)
         const [menuEntry, setMenuEntry] = React.useState(menuEntryEnabled)
         const [advanced, setAdvanced] = React.useState(advancedOpen)
         const [motion, setMotion] = React.useState(motionEnabled)
@@ -3710,7 +3852,7 @@ html[data-dsh-wb-kun-gif="on"] [data-streaming] > div > *:last-child::after {
           }),
           h(Row, {
             label: '浮层皮肤',
-            desc: '右键菜单、模型下拉、账号菜单、toast 与滚动条统一成 WorkBuddy 浅色浮层：白卡、圆角 12、软阴影、hover 5% 黑；暗色一律沿用宿主。',
+            desc: '右键菜单、模型下拉、账号菜单、toast、滚动条与会话面板统一成 WorkBuddy 浅色浮层：白卡、圆角 12、软阴影、hover 5% 黑；暗色一律沿用宿主。',
             control: h(Segmented, {
               value: surface ? 'on' : 'off',
               options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
@@ -3718,6 +3860,19 @@ html[data-dsh-wb-kun-gif="on"] [data-streaming] > div > *:last-child::after {
                 const next = id === 'on'
                 writeSurface(next)
                 setSurface(next)
+              },
+            }),
+          }),
+          h(Row, {
+            label: '输入框占位提示',
+            desc: '空输入框里轮播 6 条 WorkBuddy 风格引导语（@ 文件、/ 命令、换行与搜索快捷键等）替代宿主固定提示；关掉回退宿主原样。新会话或刷新后生效。',
+            control: h(Segmented, {
+              value: placeholder ? 'on' : 'off',
+              options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
+              onChange: (id) => {
+                const next = id === 'on'
+                writePlaceholder(next)
+                setPlaceholderState(next)
               },
             }),
           }),
@@ -4087,6 +4242,10 @@ html[data-dsh-wb-kun-gif="on"] [data-streaming] > div > *:last-child::after {
         attach('conversation.input.dock', { id: 'workbuddy-actions', order: 30 }, makeDock(React))
         // 回复时间后的抠图运球小人：order 100 排到 copy / branch / endInfo 之后。
         attach('conversation.chat.assistant-actions', { id: 'workbuddy-kun', order: 100 }, makeKunAction(React))
+        // 0.3.0 的空输入框引导语：chain 只此一条，开关关掉时 select 返回 null 回落宿主。
+        attach('conversation.input.placeholder', {
+          select: () => (placeholderEnabled() && isEnabled() ? 'workbuddy-guidance' : null),
+        }, makePlaceholder(React))
       }
 
       // 整页设置：order 18 排在 agent-presets(20) 之前、plugins(15) 之后
@@ -4348,6 +4507,31 @@ html[data-dsh-wb-kun-gif="on"] [data-streaming] > div > *:last-child::after {
     }
     function applyKunGifGate() {
       document.documentElement.setAttribute('data-dsh-wb-kun-gif', isEnabled() && kunGifEnabled() ? 'on' : 'off')
+    }
+
+    /** 输入框占位提示（0.3.0 的 conversation.input.placeholder chain）：
+     *  空输入框里轮播 WorkBuddy 风格的引导语，替代宿主固定英文提示。
+     *  关掉后 selector 返回 null，回退宿主内置提示。默认开。 */
+    const PLACEHOLDER_KEY = 'dsh-workbuddy-theme:placeholder'
+    function placeholderEnabled() {
+      try { return localStorage.getItem(PLACEHOLDER_KEY) !== '0' } catch { return true }
+    }
+    function writePlaceholder(on) {
+      try {
+        if (on) localStorage.removeItem(PLACEHOLDER_KEY)
+        else localStorage.setItem(PLACEHOLDER_KEY, '0')
+      } catch { /* 隐私模式写不了，忽略 */ }
+    }
+    const PLACEHOLDER_POOL = [
+      '说说你想完成什么，Enter 发送',
+      '可以 @ 文件，/ 调用命令',
+      'Shift+Enter 换行，Ctrl+F 搜索会话',
+      '把想法丢过来，我来整理成任务',
+      '需要我先看看项目结构吗',
+      '描述得越具体，结果越接近预期',
+    ]
+    function pickPlaceholder() {
+      return PLACEHOLDER_POOL[Math.floor(Math.random() * PLACEHOLDER_POOL.length)]
     }
 
     const gateListeners = new Set()

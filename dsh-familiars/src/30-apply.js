@@ -18,6 +18,16 @@
       attach('conversation.input.right', { id: 'workbuddy-overview-entry', order: 9 }, makeOverviewEntry(React))
       attach('conversation.input.dock', { id: 'workbuddy-perch', order: 31 }, makePerch(React))
 
+      // 0.3.0 新扩展点：会话面板分节 / 划词动作 / 用户消息动作（旧宿主无声明时不回调）。
+      attach('conversation.session.panel.section', {
+        id: 'buddy',
+        order: 150,
+        label: () => 'Buddy',
+      }, makeBuddyPanelSection(React))
+      attach('conversation.session.panel.section.actions', { key: 'buddy' }, makeBuddySectionTrailing(React))
+      attach('conversation.chat.selection-actions', { id: 'buddy-search', order: 30 }, makeBuddySelectionAction(React))
+      attach('conversation.chat.user-actions', { id: 'buddy-rewrite', order: 30 }, makeBuddyUserAction(React))
+
       // 设置分组：order 18 与 theme 的「WorkBuddy 外观」同档；theme 不在时它照样出现
       attach('settings.section', {
         id: 'familiars',
@@ -43,6 +53,9 @@
       track(installPetHooks())
       track(installEggHooks())
       track(watchPendingSessions())
+      // 0.3.0：改写进行中上报 running 岛 + 其它会话完成时桌宠播报。
+      installBuddyActivity(ctx)
+      installBuddyCompletionWatch(ctx)
       void syncPetWindow()
       window.addEventListener('focus', () => { lastFocusAt = Date.now() })
       if (document.hasFocus()) lastFocusAt = Date.now()

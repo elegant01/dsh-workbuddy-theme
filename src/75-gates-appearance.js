@@ -136,6 +136,31 @@
       document.documentElement.setAttribute('data-dsh-wb-kun-gif', isEnabled() && kunGifEnabled() ? 'on' : 'off')
     }
 
+    /** 输入框占位提示（0.3.0 的 conversation.input.placeholder chain）：
+     *  空输入框里轮播 WorkBuddy 风格的引导语，替代宿主固定英文提示。
+     *  关掉后 selector 返回 null，回退宿主内置提示。默认开。 */
+    const PLACEHOLDER_KEY = 'dsh-workbuddy-theme:placeholder'
+    function placeholderEnabled() {
+      try { return localStorage.getItem(PLACEHOLDER_KEY) !== '0' } catch { return true }
+    }
+    function writePlaceholder(on) {
+      try {
+        if (on) localStorage.removeItem(PLACEHOLDER_KEY)
+        else localStorage.setItem(PLACEHOLDER_KEY, '0')
+      } catch { /* 隐私模式写不了，忽略 */ }
+    }
+    const PLACEHOLDER_POOL = [
+      '说说你想完成什么，Enter 发送',
+      '可以 @ 文件，/ 调用命令',
+      'Shift+Enter 换行，Ctrl+F 搜索会话',
+      '把想法丢过来，我来整理成任务',
+      '需要我先看看项目结构吗',
+      '描述得越具体，结果越接近预期',
+    ]
+    function pickPlaceholder() {
+      return PLACEHOLDER_POOL[Math.floor(Math.random() * PLACEHOLDER_POOL.length)]
+    }
+
     const gateListeners = new Set()
     function notifyGate() {
       for (const fn of gateListeners) {

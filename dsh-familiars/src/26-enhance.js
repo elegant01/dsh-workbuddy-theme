@@ -163,6 +163,7 @@
           abortRef.current = controller
           setEnhancing(true)
           setError(null)
+          buddyEnhanceBegin(props.sessionId, '增强提示词中…')
           fetch(ENHANCE_API + '/run', {
             method: 'POST',
             headers: { 'content-type': 'application/json', 'x-dsh-workbuddy': 'dsh' },
@@ -193,6 +194,7 @@
               notifyEnhanceError(props.sessionId, '增强失败：' + message)
             })
             .finally(() => {
+              buddyEnhanceEnd(props.sessionId)
               if (abortRef.current === controller) abortRef.current = null
               setEnhancing(false)
             })

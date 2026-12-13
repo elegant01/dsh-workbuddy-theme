@@ -299,15 +299,31 @@
         })
       }
 
-      function open() {
+      /** 打开浮层。initialQuery 用于「搜这段」：带初词打开并立即高亮。 */
+      function open(initialQuery) {
         if (retired) return
-        if (isOpen) { input.select(); return }
+        const preset = typeof initialQuery === 'string' ? initialQuery : ''
+        if (isOpen) {
+          if (preset !== '') {
+            input.value = preset
+            index = -1
+            run(true)
+          } else {
+            input.select()
+          }
+          return
+        }
         ensureDom()
+        if (preset !== '') input.value = preset
         positionBar()
         isOpen = true
         root.hidden = false
         input.focus()
-        input.select()
+        if (preset !== '') {
+          index = -1
+        } else {
+          input.select()
+        }
         startWatch()
         if (input.value.trim() !== '') run(true)
       }
