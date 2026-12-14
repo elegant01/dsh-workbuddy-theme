@@ -30,7 +30,8 @@
     function currentPetId() {
       return petInfo()
         .then((info) => {
-          const pet = selectedPet(info)
+          // 桌宠有独立形象就用自己的；没单独选过跟随立牌那只。
+          const pet = deskSelectedPet(info)
           return pet !== null ? pet.id : ''
         })
         .catch(() => '')
@@ -46,11 +47,61 @@
         .then((response) => (response.ok ? response.json() : null))
         .catch(() => null)
     }
+    // 开窗失败/页面没出来时的原因：设置页常驻一条，应用内再弹一次 toast（不靠 hover）。
+    const PET_WINDOW_PAGE_FAIL = '宠物窗进程已启动，但页面没有加载出来（宿主准入被拒或宠物图集加载失败）。重启 DSH 后再试。'
+    const PET_WINDOW_NO_PETS = '宠物窗页面已加载，但没有可用的宠物图集。'
+    let petWindowProbeTimer = null
+    let petWindowToastAt = 0
+    function petWindowToast(text) {
+      const now = Date.now()
+      if (now - petWindowToastAt < 60_000) return
+      petWindowToastAt = now
+      try {
+        if (typeof eggShowLocalToast === 'function') eggShowLocalToast('桌宠：' + text)
+      } catch { /* 提示层不可用时设置页仍会显示 */ }
+    }
+    function setPetWindowError(text) {
+      if (petWindowErrorText === text) return
+      petWindowErrorText = text
+      if (text !== '') petWindowToast(text)
+      notifyGate()
+    }
+    /* 宿主只报「进程开没开」不够：页面被准入拦住时进程还活着。
+       新宿主 /state 带 ready（宠物页画完精灵图后报到），据此判页面是否真的出来了。 */
+    function judgePetWindowState(state, checkOpen) {
+      if (state === null) {
+        setPetWindowError('宠物窗接口不可用：宿主端改动需要重启 DSH 后生效。')
+        return
+      }
+      if (checkOpen && state.open !== true) {
+        setPetWindowError('宠物窗进程没有起来：' + (state.error ? String(state.error) : '未知原因'))
+        return
+      }
+      if (typeof state.ready === 'boolean' && state.ready !== true) {
+        setPetWindowError(PET_WINDOW_PAGE_FAIL)
+        return
+      }
+      if (state.problem === 'no-pets') {
+        setPetWindowError(PET_WINDOW_NO_PETS)
+        return
+      }
+      if (petWindowErrorText !== '') setPetWindowError('')
+    }
+    function schedulePetWindowProbe() {
+      if (petWindowProbeTimer !== null) clearTimeout(petWindowProbeTimer)
+      petWindowProbeTimer = setTimeout(() => {
+        petWindowProbeTimer = null
+        if (!petWindowEnabled()) return
+        petWindowState().then((state) => { if (petWindowEnabled()) judgePetWindowState(state, true) })
+      }, 9000)
+    }
     async function applyPetWindowState() {
       if (!petsEnabled()) {
         petWindowSeenOpen = false
         await petWindowRequest('close')
         petWindowOpenKnown = false
+        if (petWindowEnabled()) setPetWindowError('「总开关」已关闭，桌面宠物窗不会出现。')
+        else setPetWindowError('')
         return
       }
       if (!petWindowEnabled()) {
@@ -58,6 +109,7 @@
           petWindowSeenOpen = false
           await petWindowRequest('close')
           petWindowOpenKnown = false
+          setPetWindowError('')
           return
         }
         // 宿主说窗口还活着，就别按陈旧开关误杀：重启竞态会把开关置成 0。把开关修回开。
@@ -73,14 +125,15 @@
       }
       const pet = await currentPetId()
       const result = await petWindowRequest('open', { pet })
-      if (result === null) petWindowErrorText = '宠物窗接口未就绪：宿主端改动需重启 DSH 后生效。'
-      else if (result.ok === false) petWindowErrorText = String(result.error || '宠物窗启动失败')
+      if (result === null) setPetWindowError('宠物窗接口不可用：宿主端改动需要重启 DSH 后生效。')
+      else if (result.ok === false) setPetWindowError(String(result.error || '宠物窗启动失败'))
       else {
-        petWindowErrorText = ''
+        setPetWindowError('')
         if (result.open === true) {
           petWindowSeenOpen = true
           petWindowOpenedAt = Date.now()
           petWindowOpenKnown = true
+          schedulePetWindowProbe()
         }
       }
       notifyGate()
@@ -88,7 +141,11 @@
     function writePetWindowEnabled(on) {
       petWindowUserOff = !on
       try { localStorage.setItem(PET_WINDOW_SWITCH_KEY, on ? '1' : '0') } catch { /* 隐私模式写不了，忽略 */ }
-      if (!on) petWindowSeenOpen = false
+      if (!on) {
+        petWindowSeenOpen = false
+        if (petWindowProbeTimer !== null) { clearTimeout(petWindowProbeTimer); petWindowProbeTimer = null }
+        setPetWindowError('')
+      }
       notifyGate()
       void syncPetWindow()
     }
@@ -137,6 +194,7 @@
             if (state === null) return
             if (state.open === true) {
               petWindowOpenKnown = true
+              if (petWindowEnabled() && Date.now() - petWindowOpenedAt >= 9000) judgePetWindowState(state, false)
               pollPending()
               return
             }
@@ -146,6 +204,7 @@
             if (Date.now() - petWindowOpenedAt < 15_000) return
             petWindowSeenOpen = false
             try { localStorage.setItem(PET_WINDOW_SWITCH_KEY, '0') } catch { /* 忽略 */ }
+            setPetWindowError('')
             notifyGate()
           })
           .catch(() => { /* 忽略 */ })

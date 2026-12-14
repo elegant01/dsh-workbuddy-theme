@@ -112,6 +112,21 @@ html:has(body[data-ds-dark-theme]) { --wb-pets-fallback-control-on: #2dd4b0; }
 .dsh-wb-row:not(.dsh-wb-row-stack) > :not(.dsh-wb-row-main) { flex: none; margin-left: auto; }
 .dsh-wb-row-label { font-size: 14px; line-height: 22px; color: var(--dsw-alias-label-primary); }
 .dsh-wb-row-desc { font-size: 12px; line-height: 20px; color: var(--dsw-alias-label-tertiary); }
+/* 桌宠窗开不起来/页面没出来：原因常驻在开关下方，不用悬停。 */
+.dsh-wb-pet-warn {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: -6px 0 10px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: .5px solid rgba(224, 49, 49, .28);
+  background: rgba(224, 49, 49, .07);
+  color: #d33a3a;
+  font-size: 12px;
+  line-height: 18px;
+}
+.dsh-wb-pet-warn-icon { flex: none; line-height: 18px; }
 .dsh-wb-segmented {
   display: inline-flex;
   flex: none;
@@ -1380,37 +1395,12 @@ html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch { display: block; 
   border-color: color-mix(in srgb, #d92d20 50%, transparent);
 }
 
-/* 立牌身份牌：挂在立牌正下方，小签可展开成数据卡（纯展示）。 */
-.dsh-wb-perch-id {
+/* 立牌身份牌：右键立牌开合，卡片直接挂在立牌正下方（纯展示）。 */
+.dsh-wb-perch-idcard {
   position: absolute;
   right: 0;
   top: calc(100% + 6px);
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
   z-index: 6;
-}
-.dsh-wb-perch-idtag {
-  max-width: 120px;
-  padding: 2px 8px;
-  border-radius: 8px;
-  background: var(--dsw-alias-bg-layer-1, #fff);
-  border: 1px solid var(--dsw-alias-border-secondary, rgba(15, 23, 42, .1));
-  box-shadow: 0 2px 6px rgba(15, 23, 42, .1);
-  font-size: 10px;
-  line-height: 15px;
-  color: var(--dsw-alias-label-secondary);
-  cursor: pointer;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.dsh-wb-perch-idtag:hover {
-  color: var(--dsw-alias-label-primary);
-  border-color: color-mix(in srgb, var(--wb-control-on, #2fbf71) 45%, transparent);
-}
-.dsh-wb-perch-idcard {
-  margin-top: 6px;
   width: 172px;
   padding: 8px 10px;
   border-radius: 12px;
@@ -2373,13 +2363,22 @@ html:has(body[data-ds-dark-theme]) .dsh-wb-ua:hover {
           }
         }, [])
         const pet = selectedPet(pets.length === 0 ? null : { pets })
+        const deskPet = deskSelectedPet(pets.length === 0 ? null : { pets })
         function pickPet(id) {
           if (pet !== null && pet.id === id) return
           try { localStorage.setItem(PET_ID_KEY, id) } catch { /* 隐私模式写不了，忽略 */ }
           refreshPets()
-          void petWindowRequest('pet', { pet: id })
+          // 桌宠没单独选过形象时跟随立牌；单独选过就不再被这里改掉。
+          if (deskPetId() === '') void petWindowRequest('pet', { pet: id })
           // 彩蛋 E10 集邮家：每只宠物选中过一次即触发（触发后清空重新累计）。
           eggsOnPetSelect(id)
+        }
+        /** 桌宠单独换形象：只影响桌面宠物窗，立牌不动。 */
+        function pickDeskPet(id) {
+          if (deskPetId() === id) return
+          writeDeskPetId(id)
+          void petWindowRequest('pet', { pet: id })
+          refreshPets()
         }
         function openPetDir(event) {
           const btn = event.currentTarget
@@ -2456,6 +2455,109 @@ html:has(body[data-ds-dark-theme]) .dsh-wb-ua:hover {
               },
             }),
           }),
+          h(Row, {
+            label: '桌面宠物窗',
+            desc: '在应用外开一只独立透明置顶的宠物，可拖到窗口外。单击挥手、双击跳跃、拖动跑动、右键菜单；有进行中的会话时，宠物头顶自动冒出窄卡气泡（进行中在最上，中断/失败的往下堆），全部结束自动消失。右键菜单「关闭宠物窗」后，这个开关会自动回到「关」。默认关。',
+            control: h(Segmented, {
+              value: petWindowOn ? 'on' : 'off',
+              options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
+              onChange: (id) => {
+                const next = id === 'on'
+                writePetWindowEnabled(next)
+                setPetWindowOn(next)
+              },
+            }),
+          }),
+          petWinError ? h('div', { className: 'dsh-wb-pet-warn', role: 'alert' },
+            h('span', { className: 'dsh-wb-pet-warn-icon', 'aria-hidden': 'true' }, '⚠'),
+            h('span', null, petWinError),
+          ) : null,
+          petWindowOn ? h(Row, {
+            label: '宠物大小',
+            desc: '拖动滑块实时调整桌面宠物的大小（75%～150%）；在宠物上右键菜单也能调。',
+            control: h(PetScaleSlider, {
+              value: petWinScale,
+              onChange: (value) => {
+                scaleBusy.current = Date.now() + 700
+                setPetWinScale(value)
+                petWindowScaleRequest(value)
+              },
+            }),
+          }) : null,
+          petWindowOn && pets.length > 1 ? h('div', { className: 'dsh-wb-row dsh-wb-row-stack' },
+            h('div', { className: 'dsh-wb-row-main' },
+              h('div', { className: 'dsh-wb-row-label' }, '桌宠形象'),
+              h('div', { className: 'dsh-wb-row-desc' }, '只换桌面宠物窗这一只；立牌仍用下面「宠物联动」里选的那只。没单独选过时跟随立牌。'),
+            ),
+            h('div', { className: 'dsh-wb-pet-bar' },
+              h('div', { className: 'dsh-wb-pet-list', role: 'radiogroup', 'aria-label': '选择桌宠' },
+                pets.map((item) => {
+                  const on = deskPet !== null && deskPet.id === item.id
+                  return h('button', {
+                    key: 'desk-' + item.id,
+                    type: 'button',
+                    role: 'radio',
+                    'aria-checked': on ? 'true' : 'false',
+                    className: 'dsh-wb-pet-option' + (on ? ' is-on' : ''),
+                    title: item.name || item.id,
+                    onClick: () => pickDeskPet(item.id),
+                  },
+                    h('span', { className: 'dsh-wb-pet-thumb', style: petFrameStyle(item, 30) }),
+                    h('span', { className: 'dsh-wb-pet-name' }, item.name || item.id),
+                  )
+                }),
+              ),
+            ),
+          ) : null,
+          pet === null ? null : h('div', { className: 'dsh-wb-row dsh-wb-row-stack' },
+            h('div', { className: 'dsh-wb-row-main' },
+              h('div', { className: 'dsh-wb-row-label' }, '宠物联动'),
+              h('div', { className: 'dsh-wb-row-desc' },
+                !petOn
+                  ? '已关闭：新会话不显示宠物。'
+                  : '来源：内置 Codex 宠物（自动导入）+ ~/.codex/pets + 自制目录。做新宠物：在 DSH 对话里说「帮我做一只宠物」，或点「打开宠物目录」手工放图集（1536×2288，规范见插件 docs/CODEX-PET-CONTRACT.md）。',
+              ),
+            ),
+            h('div', { className: 'dsh-wb-pet-bar' },
+              h('button', {
+                type: 'button',
+                className: 'dsh-wb-pet-open',
+                title: '打开自制宠物目录（图集放这里会被自动发现）',
+                onClick: openPetDir,
+              }, '打开宠物目录'),
+              pets.length > 1
+                ? h('div', { className: 'dsh-wb-pet-list', role: 'radiogroup', 'aria-label': '选择宠物' },
+                  pets.map((item) => {
+                    const on = pet.id === item.id
+                    return h('button', {
+                      key: item.id,
+                      type: 'button',
+                      role: 'radio',
+                      'aria-checked': on ? 'true' : 'false',
+                      className: 'dsh-wb-pet-option' + (on ? ' is-on' : ''),
+                      title: item.name || item.id,
+                      onClick: () => pickPet(item.id),
+                    },
+                      h('span', { className: 'dsh-wb-pet-thumb', style: petFrameStyle(item, 30) }),
+                      h('span', { className: 'dsh-wb-pet-name' }, item.name || item.id),
+                    )
+                  }),
+                )
+                : h('span', { className: 'dsh-wb-pet-chip' },
+                  h('span', { className: 'dsh-wb-pet-thumb', style: petFrameStyle(pet, 30) }),
+                  h('span', { className: 'dsh-wb-pet-name' }, pet.name),
+                ),
+              h(Segmented, {
+                value: petOn ? 'on' : 'off',
+                options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
+                onChange: (id) => {
+                  const next = id === 'on'
+                  writePetEnabled(next)
+                  setPetOn(next)
+                },
+              }),
+            ),
+          ),
           h(Row, {
             label: '每轮显示模型',
             desc: '每轮回复底部的时间后面加一行「模型名 · 本轮 token 消耗」，悬停弹出本轮用量卡片（模型路由、缓存命中、输入/输出/缓存明细）；数据取本轮实际计费路由，重试或子代理换了模型会并列。最新一轮常驻，更早轮次随动作行悬停出现。',
@@ -2582,81 +2684,6 @@ html:has(body[data-ds-dark-theme]) .dsh-wb-ua:hover {
               },
             }),
           }),
-          h(Row, {
-            label: '桌面宠物窗',
-            desc: '在应用外开一只独立透明置顶的宠物，可拖到窗口外。单击挥手、双击跳跃、拖动跑动、右键菜单；有进行中的会话时，宠物头顶自动冒出窄卡气泡（进行中在最上，中断/失败的往下堆），全部结束自动消失。右键菜单「关闭宠物窗」后，这个开关会自动回到「关」。默认关。'
-              + (petWinError ? ' ⚠ ' + petWinError : ''),
-            control: h(Segmented, {
-              value: petWindowOn ? 'on' : 'off',
-              options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
-              onChange: (id) => {
-                const next = id === 'on'
-                writePetWindowEnabled(next)
-                setPetWindowOn(next)
-              },
-            }),
-          }),
-          petWindowOn ? h(Row, {
-            label: '宠物大小',
-            desc: '拖动滑块实时调整桌面宠物的大小（75%～150%）；在宠物上右键菜单也能调。',
-            control: h(PetScaleSlider, {
-              value: petWinScale,
-              onChange: (value) => {
-                scaleBusy.current = Date.now() + 700
-                setPetWinScale(value)
-                petWindowScaleRequest(value)
-              },
-            }),
-          }) : null,
-          pet === null ? null : h('div', { className: 'dsh-wb-row dsh-wb-row-stack' },
-            h('div', { className: 'dsh-wb-row-main' },
-              h('div', { className: 'dsh-wb-row-label' }, '宠物联动'),
-              h('div', { className: 'dsh-wb-row-desc' },
-                !petOn
-                  ? '已关闭：新会话不显示宠物。'
-                  : '来源：内置 Codex 宠物（自动导入）+ ~/.codex/pets + 自制目录。做新宠物：在 DSH 对话里说「帮我做一只宠物」，或点「打开宠物目录」手工放图集（1536×2288，规范见插件 docs/CODEX-PET-CONTRACT.md）。',
-              ),
-            ),
-            h('div', { className: 'dsh-wb-pet-bar' },
-              h('button', {
-                type: 'button',
-                className: 'dsh-wb-pet-open',
-                title: '打开自制宠物目录（图集放这里会被自动发现）',
-                onClick: openPetDir,
-              }, '打开宠物目录'),
-              pets.length > 1
-                ? h('div', { className: 'dsh-wb-pet-list', role: 'radiogroup', 'aria-label': '选择宠物' },
-                  pets.map((item) => {
-                    const on = pet.id === item.id
-                    return h('button', {
-                      key: item.id,
-                      type: 'button',
-                      role: 'radio',
-                      'aria-checked': on ? 'true' : 'false',
-                      className: 'dsh-wb-pet-option' + (on ? ' is-on' : ''),
-                      title: item.name || item.id,
-                      onClick: () => pickPet(item.id),
-                    },
-                      h('span', { className: 'dsh-wb-pet-thumb', style: petFrameStyle(item, 30) }),
-                      h('span', { className: 'dsh-wb-pet-name' }, item.name || item.id),
-                    )
-                  }),
-                )
-                : h('span', { className: 'dsh-wb-pet-chip' },
-                  h('span', { className: 'dsh-wb-pet-thumb', style: petFrameStyle(pet, 30) }),
-                  h('span', { className: 'dsh-wb-pet-name' }, pet.name),
-                ),
-              h(Segmented, {
-                value: petOn ? 'on' : 'off',
-                options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
-                onChange: (id) => {
-                  const next = id === 'on'
-                  writePetEnabled(next)
-                  setPetOn(next)
-                },
-              }),
-            ),
-          ),
         )
       }
 
@@ -3664,6 +3691,8 @@ html:has(body[data-ds-dark-theme]) .dsh-wb-ua:hover {
     const PET_API = '/dsh-familiars/pet/state'
     const PET_SWITCH_KEY = 'dsh-workbuddy-theme:pet'
     const PET_ID_KEY = 'dsh-workbuddy-theme:pet-id'
+    // 桌面宠物窗的独立形象；没单独选过时留空，跟随「宠物联动」那只。
+    const DESKPET_ID_KEY = 'dsh-workbuddy-theme:deskpet-pet-id'
     let petRequest = null
     const petListeners = new Set()
     function petInfo() {
@@ -3695,12 +3724,9 @@ html:has(body[data-ds-dark-theme]) .dsh-wb-ua:hover {
       document.documentElement.setAttribute('data-dsh-wb-pet', petsEnabled() && petEnabled() ? 'on' : 'off')
     }
 
-    function selectedPet(info) {
-      if (!info) return null
-      const list = info.pets
-      let id = null
-      try { id = localStorage.getItem(PET_ID_KEY) } catch { id = null }
-      const pet = (typeof id === 'string' && list.find((item) => item.id === id)) || list[0]
+    function petById(info, id) {
+      if (!info || !Array.isArray(info.pets)) return null
+      const pet = typeof id === 'string' ? info.pets.find((item) => item.id === id) : null
       if (!pet || typeof pet.url !== 'string' || pet.url === '') return null
       return {
         id: pet.id,
@@ -3708,6 +3734,27 @@ html:has(body[data-ds-dark-theme]) .dsh-wb-ua:hover {
         url: pet.url,
         version: Number(pet.version) || 1,
       }
+    }
+    function selectedPet(info) {
+      if (!info || !Array.isArray(info.pets) || info.pets.length === 0) return null
+      let id = null
+      try { id = localStorage.getItem(PET_ID_KEY) } catch { id = null }
+      return petById(info, id) || petById(info, info.pets[0].id)
+    }
+    /** 桌宠专用形象：单独记一个 id；没单独选过就跟随「宠物联动」那只。 */
+    function deskPetId() {
+      try { return localStorage.getItem(DESKPET_ID_KEY) || '' } catch { return '' }
+    }
+    function writeDeskPetId(id) {
+      try { localStorage.setItem(DESKPET_ID_KEY, id) } catch { /* 隐私模式写不了，忽略 */ }
+    }
+    function deskSelectedPet(info) {
+      const id = deskPetId()
+      if (id !== '') {
+        const pet = petById(info, id)
+        if (pet !== null) return pet
+      }
+      return selectedPet(info)
     }
     function petFrameStyle(pet, width) {
       const rows = pet.version >= 2 ? 11 : 9
@@ -3860,7 +3907,8 @@ html:has(body[data-ds-dark-theme]) .dsh-wb-ua:hover {
     function currentPetId() {
       return petInfo()
         .then((info) => {
-          const pet = selectedPet(info)
+          // 桌宠有独立形象就用自己的；没单独选过跟随立牌那只。
+          const pet = deskSelectedPet(info)
           return pet !== null ? pet.id : ''
         })
         .catch(() => '')
@@ -3876,11 +3924,61 @@ html:has(body[data-ds-dark-theme]) .dsh-wb-ua:hover {
         .then((response) => (response.ok ? response.json() : null))
         .catch(() => null)
     }
+    // 开窗失败/页面没出来时的原因：设置页常驻一条，应用内再弹一次 toast（不靠 hover）。
+    const PET_WINDOW_PAGE_FAIL = '宠物窗进程已启动，但页面没有加载出来（宿主准入被拒或宠物图集加载失败）。重启 DSH 后再试。'
+    const PET_WINDOW_NO_PETS = '宠物窗页面已加载，但没有可用的宠物图集。'
+    let petWindowProbeTimer = null
+    let petWindowToastAt = 0
+    function petWindowToast(text) {
+      const now = Date.now()
+      if (now - petWindowToastAt < 60_000) return
+      petWindowToastAt = now
+      try {
+        if (typeof eggShowLocalToast === 'function') eggShowLocalToast('桌宠：' + text)
+      } catch { /* 提示层不可用时设置页仍会显示 */ }
+    }
+    function setPetWindowError(text) {
+      if (petWindowErrorText === text) return
+      petWindowErrorText = text
+      if (text !== '') petWindowToast(text)
+      notifyGate()
+    }
+    /* 宿主只报「进程开没开」不够：页面被准入拦住时进程还活着。
+       新宿主 /state 带 ready（宠物页画完精灵图后报到），据此判页面是否真的出来了。 */
+    function judgePetWindowState(state, checkOpen) {
+      if (state === null) {
+        setPetWindowError('宠物窗接口不可用：宿主端改动需要重启 DSH 后生效。')
+        return
+      }
+      if (checkOpen && state.open !== true) {
+        setPetWindowError('宠物窗进程没有起来：' + (state.error ? String(state.error) : '未知原因'))
+        return
+      }
+      if (typeof state.ready === 'boolean' && state.ready !== true) {
+        setPetWindowError(PET_WINDOW_PAGE_FAIL)
+        return
+      }
+      if (state.problem === 'no-pets') {
+        setPetWindowError(PET_WINDOW_NO_PETS)
+        return
+      }
+      if (petWindowErrorText !== '') setPetWindowError('')
+    }
+    function schedulePetWindowProbe() {
+      if (petWindowProbeTimer !== null) clearTimeout(petWindowProbeTimer)
+      petWindowProbeTimer = setTimeout(() => {
+        petWindowProbeTimer = null
+        if (!petWindowEnabled()) return
+        petWindowState().then((state) => { if (petWindowEnabled()) judgePetWindowState(state, true) })
+      }, 9000)
+    }
     async function applyPetWindowState() {
       if (!petsEnabled()) {
         petWindowSeenOpen = false
         await petWindowRequest('close')
         petWindowOpenKnown = false
+        if (petWindowEnabled()) setPetWindowError('「总开关」已关闭，桌面宠物窗不会出现。')
+        else setPetWindowError('')
         return
       }
       if (!petWindowEnabled()) {
@@ -3888,6 +3986,7 @@ html:has(body[data-ds-dark-theme]) .dsh-wb-ua:hover {
           petWindowSeenOpen = false
           await petWindowRequest('close')
           petWindowOpenKnown = false
+          setPetWindowError('')
           return
         }
         // 宿主说窗口还活着，就别按陈旧开关误杀：重启竞态会把开关置成 0。把开关修回开。
@@ -3903,14 +4002,15 @@ html:has(body[data-ds-dark-theme]) .dsh-wb-ua:hover {
       }
       const pet = await currentPetId()
       const result = await petWindowRequest('open', { pet })
-      if (result === null) petWindowErrorText = '宠物窗接口未就绪：宿主端改动需重启 DSH 后生效。'
-      else if (result.ok === false) petWindowErrorText = String(result.error || '宠物窗启动失败')
+      if (result === null) setPetWindowError('宠物窗接口不可用：宿主端改动需要重启 DSH 后生效。')
+      else if (result.ok === false) setPetWindowError(String(result.error || '宠物窗启动失败'))
       else {
-        petWindowErrorText = ''
+        setPetWindowError('')
         if (result.open === true) {
           petWindowSeenOpen = true
           petWindowOpenedAt = Date.now()
           petWindowOpenKnown = true
+          schedulePetWindowProbe()
         }
       }
       notifyGate()
@@ -3918,7 +4018,11 @@ html:has(body[data-ds-dark-theme]) .dsh-wb-ua:hover {
     function writePetWindowEnabled(on) {
       petWindowUserOff = !on
       try { localStorage.setItem(PET_WINDOW_SWITCH_KEY, on ? '1' : '0') } catch { /* 隐私模式写不了，忽略 */ }
-      if (!on) petWindowSeenOpen = false
+      if (!on) {
+        petWindowSeenOpen = false
+        if (petWindowProbeTimer !== null) { clearTimeout(petWindowProbeTimer); petWindowProbeTimer = null }
+        setPetWindowError('')
+      }
       notifyGate()
       void syncPetWindow()
     }
@@ -3967,6 +4071,7 @@ html:has(body[data-ds-dark-theme]) .dsh-wb-ua:hover {
             if (state === null) return
             if (state.open === true) {
               petWindowOpenKnown = true
+              if (petWindowEnabled() && Date.now() - petWindowOpenedAt >= 9000) judgePetWindowState(state, false)
               pollPending()
               return
             }
@@ -3976,6 +4081,7 @@ html:has(body[data-ds-dark-theme]) .dsh-wb-ua:hover {
             if (Date.now() - petWindowOpenedAt < 15_000) return
             petWindowSeenOpen = false
             try { localStorage.setItem(PET_WINDOW_SWITCH_KEY, '0') } catch { /* 忽略 */ }
+            setPetWindowError('')
             notifyGate()
           })
           .catch(() => { /* 忽略 */ })
@@ -4056,6 +4162,10 @@ html:has(body[data-ds-dark-theme]) .dsh-wb-ua:hover {
         React.useEffect(() => {
           if (!cardOpen) return undefined
           const onDocDown = (event) => {
+            const target = event.target instanceof Element ? event.target : null
+            // 右键立牌本身不参与「点外部关闭」：mousedown 先于 contextmenu，
+            // 否则右键关卡的开关会被这里先关掉再被 contextmenu 拨回来，永远关不上。
+            if (target !== null && target.closest('.dsh-wb-perch') !== null) return
             if (idRef.current !== null && !idRef.current.contains(event.target)) setCardOpen(false)
           }
           document.addEventListener('mousedown', onDocDown)
@@ -4103,9 +4213,15 @@ html:has(body[data-ds-dark-theme]) .dsh-wb-ua:hover {
           if (press.moved) return
           // click：打开设置 + 连点计数；300ms～2000ms 是无效交互，两边都不进。
           if (dt < 300) {
+            setCardOpen(false)
             openFamiliarsSettings()
             eggsOnPerchClick()
           }
+        }
+        // 身份牌挂在立牌上：右键立牌开合，屏蔽原生右键菜单。
+        const onContextMenu = (event) => {
+          event.preventDefault()
+          setCardOpen((open) => !open)
         }
         const onPointerCancel = () => {
           const press = pressRef.current
@@ -4128,7 +4244,7 @@ html:has(body[data-ds-dark-theme]) .dsh-wb-ua:hover {
           h('button', {
             type: 'button',
             className: 'dsh-wb-perch',
-            title: pet.name + ' · 打开 Familiars 设置',
+            title: pet.name + ' · 左键打开设置 · 右键身份牌',
             'aria-label': '打开 Familiars 设置',
             style: petFrameStyle(pet, 72),
             onPointerDown,
@@ -4136,23 +4252,15 @@ html:has(body[data-ds-dark-theme]) .dsh-wb-ua:hover {
             onPointerUp,
             onPointerCancel,
             onClick,
+            onContextMenu,
           }),
-          h('div', { className: 'dsh-wb-perch-id', ref: idRef },
-            h('button', {
-              type: 'button',
-              className: 'dsh-wb-perch-idtag',
-              title: '宠物身份牌',
-              'aria-expanded': cardOpen,
-              onClick: () => setCardOpen(!cardOpen),
-            }, pet.name),
-            cardOpen ? h('div', { className: 'dsh-wb-perch-idcard' },
-              idRow('宠物', pet.name),
-              idRow('贪吃蛇最高', snakeBest > 0 ? String(snakeBest) : '还没玩过'),
-              idRow('方块最高', tetrisBest > 0 ? String(tetrisBest) : '还没玩过'),
-              idRow('彩蛋收集', `${eggInfo.litCount}/${eggInfo.total} · ${eggInfo.rating}`),
-              idRow('连续打卡', streak > 0 ? `${streak} 天` : '今天第一天'),
-            ) : null,
-          ),
+          cardOpen ? h('div', { className: 'dsh-wb-perch-idcard', ref: idRef },
+            idRow('宠物', pet.name),
+            idRow('贪吃蛇最高', snakeBest > 0 ? String(snakeBest) : '还没玩过'),
+            idRow('方块最高', tetrisBest > 0 ? String(tetrisBest) : '还没玩过'),
+            idRow('彩蛋收集', `${eggInfo.litCount}/${eggInfo.total} · ${eggInfo.rating}`),
+            idRow('连续打卡', streak > 0 ? `${streak} 天` : '今天第一天'),
+          ) : null,
         )
       }
     }

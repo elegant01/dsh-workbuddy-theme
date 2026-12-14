@@ -35,6 +35,21 @@ html:has(body[data-ds-dark-theme]) { --wb-pets-fallback-control-on: #2dd4b0; }
 .dsh-wb-row:not(.dsh-wb-row-stack) > :not(.dsh-wb-row-main) { flex: none; margin-left: auto; }
 .dsh-wb-row-label { font-size: 14px; line-height: 22px; color: var(--dsw-alias-label-primary); }
 .dsh-wb-row-desc { font-size: 12px; line-height: 20px; color: var(--dsw-alias-label-tertiary); }
+/* 桌宠窗开不起来/页面没出来：原因常驻在开关下方，不用悬停。 */
+.dsh-wb-pet-warn {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: -6px 0 10px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: .5px solid rgba(224, 49, 49, .28);
+  background: rgba(224, 49, 49, .07);
+  color: #d33a3a;
+  font-size: 12px;
+  line-height: 18px;
+}
+.dsh-wb-pet-warn-icon { flex: none; line-height: 18px; }
 .dsh-wb-segmented {
   display: inline-flex;
   flex: none;
@@ -1303,37 +1318,12 @@ html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch { display: block; 
   border-color: color-mix(in srgb, #d92d20 50%, transparent);
 }
 
-/* 立牌身份牌：挂在立牌正下方，小签可展开成数据卡（纯展示）。 */
-.dsh-wb-perch-id {
+/* 立牌身份牌：右键立牌开合，卡片直接挂在立牌正下方（纯展示）。 */
+.dsh-wb-perch-idcard {
   position: absolute;
   right: 0;
   top: calc(100% + 6px);
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
   z-index: 6;
-}
-.dsh-wb-perch-idtag {
-  max-width: 120px;
-  padding: 2px 8px;
-  border-radius: 8px;
-  background: var(--dsw-alias-bg-layer-1, #fff);
-  border: 1px solid var(--dsw-alias-border-secondary, rgba(15, 23, 42, .1));
-  box-shadow: 0 2px 6px rgba(15, 23, 42, .1);
-  font-size: 10px;
-  line-height: 15px;
-  color: var(--dsw-alias-label-secondary);
-  cursor: pointer;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.dsh-wb-perch-idtag:hover {
-  color: var(--dsw-alias-label-primary);
-  border-color: color-mix(in srgb, var(--wb-control-on, #2fbf71) 45%, transparent);
-}
-.dsh-wb-perch-idcard {
-  margin-top: 6px;
   width: 172px;
   padding: 8px 10px;
   border-radius: 12px;

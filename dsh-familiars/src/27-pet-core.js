@@ -5,6 +5,8 @@
     const PET_API = '/dsh-familiars/pet/state'
     const PET_SWITCH_KEY = 'dsh-workbuddy-theme:pet'
     const PET_ID_KEY = 'dsh-workbuddy-theme:pet-id'
+    // 桌面宠物窗的独立形象；没单独选过时留空，跟随「宠物联动」那只。
+    const DESKPET_ID_KEY = 'dsh-workbuddy-theme:deskpet-pet-id'
     let petRequest = null
     const petListeners = new Set()
     function petInfo() {
@@ -36,12 +38,9 @@
       document.documentElement.setAttribute('data-dsh-wb-pet', petsEnabled() && petEnabled() ? 'on' : 'off')
     }
 
-    function selectedPet(info) {
-      if (!info) return null
-      const list = info.pets
-      let id = null
-      try { id = localStorage.getItem(PET_ID_KEY) } catch { id = null }
-      const pet = (typeof id === 'string' && list.find((item) => item.id === id)) || list[0]
+    function petById(info, id) {
+      if (!info || !Array.isArray(info.pets)) return null
+      const pet = typeof id === 'string' ? info.pets.find((item) => item.id === id) : null
       if (!pet || typeof pet.url !== 'string' || pet.url === '') return null
       return {
         id: pet.id,
@@ -49,6 +48,27 @@
         url: pet.url,
         version: Number(pet.version) || 1,
       }
+    }
+    function selectedPet(info) {
+      if (!info || !Array.isArray(info.pets) || info.pets.length === 0) return null
+      let id = null
+      try { id = localStorage.getItem(PET_ID_KEY) } catch { id = null }
+      return petById(info, id) || petById(info, info.pets[0].id)
+    }
+    /** 桌宠专用形象：单独记一个 id；没单独选过就跟随「宠物联动」那只。 */
+    function deskPetId() {
+      try { return localStorage.getItem(DESKPET_ID_KEY) || '' } catch { return '' }
+    }
+    function writeDeskPetId(id) {
+      try { localStorage.setItem(DESKPET_ID_KEY, id) } catch { /* 隐私模式写不了，忽略 */ }
+    }
+    function deskSelectedPet(info) {
+      const id = deskPetId()
+      if (id !== '') {
+        const pet = petById(info, id)
+        if (pet !== null) return pet
+      }
+      return selectedPet(info)
     }
     function petFrameStyle(pet, width) {
       const rows = pet.version >= 2 ? 11 : 9

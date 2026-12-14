@@ -9,6 +9,10 @@ contextBridge.exposeInMainWorld('wbPet', {
   bubbleSize: (height) => ipcRenderer.send('wb-pet:bubble-size', height),
   activityShow: () => ipcRenderer.send('wb-pet:activity-show'),
   activityHide: () => ipcRenderer.send('wb-pet:activity-hide'),
+  // 带签名上报活动可见性：主进程据此判断「用户是否刚关掉这一组内容」。
+  activityVisibility: (signature) => ipcRenderer.send('wb-pet:activity-visibility', signature),
+  // 气泡页单条卡片的 ×：把这几个会话 id 交给主进程记住，这些卡不再顶出气泡。
+  dismissBubble: (ids) => ipcRenderer.send('wb-pet:dismiss-bubble', ids),
   focusMain: () => ipcRenderer.send('wb-pet:focus-main'),
   setScale: (scale) => ipcRenderer.send('wb-pet:scale', scale),
   menu: (state) => ipcRenderer.send('wb-pet:menu', state),

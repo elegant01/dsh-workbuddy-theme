@@ -3,13 +3,16 @@
 //    透明余量走点击穿透，所以窗口尺寸永远不变（缩放不再 resize，避免透明窗残影）。
 //  - 气泡窗：唯一一个气泡窗口，窄卡堆叠形态——进行中的会话排最上、
 //    其余进行中/中断/失败的往下堆，全部结束自动消失；宠物窗全程不 resize。
-const { app, BrowserWindow, ipcMain, screen, Menu } = require('electron')
+const { app, BrowserWindow, ipcMain, screen, Menu, session } = require('electron')
 const { spawn } = require('node:child_process')
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
 
 const WIDGET_URL = process.env.DSH_WB_PET_URL || ''
+// 0.3.0 宿主的启动令牌从 Connection 挪到了 Token 服务：入口根地址带 ?token=，
+// 先用它换一张签名 Cookie 存进本窗口的 session，页面和之后的接口请求才过得了准入。
+const BOOT_URL = process.env.DSH_WB_PET_BOOT_URL || ''
 const DATA_DIR = path.join(process.env.DSH_HOME || path.join(os.homedir(), '.dsh'), 'workbuddy-theme')
 const STATE_FILE = path.join(DATA_DIR, 'pet-window.json')
 // 固定窗口：最大宠物 180×195 + 四边 10px 余量 + 20px 动作余量。
@@ -25,6 +28,10 @@ let bubbleOpen = false
 let bubblePendingShow = false
 let bubbleHeight = 0
 let bubbleHideTimer = null
+// 用户点 × 关掉过的会话 id 列表：这些卡片不再出现，直到同一会话重新开跑。
+let bubbleDismissedIds = []
+// 文字气泡（彩蛋/完成提醒）展示期间，活动同步不要把它收掉。
+let bubbleToastUntil = 0
 let petScale = 1
 let dragOrigin = null
 let saveTimer = null
@@ -207,7 +214,7 @@ function showBubble() {
   }
   bubbleOpen = true
   bubblePendingShow = true
-  bubbleWin.webContents.send('wb-pet:cmd', 'refresh')
+  bubbleWin.webContents.send('wb-pet:cmd', 'refresh', bubbleDismissedIds)
 }
 
 function hideBubble() {
@@ -259,6 +266,8 @@ ipcMain.on('wb-pet:toast', (event, text) => {
   const value = String(text ?? '').trim().slice(0, 32)
   if (value === '') return
   pendingToastText = value
+  // 气泡页 3.8s 后自收，这里留出淡出余量，期间活动同步不要抢先收窗。
+  bubbleToastUntil = Date.now() + 4600
   if (bubbleWin && !bubbleWin.isDestroyed()) {
     const pending = pendingToastText
     pendingToastText = null
@@ -269,11 +278,14 @@ ipcMain.on('wb-pet:toast', (event, text) => {
   showBubble()
 })
 ipcMain.on('wb-pet:ready', () => {
+  // 气泡页每次加载先同步「哪些会话被用户关过」，避免旧卡片短暂闪回。
+  if (bubbleWin && !bubbleWin.isDestroyed()) bubbleWin.webContents.send('wb-pet:cmd', 'dismissed', bubbleDismissedIds)
   if (pendingToastText === null) return
   if (!bubbleWin || bubbleWin.isDestroyed()) return
   const pending = pendingToastText
   pendingToastText = null
   bubbleOpen = true
+  bubbleToastUntil = Date.now() + 4600
   bubbleWin.webContents.send('wb-pet:cmd', 'toast', pending)
 })
 
@@ -295,6 +307,44 @@ ipcMain.on('wb-pet:bubble-size', (event, height) => {
 
 ipcMain.on('wb-pet:activity-show', () => { showBubble() })
 ipcMain.on('wb-pet:activity-hide', () => { hideActivity() })
+
+// 用户点 × 关掉的会话 id 记在这里：这些卡片不再把气泡顶出来；
+// 同一会话重新开跑（status 回到 running）时算新进展，照常显示。
+function visibleSignature(signature) {
+  if (signature === '' || bubbleDismissedIds.length === 0) return signature
+  const dismissed = new Set(bubbleDismissedIds)
+  return signature.split('|').filter((part) => {
+    const cut = part.lastIndexOf(':')
+    if (cut <= 0) return true
+    const id = part.slice(0, cut)
+    const status = part.slice(cut + 1)
+    return !(dismissed.has(id) && status !== 'running')
+  }).join('|')
+}
+
+// 宠物页每轮把「当前该显示的会话签名」报上来，由主进程统一裁决：
+//  - 过滤掉用户关过的卡片后为空：没有值得弹的内容，收泡；
+//  - 还有内容（新会话开跑 / 关过的会话重新开跑）：显示气泡。
+ipcMain.on('wb-pet:activity-visibility', (event, signature) => {
+  const sig = visibleSignature(typeof signature === 'string' ? signature : '')
+  const toastShowing = Date.now() < bubbleToastUntil
+  if (sig === '') {
+    if (toastShowing) return
+    hideActivity()
+    return
+  }
+  if (toastShowing) return
+  showBubble()
+})
+
+// 气泡页单条 ×：把这张卡的会话 id 并进关闭列表（之前关过的继续记住），直到它重新开跑。
+// 窗口先不收：页面会立刻重绘剩下的卡；全关光时页面自己会收泡。
+ipcMain.on('wb-pet:dismiss-bubble', (event, ids) => {
+  if (!Array.isArray(ids)) return
+  const next = new Set(bubbleDismissedIds)
+  for (const id of ids) if (typeof id === 'string' && id !== '') next.add(id)
+  bubbleDismissedIds = [...next].slice(-32)
+})
 
 ipcMain.on('wb-pet:menu', (event, payload) => {
   if (!petWin || petWin.isDestroyed()) return
@@ -342,11 +392,37 @@ const DEBUG_PORT = Number(process.env.DSH_WB_PET_DEBUG) || 0
 if (DEBUG_PORT > 1024 && DEBUG_PORT < 65536) app.commandLine.appendSwitch('remote-debugging-port', String(DEBUG_PORT))
 
 // 宿主重启后靠这份 PID 锁找到滞留的旧宠物进程并清掉（见 index.js killStalePetWindow）。
-app.whenReady().then(() => {
+/* 入口地址带一次性启动令牌：GET 根地址会 303 到干净地址并下发签名 Cookie。
+   session.fetch 与窗口共用同一份 Cookie 存储，取完直接丢掉响应体。超时兜底，
+   令牌失效/旧宿主没有这个地址时也照常拉起窗口（页面自己会显示未授权）。 */
+async function mintAuthCookie() {
+  if (BOOT_URL === '') return
+  try {
+    const response = await session.defaultSession.fetch(BOOT_URL, { cache: 'no-store' })
+    try { await response.arrayBuffer() } catch { /* 响应体读不出来也不影响 Cookie 落盘 */ }
+  } catch { /* 换不到 Cookie 时退回裸页面 */ }
+}
+
+app.whenReady().then(async () => {
   try {
     fs.mkdirSync(DATA_DIR, { recursive: true })
     fs.writeFileSync(path.join(DATA_DIR, 'pet-window.pid'), String(process.pid), 'utf8')
   } catch { /* 写不了锁文件就退回旧行为 */ }
+  let mintSettled = BOOT_URL === ''
+  let minting = null
+  if (BOOT_URL !== '') {
+    minting = mintAuthCookie().finally(() => { mintSettled = true })
+    await Promise.race([
+      minting,
+      new Promise((resolve) => { setTimeout(resolve, 6000) }),
+    ])
+  }
   createPet()
+  // 换 Cookie 拖过了兜底超时：窗口先起来但页面还是 401，换好后再刷一次。
+  if (!mintSettled && minting !== null) {
+    void minting.then(() => {
+      if (petWin !== null && !petWin.isDestroyed()) petWin.reload()
+    })
+  }
 })
 app.on('window-all-closed', () => app.quit())

@@ -45,6 +45,10 @@
         React.useEffect(() => {
           if (!cardOpen) return undefined
           const onDocDown = (event) => {
+            const target = event.target instanceof Element ? event.target : null
+            // 右键立牌本身不参与「点外部关闭」：mousedown 先于 contextmenu，
+            // 否则右键关卡的开关会被这里先关掉再被 contextmenu 拨回来，永远关不上。
+            if (target !== null && target.closest('.dsh-wb-perch') !== null) return
             if (idRef.current !== null && !idRef.current.contains(event.target)) setCardOpen(false)
           }
           document.addEventListener('mousedown', onDocDown)
@@ -92,9 +96,15 @@
           if (press.moved) return
           // click：打开设置 + 连点计数；300ms～2000ms 是无效交互，两边都不进。
           if (dt < 300) {
+            setCardOpen(false)
             openFamiliarsSettings()
             eggsOnPerchClick()
           }
+        }
+        // 身份牌挂在立牌上：右键立牌开合，屏蔽原生右键菜单。
+        const onContextMenu = (event) => {
+          event.preventDefault()
+          setCardOpen((open) => !open)
         }
         const onPointerCancel = () => {
           const press = pressRef.current
@@ -117,7 +127,7 @@
           h('button', {
             type: 'button',
             className: 'dsh-wb-perch',
-            title: pet.name + ' · 打开 Familiars 设置',
+            title: pet.name + ' · 左键打开设置 · 右键身份牌',
             'aria-label': '打开 Familiars 设置',
             style: petFrameStyle(pet, 72),
             onPointerDown,
@@ -125,23 +135,15 @@
             onPointerUp,
             onPointerCancel,
             onClick,
+            onContextMenu,
           }),
-          h('div', { className: 'dsh-wb-perch-id', ref: idRef },
-            h('button', {
-              type: 'button',
-              className: 'dsh-wb-perch-idtag',
-              title: '宠物身份牌',
-              'aria-expanded': cardOpen,
-              onClick: () => setCardOpen(!cardOpen),
-            }, pet.name),
-            cardOpen ? h('div', { className: 'dsh-wb-perch-idcard' },
-              idRow('宠物', pet.name),
-              idRow('贪吃蛇最高', snakeBest > 0 ? String(snakeBest) : '还没玩过'),
-              idRow('方块最高', tetrisBest > 0 ? String(tetrisBest) : '还没玩过'),
-              idRow('彩蛋收集', `${eggInfo.litCount}/${eggInfo.total} · ${eggInfo.rating}`),
-              idRow('连续打卡', streak > 0 ? `${streak} 天` : '今天第一天'),
-            ) : null,
-          ),
+          cardOpen ? h('div', { className: 'dsh-wb-perch-idcard', ref: idRef },
+            idRow('宠物', pet.name),
+            idRow('贪吃蛇最高', snakeBest > 0 ? String(snakeBest) : '还没玩过'),
+            idRow('方块最高', tetrisBest > 0 ? String(tetrisBest) : '还没玩过'),
+            idRow('彩蛋收集', `${eggInfo.litCount}/${eggInfo.total} · ${eggInfo.rating}`),
+            idRow('连续打卡', streak > 0 ? `${streak} 天` : '今天第一天'),
+          ) : null,
         )
       }
     }

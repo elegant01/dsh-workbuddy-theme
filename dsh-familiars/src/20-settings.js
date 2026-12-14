@@ -171,13 +171,22 @@
           }
         }, [])
         const pet = selectedPet(pets.length === 0 ? null : { pets })
+        const deskPet = deskSelectedPet(pets.length === 0 ? null : { pets })
         function pickPet(id) {
           if (pet !== null && pet.id === id) return
           try { localStorage.setItem(PET_ID_KEY, id) } catch { /* 隐私模式写不了，忽略 */ }
           refreshPets()
-          void petWindowRequest('pet', { pet: id })
+          // 桌宠没单独选过形象时跟随立牌；单独选过就不再被这里改掉。
+          if (deskPetId() === '') void petWindowRequest('pet', { pet: id })
           // 彩蛋 E10 集邮家：每只宠物选中过一次即触发（触发后清空重新累计）。
           eggsOnPetSelect(id)
+        }
+        /** 桌宠单独换形象：只影响桌面宠物窗，立牌不动。 */
+        function pickDeskPet(id) {
+          if (deskPetId() === id) return
+          writeDeskPetId(id)
+          void petWindowRequest('pet', { pet: id })
+          refreshPets()
         }
         function openPetDir(event) {
           const btn = event.currentTarget
@@ -254,6 +263,109 @@
               },
             }),
           }),
+          h(Row, {
+            label: '桌面宠物窗',
+            desc: '在应用外开一只独立透明置顶的宠物，可拖到窗口外。单击挥手、双击跳跃、拖动跑动、右键菜单；有进行中的会话时，宠物头顶自动冒出窄卡气泡（进行中在最上，中断/失败的往下堆），全部结束自动消失。右键菜单「关闭宠物窗」后，这个开关会自动回到「关」。默认关。',
+            control: h(Segmented, {
+              value: petWindowOn ? 'on' : 'off',
+              options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
+              onChange: (id) => {
+                const next = id === 'on'
+                writePetWindowEnabled(next)
+                setPetWindowOn(next)
+              },
+            }),
+          }),
+          petWinError ? h('div', { className: 'dsh-wb-pet-warn', role: 'alert' },
+            h('span', { className: 'dsh-wb-pet-warn-icon', 'aria-hidden': 'true' }, '⚠'),
+            h('span', null, petWinError),
+          ) : null,
+          petWindowOn ? h(Row, {
+            label: '宠物大小',
+            desc: '拖动滑块实时调整桌面宠物的大小（75%～150%）；在宠物上右键菜单也能调。',
+            control: h(PetScaleSlider, {
+              value: petWinScale,
+              onChange: (value) => {
+                scaleBusy.current = Date.now() + 700
+                setPetWinScale(value)
+                petWindowScaleRequest(value)
+              },
+            }),
+          }) : null,
+          petWindowOn && pets.length > 1 ? h('div', { className: 'dsh-wb-row dsh-wb-row-stack' },
+            h('div', { className: 'dsh-wb-row-main' },
+              h('div', { className: 'dsh-wb-row-label' }, '桌宠形象'),
+              h('div', { className: 'dsh-wb-row-desc' }, '只换桌面宠物窗这一只；立牌仍用下面「宠物联动」里选的那只。没单独选过时跟随立牌。'),
+            ),
+            h('div', { className: 'dsh-wb-pet-bar' },
+              h('div', { className: 'dsh-wb-pet-list', role: 'radiogroup', 'aria-label': '选择桌宠' },
+                pets.map((item) => {
+                  const on = deskPet !== null && deskPet.id === item.id
+                  return h('button', {
+                    key: 'desk-' + item.id,
+                    type: 'button',
+                    role: 'radio',
+                    'aria-checked': on ? 'true' : 'false',
+                    className: 'dsh-wb-pet-option' + (on ? ' is-on' : ''),
+                    title: item.name || item.id,
+                    onClick: () => pickDeskPet(item.id),
+                  },
+                    h('span', { className: 'dsh-wb-pet-thumb', style: petFrameStyle(item, 30) }),
+                    h('span', { className: 'dsh-wb-pet-name' }, item.name || item.id),
+                  )
+                }),
+              ),
+            ),
+          ) : null,
+          pet === null ? null : h('div', { className: 'dsh-wb-row dsh-wb-row-stack' },
+            h('div', { className: 'dsh-wb-row-main' },
+              h('div', { className: 'dsh-wb-row-label' }, '宠物联动'),
+              h('div', { className: 'dsh-wb-row-desc' },
+                !petOn
+                  ? '已关闭：新会话不显示宠物。'
+                  : '来源：内置 Codex 宠物（自动导入）+ ~/.codex/pets + 自制目录。做新宠物：在 DSH 对话里说「帮我做一只宠物」，或点「打开宠物目录」手工放图集（1536×2288，规范见插件 docs/CODEX-PET-CONTRACT.md）。',
+              ),
+            ),
+            h('div', { className: 'dsh-wb-pet-bar' },
+              h('button', {
+                type: 'button',
+                className: 'dsh-wb-pet-open',
+                title: '打开自制宠物目录（图集放这里会被自动发现）',
+                onClick: openPetDir,
+              }, '打开宠物目录'),
+              pets.length > 1
+                ? h('div', { className: 'dsh-wb-pet-list', role: 'radiogroup', 'aria-label': '选择宠物' },
+                  pets.map((item) => {
+                    const on = pet.id === item.id
+                    return h('button', {
+                      key: item.id,
+                      type: 'button',
+                      role: 'radio',
+                      'aria-checked': on ? 'true' : 'false',
+                      className: 'dsh-wb-pet-option' + (on ? ' is-on' : ''),
+                      title: item.name || item.id,
+                      onClick: () => pickPet(item.id),
+                    },
+                      h('span', { className: 'dsh-wb-pet-thumb', style: petFrameStyle(item, 30) }),
+                      h('span', { className: 'dsh-wb-pet-name' }, item.name || item.id),
+                    )
+                  }),
+                )
+                : h('span', { className: 'dsh-wb-pet-chip' },
+                  h('span', { className: 'dsh-wb-pet-thumb', style: petFrameStyle(pet, 30) }),
+                  h('span', { className: 'dsh-wb-pet-name' }, pet.name),
+                ),
+              h(Segmented, {
+                value: petOn ? 'on' : 'off',
+                options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
+                onChange: (id) => {
+                  const next = id === 'on'
+                  writePetEnabled(next)
+                  setPetOn(next)
+                },
+              }),
+            ),
+          ),
           h(Row, {
             label: '每轮显示模型',
             desc: '每轮回复底部的时间后面加一行「模型名 · 本轮 token 消耗」，悬停弹出本轮用量卡片（模型路由、缓存命中、输入/输出/缓存明细）；数据取本轮实际计费路由，重试或子代理换了模型会并列。最新一轮常驻，更早轮次随动作行悬停出现。',
@@ -380,81 +492,6 @@
               },
             }),
           }),
-          h(Row, {
-            label: '桌面宠物窗',
-            desc: '在应用外开一只独立透明置顶的宠物，可拖到窗口外。单击挥手、双击跳跃、拖动跑动、右键菜单；有进行中的会话时，宠物头顶自动冒出窄卡气泡（进行中在最上，中断/失败的往下堆），全部结束自动消失。右键菜单「关闭宠物窗」后，这个开关会自动回到「关」。默认关。'
-              + (petWinError ? ' ⚠ ' + petWinError : ''),
-            control: h(Segmented, {
-              value: petWindowOn ? 'on' : 'off',
-              options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
-              onChange: (id) => {
-                const next = id === 'on'
-                writePetWindowEnabled(next)
-                setPetWindowOn(next)
-              },
-            }),
-          }),
-          petWindowOn ? h(Row, {
-            label: '宠物大小',
-            desc: '拖动滑块实时调整桌面宠物的大小（75%～150%）；在宠物上右键菜单也能调。',
-            control: h(PetScaleSlider, {
-              value: petWinScale,
-              onChange: (value) => {
-                scaleBusy.current = Date.now() + 700
-                setPetWinScale(value)
-                petWindowScaleRequest(value)
-              },
-            }),
-          }) : null,
-          pet === null ? null : h('div', { className: 'dsh-wb-row dsh-wb-row-stack' },
-            h('div', { className: 'dsh-wb-row-main' },
-              h('div', { className: 'dsh-wb-row-label' }, '宠物联动'),
-              h('div', { className: 'dsh-wb-row-desc' },
-                !petOn
-                  ? '已关闭：新会话不显示宠物。'
-                  : '来源：内置 Codex 宠物（自动导入）+ ~/.codex/pets + 自制目录。做新宠物：在 DSH 对话里说「帮我做一只宠物」，或点「打开宠物目录」手工放图集（1536×2288，规范见插件 docs/CODEX-PET-CONTRACT.md）。',
-              ),
-            ),
-            h('div', { className: 'dsh-wb-pet-bar' },
-              h('button', {
-                type: 'button',
-                className: 'dsh-wb-pet-open',
-                title: '打开自制宠物目录（图集放这里会被自动发现）',
-                onClick: openPetDir,
-              }, '打开宠物目录'),
-              pets.length > 1
-                ? h('div', { className: 'dsh-wb-pet-list', role: 'radiogroup', 'aria-label': '选择宠物' },
-                  pets.map((item) => {
-                    const on = pet.id === item.id
-                    return h('button', {
-                      key: item.id,
-                      type: 'button',
-                      role: 'radio',
-                      'aria-checked': on ? 'true' : 'false',
-                      className: 'dsh-wb-pet-option' + (on ? ' is-on' : ''),
-                      title: item.name || item.id,
-                      onClick: () => pickPet(item.id),
-                    },
-                      h('span', { className: 'dsh-wb-pet-thumb', style: petFrameStyle(item, 30) }),
-                      h('span', { className: 'dsh-wb-pet-name' }, item.name || item.id),
-                    )
-                  }),
-                )
-                : h('span', { className: 'dsh-wb-pet-chip' },
-                  h('span', { className: 'dsh-wb-pet-thumb', style: petFrameStyle(pet, 30) }),
-                  h('span', { className: 'dsh-wb-pet-name' }, pet.name),
-                ),
-              h(Segmented, {
-                value: petOn ? 'on' : 'off',
-                options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
-                onChange: (id) => {
-                  const next = id === 'on'
-                  writePetEnabled(next)
-                  setPetOn(next)
-                },
-              }),
-            ),
-          ),
         )
       }
 

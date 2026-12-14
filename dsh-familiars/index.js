@@ -322,6 +322,9 @@ const PET_PAGE_DIR = join(dirname(fileURLToPath(import.meta.url)), 'pet-window')
 let petWindowChild = null
 let petWindowError = ''
 let petWindowPetId = ''
+let petWindowStartedAt = 0
+let petWindowReadyAt = 0
+let petWindowReadyProblem = ''
 let pendingOpenSessionId = null
 let pendingOpenSessionAt = 0
 let pendingOpenSessionWorkspace = ''
@@ -408,6 +411,28 @@ function probeTasklist(pid) {
   })
 }
 
+/* 0.3.0 起宿主的 Connection 移除了 authenticatedUrl，启动令牌改由 Token 服务持有。
+   宿主自己打印/打开 dsh web 链接时走 webserver/entry-url 事件收集入口地址；插件也
+   发同一个事件就能同步拿到带 ?token= 的根地址。宠物窗先拿它换签名 Cookie，
+   之后的页面与接口请求才过得了宿主的准入。 */
+function petAuthEntryUrl(ctx, webServer, port) {
+  const baseUrl = `http://127.0.0.1:${port}/`
+  try {
+    const entries = []
+    ctx.emit(webServer, 'webserver/entry-url', baseUrl, entries)
+    const root = new URL(baseUrl)
+    for (const entry of entries) {
+      try {
+        const url = new URL(entry?.url)
+        if (url.origin !== root.origin || url.pathname !== root.pathname) continue
+        if (url.searchParams.getAll('token').length !== 1 || !url.searchParams.get('token')) continue
+        return url.href
+      } catch { /* 非 URL 条目跳过 */ }
+    }
+  } catch { /* 旧宿主没有这个事件 */ }
+  return ''
+}
+
 function startPetWindow(ctx, petId) {
   killStalePetWindow()
   if (typeof petId === 'string' && petId !== '') petWindowPetId = petId
@@ -417,8 +442,12 @@ function startPetWindow(ctx, petId) {
     petWindowError = '缺少 Electron 运行时：可安装任意 Electron（如 npm i -g electron），或设置环境变量 DSH_WORKBUDDY_PET_ELECTRON 指向 electron.exe；装了 agent-acta 插件也会自动复用它的运行时。'
     return { ok: false, open: false, error: petWindowError }
   }
+  let webServer = null
   let port = 0
-  try { port = ctx.get('webServer')?.port ?? 0 } catch { /* 未就绪 */ }
+  try {
+    webServer = ctx.get('webServer') ?? null
+    port = webServer?.port ?? 0
+  } catch { /* 未就绪 */ }
   if (!port) {
     petWindowError = '宿主 webServer 还未就绪'
     return { ok: false, open: false, error: petWindowError }
@@ -426,13 +455,17 @@ function startPetWindow(ctx, petId) {
   const url = new URL(`http://127.0.0.1:${port}${PET_WINDOW_BASE}/page`)
   if (petWindowPetId) url.searchParams.set('pet', petWindowPetId)
   let launchUrl = url.href
-  try {
-    const connection = ctx.get('connection')
-    if (connection !== undefined && connection !== null && typeof connection.authenticatedUrl === 'function') {
-      launchUrl = connection.authenticatedUrl(url.href)
-    }
-  } catch { /* 老宿主没有 connection，裸回环也能取到页面 */ }
-  const env = { ...process.env, DSH_WB_PET_URL: launchUrl, DSH_HOME: process.env.DSH_HOME ?? join(homedir(), '.dsh') }
+  // 新宿主：根地址上的 token 只用于换 Cookie，页面本身不能带 token（非根路径会被拒）。
+  const bootUrl = petAuthEntryUrl(ctx, webServer, port)
+  if (!bootUrl) {
+    try {
+      const connection = ctx.get('connection')
+      if (connection !== undefined && connection !== null && typeof connection.authenticatedUrl === 'function') {
+        launchUrl = connection.authenticatedUrl(url.href)
+      }
+    } catch { /* 老宿主没有 connection，裸回环也能取到页面 */ }
+  }
+  const env = { ...process.env, DSH_WB_PET_URL: launchUrl, DSH_WB_PET_BOOT_URL: bootUrl, DSH_HOME: process.env.DSH_HOME ?? join(homedir(), '.dsh') }
   delete env.ELECTRON_RUN_AS_NODE
   hookPetWindowExit()
   let child
@@ -444,17 +477,30 @@ function startPetWindow(ctx, petId) {
   }
   petWindowChild = child
   petWindowError = ''
+  petWindowStartedAt = Date.now()
+  petWindowReadyAt = 0
+  petWindowReadyProblem = ''
   child.once('error', (error) => {
     petWindowError = '宠物窗进程出错：' + String(error?.message ?? error)
     if (petWindowChild === child) petWindowChild = null
   })
-  child.once('exit', () => { if (petWindowChild === child) petWindowChild = null })
+  child.once('exit', () => {
+    if (petWindowChild === child) {
+      petWindowChild = null
+      petWindowStartedAt = 0
+      petWindowReadyAt = 0
+      petWindowReadyProblem = ''
+    }
+  })
   return { ok: true, open: true, petId: petWindowPetId }
 }
 
 function stopPetWindow() {
   const child = petWindowChild
   petWindowChild = null
+  petWindowStartedAt = 0
+  petWindowReadyAt = 0
+  petWindowReadyProblem = ''
   if (!child) return
   try { child.kill() } catch { /* 已退出 */ }
 }
@@ -1213,8 +1259,25 @@ export function apply(ctx) {
           if (!guarded(req, res)) return
           sendJson(res, 200, {
             open: petWindowOpen(), petId: petWindowPetId, error: petWindowError, scale: await loadPetWindowScale(),
+            startedAt: petWindowStartedAt,
+            ready: petWindowOpen() && petWindowReadyAt >= petWindowStartedAt && petWindowReadyAt > 0,
+            readyAt: petWindowReadyAt,
+            problem: petWindowReadyProblem,
             action: petWindowPendingAction, toast: petWindowPendingToast,
           })
+          return
+        }
+        /* 宠物页报到：页面（含精灵图）真的画出来了才回调这里。页面若被准入拦住，
+           脚本根本不执行，客户端就能按「进程在、页面没出来」给出原因。 */
+        if (req.method === 'POST' && path === `${PET_WINDOW_BASE}/ready`) {
+          if (!guarded(req, res)) return
+          let payload
+          try { payload = await readJsonBody(req, 4096) } catch { payload = null }
+          if (petWindowOpen()) {
+            petWindowReadyAt = Date.now()
+            petWindowReadyProblem = typeof payload?.problem === 'string' ? payload.problem.slice(0, 64) : ''
+          }
+          sendJson(res, 200, { ok: true })
           return
         }
         // 彩蛋动作点播：只允许白名单动作名；宠物页按 at 去重，重放不致命。
