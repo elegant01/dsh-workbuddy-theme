@@ -133,7 +133,28 @@
       applyKunGifGate()
     }
     function applyKunGifGate() {
-      document.documentElement.setAttribute('data-dsh-wb-kun-gif', isEnabled() && kunGifEnabled() ? 'on' : 'off')
+      const on = isEnabled() && kunGifEnabled()
+      document.documentElement.setAttribute('data-dsh-wb-kun-gif', on ? 'on' : 'off')
+      // 素材走内联变量：写进 CSS 规则的话单条 data URI 会被解析上限/截断问题整条丢弃，
+      // 开关随之失效。内联属性可被 CSSOM 完整接受，关闭时移除即回到无背景。
+      if (on) document.documentElement.style.setProperty('--wb-kun-gif', 'url("' + KUN_GIF_SRC + '")')
+      else document.documentElement.style.removeProperty('--wb-kun-gif')
+    }
+
+    /** 会话历史导航增强（WorkBuddy 式）：默认关，需在设置里显式打开。
+     *  该功能依赖宿主轮次轨的悬停态，宿主重排时容易把整个 GUI 拖卡，
+     *  先做成 opt-in，等稳定性验证过再考虑默认开。 */
+    const HISTORY_NAV_KEY = 'dsh-workbuddy-theme:history-nav'
+    function historyNavEnabled() {
+      try { return localStorage.getItem(HISTORY_NAV_KEY) === '1' } catch { return false }
+    }
+    function writeHistoryNav(on) {
+      try { localStorage.setItem(HISTORY_NAV_KEY, on ? '1' : '0') } catch { /* 隐私模式写不了，忽略 */ }
+      applyHistoryNavGate()
+    }
+    function applyHistoryNavGate() {
+      document.documentElement.setAttribute('data-dsh-wb-history-nav', isEnabled() && historyNavEnabled() ? 'on' : 'off')
+      notifyGate()
     }
 
     /** 输入框占位提示（0.3.0 的 conversation.input.placeholder chain）：

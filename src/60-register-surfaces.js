@@ -11,7 +11,6 @@
 
       if (React !== null && React !== undefined) {
         attach('sidebar.session.row.trailing', { id: 'workbuddy-dot', order: 10 }, makeTrailing(React))
-        attach('conversation.session.header.utilities', { id: 'workbuddy-stat', order: 10 }, makeUtility(React))
         attach('conversation.input.dock', { id: 'workbuddy-actions', order: 30 }, makeDock(React))
         // 回复时间后的抠图运球小人：order 100 排到 copy / branch / endInfo 之后。
         attach('conversation.chat.assistant-actions', { id: 'workbuddy-kun', order: 100 }, makeKunAction(React))

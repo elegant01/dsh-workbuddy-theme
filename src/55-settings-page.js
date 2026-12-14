@@ -98,6 +98,7 @@
         const [drift, setDriftState] = React.useState(DRIFT.active)
         const [codehl, setCodehl] = React.useState(codehlEnabled)
         const [surface, setSurface] = React.useState(surfaceEnabled)
+        const [historyNav, setHistoryNav] = React.useState(historyNavEnabled)
         const [placeholder, setPlaceholderState] = React.useState(placeholderEnabled)
         const [menuEntry, setMenuEntry] = React.useState(menuEntryEnabled)
         const [advanced, setAdvanced] = React.useState(advancedOpen)
@@ -501,6 +502,19 @@
             }),
           }),
           h(Row, {
+            label: '会话历史导航',
+            desc: '增强宿主左侧自带的轮次导航：那列横线在悬停时向右展开玻璃列表，列出全部用户消息（可滚动），点击平滑跳到该条；原生单轮预览被替换，关掉恢复宿主原样。',
+            control: h(Segmented, {
+              value: historyNav ? 'on' : 'off',
+              options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
+              onChange: (id) => {
+                const next = id === 'on'
+                writeHistoryNav(next)
+                setHistoryNav(next)
+              },
+            }),
+          }),
+          h(Row, {
             label: '输入框占位提示',
             desc: '空输入框里轮播 6 条 WorkBuddy 风格引导语（@ 文件、/ 命令、换行与搜索快捷键等）替代宿主固定提示；关掉回退宿主原样。新会话或刷新后生效。',
             control: h(Segmented, {
@@ -738,7 +752,7 @@
                   }
                   const IMPORT_KEYS = [
                     'enabled', 'bundled-font', 'accent', 'density', 'skin',
-                    'codehl', 'motion', 'icons', 'kun-gif', 'surface', 'boot-splash', 'boot-svg',
+                    'codehl', 'motion', 'icons', 'kun-gif', 'surface', 'history-nav', 'boot-splash', 'boot-svg',
                   ]
                   let applied = 0
                   try {
@@ -762,6 +776,7 @@
                     applyMotionGate()
                     applyIconsGate()
                     applyKunGifGate()
+                    applyHistoryNavGate()
                     notifyGate()
                   } catch { /* 单个 gate 失败不影响其余 */ }
                   try {
@@ -778,6 +793,7 @@
                   setIcons(iconsEnabled())
                   setKunGif(kunGifEnabled())
                   setSurface(surfaceEnabled())
+                  setHistoryNav(historyNavEnabled())
                   setBootSplash(bootSplashEnabled())
                   setBootSvg(customBootSvg())
                   setBootSvgOpen(false)

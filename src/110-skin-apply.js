@@ -108,6 +108,7 @@
           applyIconsGate()
           applyKunGifGate()
           applyDividerGate()
+          applyHistoryNavGate()
           notifyGate()
         })
       }
@@ -172,6 +173,7 @@
       applyIconsGate()
       applyKunGifGate()
       applyDividerGate()
+      applyHistoryNavGate()
       applyTheme()
       track(installTerminalCopyHooks())
       track(installThinkingHooks())
@@ -213,6 +215,9 @@
 
       // P2：会话行徽标 / 会话头统计 / 输入卡上方快捷条 / 独立设置页
       track(registerSurfaces(slots, React, note))
+
+      // 会话历史导航：右缘消息短横线 + 悬停展开的用户消息列表（WorkBuddy 同款）。
+      track(installHistoryNav())
 
       // 把本轮的全部清理登记交给宿主：插件被卸载 / 禁用 / 热重载时，
       // cordis 会调用 apply 的返回值。没有这一句，令牌层与结构 CSS 就会
