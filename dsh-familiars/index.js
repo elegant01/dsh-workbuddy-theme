@@ -978,399 +978,410 @@ export function apply(ctx) {
   } catch { /* 服务未就绪 */ }
   if (!webServer) return () => {}
 
-  const disposers = []
-  const add = (route) => { disposers.push(webServer.register(route)) }
-  /* 只服务 DSH 内部：renderer 的 fetch 统一带 x-dsh-workbuddy 头，宿主校验。
-     浏览器跨站请求发不出自定义头（CORS 预检必失败），裸 curl / 链接预览抓取
-     一律 403。与 theme 插件同一头约定，前端无需区分宿主。 */
-  const guarded = (req, res) => {
-    if (req.headers['x-dsh-workbuddy'] === 'dsh') return true
-    sendJson(res, 403, { error: 'forbidden' })
-    return false
-  }
-  add({
-    kind: 'prefix',
-    path: USAGE_BASE,
-    handler: (req, res) => {
-      void (async () => {
-        const url = new URL(req.url ?? '/', 'http://localhost')
-        if (req.method === 'GET' && url.pathname === `${USAGE_BASE}/heatmap`) {
-          if (!guarded(req, res)) return
-          sendJson(res, 200, await usageHeatmap(ctx))
-          return
-        }
-        sendJson(res, 404, { error: 'not found' })
-      })().catch(() => {
-        if (!res.headersSent) sendJson(res, 500, { error: 'usage route failed' })
-        else res.end()
-      })
-    },
-  })
-  add({
-    kind: 'prefix',
-    path: META_BASE,
-    handler: (req, res) => {
-      void (async () => {
-        const url = new URL(req.url ?? '/', 'http://localhost')
-        if (req.method === 'GET' && url.pathname === `${META_BASE}/state`) {
-          if (!guarded(req, res)) return
-          sendJson(res, 200, await pluginMeta())
-          return
-        }
-        sendJson(res, 404, { error: 'not found' })
-      })().catch(() => {
-        if (!res.headersSent) sendJson(res, 500, { error: 'meta read failed' })
-        else res.end()
-      })
-    },
-  })
-  // 增强提示词走独立前缀：webServer 的 prefix 路由只认注册的那一段路径，
-  // 挂在别的前缀下会落到宿主兜底（POST 直接 405）。
-  add({
-    kind: 'prefix',
-    path: ENHANCE_BASE,
-    handler: (req, res) => {
-      void (async () => {
-        const url = new URL(req.url ?? '/', 'http://localhost')
-        const path = url.pathname
-        if (req.method === 'GET' && path === `${ENHANCE_BASE}/models`) {
-          if (!guarded(req, res)) return
-          let llm
-          try {
-            llm = ctx.get('llm')
-          } catch {
-            llm = undefined
-          }
-          if (!llm || typeof llm.listProviders !== 'function') {
-            sendJson(res, 503, { error: { code: 'llm_unavailable', message: 'LLM 服务不可用' } })
+  const install = () => {
+    const disposers = []
+    const add = (route) => { disposers.push(webServer.register(route)) }
+    /* 只服务 DSH 内部：renderer 的 fetch 统一带 x-dsh-workbuddy 头，宿主校验。
+       浏览器跨站请求发不出自定义头（CORS 预检必失败），裸 curl / 链接预览抓取
+       一律 403。与 theme 插件同一头约定，前端无需区分宿主。 */
+    const guarded = (req, res) => {
+      if (req.headers['x-dsh-workbuddy'] === 'dsh') return true
+      sendJson(res, 403, { error: 'forbidden' })
+      return false
+    }
+    add({
+      kind: 'prefix',
+      path: USAGE_BASE,
+      handler: (req, res) => {
+        void (async () => {
+          const url = new URL(req.url ?? '/', 'http://localhost')
+          if (req.method === 'GET' && url.pathname === `${USAGE_BASE}/heatmap`) {
+            if (!guarded(req, res)) return
+            sendJson(res, 200, await usageHeatmap(ctx))
             return
           }
-          sendJson(res, 200, await listModelCatalog(llm, ctx))
-          return
-        }
-        if (req.method === 'POST' && path === `${ENHANCE_BASE}/run`) {
-          if (!guarded(req, res)) return
-          let payload
-          try {
-            payload = await readJsonBody(req, ENHANCE_MAX_INPUT * 4)
-          } catch (error) {
-            sendJson(res, error?.code === 'body_too_large' ? 413 : 400, {
-              error: { code: error?.code ?? 'bad_request', message: String(error?.message ?? error) },
+          sendJson(res, 404, { error: 'not found' })
+        })().catch(() => {
+          if (!res.headersSent) sendJson(res, 500, { error: 'usage route failed' })
+          else res.end()
+        })
+      },
+    })
+    add({
+      kind: 'prefix',
+      path: META_BASE,
+      handler: (req, res) => {
+        void (async () => {
+          const url = new URL(req.url ?? '/', 'http://localhost')
+          if (req.method === 'GET' && url.pathname === `${META_BASE}/state`) {
+            if (!guarded(req, res)) return
+            sendJson(res, 200, await pluginMeta())
+            return
+          }
+          sendJson(res, 404, { error: 'not found' })
+        })().catch(() => {
+          if (!res.headersSent) sendJson(res, 500, { error: 'meta read failed' })
+          else res.end()
+        })
+      },
+    })
+    // 增强提示词走独立前缀：webServer 的 prefix 路由只认注册的那一段路径，
+    // 挂在别的前缀下会落到宿主兜底（POST 直接 405）。
+    add({
+      kind: 'prefix',
+      path: ENHANCE_BASE,
+      handler: (req, res) => {
+        void (async () => {
+          const url = new URL(req.url ?? '/', 'http://localhost')
+          const path = url.pathname
+          if (req.method === 'GET' && path === `${ENHANCE_BASE}/models`) {
+            if (!guarded(req, res)) return
+            let llm
+            try {
+              llm = ctx.get('llm')
+            } catch {
+              llm = undefined
+            }
+            if (!llm || typeof llm.listProviders !== 'function') {
+              sendJson(res, 503, { error: { code: 'llm_unavailable', message: 'LLM 服务不可用' } })
+              return
+            }
+            sendJson(res, 200, await listModelCatalog(llm, ctx))
+            return
+          }
+          if (req.method === 'POST' && path === `${ENHANCE_BASE}/run`) {
+            if (!guarded(req, res)) return
+            let payload
+            try {
+              payload = await readJsonBody(req, ENHANCE_MAX_INPUT * 4)
+            } catch (error) {
+              sendJson(res, error?.code === 'body_too_large' ? 413 : 400, {
+                error: { code: error?.code ?? 'bad_request', message: String(error?.message ?? error) },
+              })
+              return
+            }
+            const result = await runEnhance(ctx, payload)
+            sendJson(res, result.status, result.body)
+            return
+          }
+          sendJson(res, 404, { error: 'not found' })
+        })().catch(() => {
+          if (!res.headersSent) sendJson(res, 500, { error: 'enhance failed' })
+          else res.end()
+        })
+      },
+    })
+    add({
+      kind: 'prefix',
+      path: BASE,
+      handler: (req, res) => {
+        void (async () => {
+          const url = new URL(req.url ?? '/', 'http://localhost')
+          const path = url.pathname
+          if (req.method === 'GET' && path === `${BASE}/state`) {
+            if (!guarded(req, res)) return
+            sendJson(res, 200, { pets: await listPets() })
+            return
+          }
+          if (req.method === 'GET' && path.startsWith(`${BASE}/asset/`)) {
+            const id = decodeURIComponent(path.slice(`${BASE}/asset/`.length))
+            const dirs = await petDirs()
+            const dir = CLEAN_ID.test(id) ? dirs.get(id) : undefined
+            if (dir === undefined) {
+              sendJson(res, 404, { error: 'pet not found' })
+              return
+            }
+            let bytes = null
+            let type = 'image/webp'
+            for (const [name, type_] of [['spritesheet.webp', 'image/webp'], ['spritesheet.png', 'image/png']]) {
+              try {
+                bytes = await readFile(join(dir, name))
+                type = type_
+                break
+              } catch { /* 试下一种 */ }
+            }
+            if (bytes === null) {
+              sendJson(res, 404, { error: 'pet not found' })
+              return
+            }
+            res.writeHead(200, { 'content-type': type, 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' })
+            res.end(bytes)
+            return
+          }
+          // 打开宠物目录（自制宠物放这里）：只允许本机回环请求触发 explorer。
+          if (req.method === 'POST' && path === `${BASE}/open-dir`) {
+            const remote = req.socket.remoteAddress ?? ''
+            if (!['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(remote)) {
+              sendJson(res, 403, { ok: false, error: '只允许本机打开文件夹' })
+              return
+            }
+            if (!guarded(req, res)) return
+            const home = process.env.DSH_HOME ?? join(homedir(), '.dsh')
+            const ownDir = join(home, 'workbuddy-theme', 'pets')
+            /* 优先打开真的有宠物的目录：Codex 原生 pets 只读借用，非空时它才是
+               用户心里的「宠物目录」；自有目录只有导入过宠物才非空。 */
+            let dir = ownDir
+            try {
+              const codexDir = join(homedir(), '.codex', 'pets')
+              const entries = await readdir(codexDir)
+              if (entries.some((name) => !name.startsWith('.'))) dir = codexDir
+            } catch { /* 没有 Codex 目录就开自有目录 */ }
+            await mkdir(ownDir, { recursive: true })
+            try {
+              const child = spawn('explorer', [dir], { stdio: 'ignore', windowsHide: true })
+              child.on('error', () => { /* explorer 打不开就忽略 */ })
+              focusExplorerWindow(dir)
+              sendJson(res, 200, { ok: true, dir })
+            } catch (error) {
+              sendJson(res, 500, { ok: false, error: String(error?.message ?? error) })
+            }
+            return
+          }
+          sendJson(res, 404, { error: 'not found' })
+        })().catch(() => {
+          if (!res.headersSent) sendJson(res, 500, { error: 'pet read failed' })
+          else res.end()
+        })
+      },
+    })
+    // 宠物活动框：最近会话的只读投影，异常一律降级为空列表（入口不报错）。
+    add({
+      kind: 'prefix',
+      path: ACTIVITY_BASE,
+      handler: (req, res) => {
+        void (async () => {
+          const url = new URL(req.url ?? '/', 'http://localhost')
+          if (req.method === 'GET' && url.pathname === `${ACTIVITY_BASE}/state`) {
+            if (!guarded(req, res)) return
+            try {
+              sendJson(res, 200, await activitySnapshot())
+            } catch {
+              sendJson(res, 200, { sessions: [], scannedAt: Date.now() })
+            }
+            return
+          }
+          if (req.method === 'POST' && url.pathname === `${ACTIVITY_BASE}/open-session`) {
+            if (!guarded(req, res)) return
+            let payload
+            try {
+              payload = await readJsonBody(req, 4096)
+            } catch {
+              sendJson(res, 400, { error: 'bad request' })
+              return
+            }
+            if (typeof payload?.id !== 'string' || payload.id === '') {
+              sendJson(res, 400, { error: 'session id required' })
+              return
+            }
+            pendingOpenSessionId = payload.id
+            pendingOpenSessionAt = Date.now()
+            pendingOpenSessionWorkspace = typeof payload.workspace === 'string' ? payload.workspace : ''
+            sendJson(res, 200, { ok: true })
+            return
+          }
+          if (req.method === 'GET' && url.pathname === `${ACTIVITY_BASE}/pending`) {
+            if (!guarded(req, res)) return
+            // 隐藏页也会轮询。队列不设「先到先得」，而是在 10 秒内对所有声明可见的页面重复投递，
+            // 客户端自己做去重；这样即使后台页先拿到，前台页也一定会在下一轮拿到。
+            if (url.searchParams.get('visible') !== '1' || pendingOpenSessionId === null || Date.now() - pendingOpenSessionAt > 10_000) {
+              pendingOpenSessionId = null
+              pendingOpenSessionWorkspace = ''
+              sendJson(res, 200, { id: null })
+              return
+            }
+            sendJson(res, 200, { id: pendingOpenSessionId, workspace: pendingOpenSessionWorkspace })
+            return
+          }
+          sendJson(res, 404, { error: 'not found' })
+        })().catch(() => {
+          if (!res.headersSent) sendJson(res, 500, { error: 'activity route failed' })
+          else res.end()
+        })
+      },
+    })
+    // 彩蛋进度：客户端整份读写，规则判定全在浏览器侧。
+    add({
+      kind: 'prefix',
+      path: EGGS_BASE,
+      handler: (req, res) => {
+        void (async () => {
+          const url = new URL(req.url ?? '/', 'http://localhost')
+          const path = url.pathname
+          if (req.method === 'GET' && path === `${EGGS_BASE}/state`) {
+            if (!guarded(req, res)) return
+            sendJson(res, 200, { state: await loadEggsStore(ctx) })
+            return
+          }
+          if (req.method === 'PUT' && path === `${EGGS_BASE}/state`) {
+            if (!guarded(req, res)) return
+            let payload
+            try {
+              payload = await readJsonBody(req, EGGS_STORE_MAX_BYTES)
+            } catch (error) {
+              sendJson(res, error?.code === 'body_too_large' ? 413 : 400, { error: 'bad request' })
+              return
+            }
+            if (payload === null || typeof payload !== 'object' || Array.isArray(payload)) {
+              sendJson(res, 400, { error: 'state must be an object' })
+              return
+            }
+            const ok = await saveEggsStore(ctx, payload)
+            sendJson(res, ok ? 200 : 500, { ok })
+            return
+          }
+          sendJson(res, 404, { error: 'not found' })
+        })().catch(() => {
+          if (!res.headersSent) sendJson(res, 500, { error: 'eggs route failed' })
+          else res.end()
+        })
+      },
+    })
+    // 桌面宠物窗：页面本体 + 开关/状态。页面无敏感数据，浏览器直接取；状态接口只给应用内。
+    add({
+      kind: 'prefix',
+      path: PET_WINDOW_BASE,
+      handler: (req, res) => {
+        void (async () => {
+          const url = new URL(req.url ?? '/', 'http://localhost')
+          const path = url.pathname
+          if (req.method === 'GET' && path === `${PET_WINDOW_BASE}/page`) {
+            let html
+            try {
+              html = await readFile(join(PET_PAGE_DIR, 'index.html'))
+            } catch {
+              sendJson(res, 500, { error: 'pet window page missing' })
+              return
+            }
+            res.writeHead(200, {
+              'content-type': 'text/html; charset=utf-8',
+              'cache-control': 'no-store',
+              'x-content-type-options': 'nosniff',
+            })
+            res.end(html)
+            return
+          }
+          if (req.method === 'GET' && path === `${PET_WINDOW_BASE}/state`) {
+            if (!guarded(req, res)) return
+            sendJson(res, 200, {
+              open: petWindowOpen(), petId: petWindowPetId, error: petWindowError, scale: await loadPetWindowScale(),
+              startedAt: petWindowStartedAt,
+              ready: petWindowOpen() && petWindowReadyAt >= petWindowStartedAt && petWindowReadyAt > 0,
+              readyAt: petWindowReadyAt,
+              problem: petWindowReadyProblem,
+              action: petWindowPendingAction, toast: petWindowPendingToast,
+              shadeDim: petWindowShadeDim,
             })
             return
           }
-          const result = await runEnhance(ctx, payload)
-          sendJson(res, result.status, result.body)
-          return
-        }
-        sendJson(res, 404, { error: 'not found' })
-      })().catch(() => {
-        if (!res.headersSent) sendJson(res, 500, { error: 'enhance failed' })
-        else res.end()
-      })
-    },
-  })
-  add({
-    kind: 'prefix',
-    path: BASE,
-    handler: (req, res) => {
-      void (async () => {
-        const url = new URL(req.url ?? '/', 'http://localhost')
-        const path = url.pathname
-        if (req.method === 'GET' && path === `${BASE}/state`) {
-          if (!guarded(req, res)) return
-          sendJson(res, 200, { pets: await listPets() })
-          return
-        }
-        if (req.method === 'GET' && path.startsWith(`${BASE}/asset/`)) {
-          const id = decodeURIComponent(path.slice(`${BASE}/asset/`.length))
-          const dirs = await petDirs()
-          const dir = CLEAN_ID.test(id) ? dirs.get(id) : undefined
-          if (dir === undefined) {
-            sendJson(res, 404, { error: 'pet not found' })
+          /* 宠物页报到：页面（含精灵图）真的画出来了才回调这里。页面若被准入拦住，
+             脚本根本不执行，客户端就能按「进程在、页面没出来」给出原因。 */
+          if (req.method === 'POST' && path === `${PET_WINDOW_BASE}/ready`) {
+            if (!guarded(req, res)) return
+            let payload
+            try { payload = await readJsonBody(req, 4096) } catch { payload = null }
+            if (petWindowOpen()) {
+              petWindowReadyAt = Date.now()
+              petWindowReadyProblem = typeof payload?.problem === 'string' ? payload.problem.slice(0, 64) : ''
+            }
+            sendJson(res, 200, { ok: true })
             return
           }
-          let bytes = null
-          let type = 'image/webp'
-          for (const [name, type_] of [['spritesheet.webp', 'image/webp'], ['spritesheet.png', 'image/png']]) {
-            try {
-              bytes = await readFile(join(dir, name))
-              type = type_
-              break
-            } catch { /* 试下一种 */ }
-          }
-          if (bytes === null) {
-            sendJson(res, 404, { error: 'pet not found' })
+          // 彩蛋动作点播：只允许白名单动作名；宠物页按 at 去重，重放不致命。
+          if (req.method === 'POST' && path === `${PET_WINDOW_BASE}/action`) {
+            if (!guarded(req, res)) return
+            let payload
+            try { payload = await readJsonBody(req, 4096) } catch { payload = null }
+            const name = typeof payload?.action === 'string' ? payload.action : ''
+            if (name !== 'wave' && name !== 'hop') {
+              sendJson(res, 400, { error: 'action must be wave or hop' })
+              return
+            }
+            petWindowPendingAction = { name, at: Date.now() }
+            sendJson(res, 200, { ok: true, open: petWindowOpen() })
             return
           }
-          res.writeHead(200, { 'content-type': type, 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' })
-          res.end(bytes)
-          return
-        }
-        // 打开宠物目录（自制宠物放这里）：只允许本机回环请求触发 explorer。
-        if (req.method === 'POST' && path === `${BASE}/open-dir`) {
-          const remote = req.socket.remoteAddress ?? ''
-          if (!['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(remote)) {
-            sendJson(res, 403, { ok: false, error: '只允许本机打开文件夹' })
+          /* 对话区滚动蒙层联动：主题包在离开/回到底部时上报，值是布尔不是一次性指令，
+             宠物页轮询 state 读到就给精灵切 .shade-dim。窗没开时也记下，开窗后自然生效。 */
+          if (req.method === 'POST' && path === `${PET_WINDOW_BASE}/shade`) {
+            if (!guarded(req, res)) return
+            let payload
+            try { payload = await readJsonBody(req, 4096) } catch { payload = null }
+            petWindowShadeDim = payload?.leaving === true
+            sendJson(res, 200, { ok: true, shadeDim: petWindowShadeDim })
             return
           }
-          if (!guarded(req, res)) return
-          const home = process.env.DSH_HOME ?? join(homedir(), '.dsh')
-          const ownDir = join(home, 'workbuddy-theme', 'pets')
-          /* 优先打开真的有宠物的目录：Codex 原生 pets 只读借用，非空时它才是
-             用户心里的「宠物目录」；自有目录只有导入过宠物才非空。 */
-          let dir = ownDir
-          try {
-            const codexDir = join(homedir(), '.codex', 'pets')
-            const entries = await readdir(codexDir)
-            if (entries.some((name) => !name.startsWith('.'))) dir = codexDir
-          } catch { /* 没有 Codex 目录就开自有目录 */ }
-          await mkdir(ownDir, { recursive: true })
-          try {
-            const child = spawn('explorer', [dir], { stdio: 'ignore', windowsHide: true })
-            child.on('error', () => { /* explorer 打不开就忽略 */ })
-            focusExplorerWindow(dir)
-            sendJson(res, 200, { ok: true, dir })
-          } catch (error) {
-            sendJson(res, 500, { ok: false, error: String(error?.message ?? error) })
-          }
-          return
-        }
-        sendJson(res, 404, { error: 'not found' })
-      })().catch(() => {
-        if (!res.headersSent) sendJson(res, 500, { error: 'pet read failed' })
-        else res.end()
-      })
-    },
-  })
-  // 宠物活动框：最近会话的只读投影，异常一律降级为空列表（入口不报错）。
-  add({
-    kind: 'prefix',
-    path: ACTIVITY_BASE,
-    handler: (req, res) => {
-      void (async () => {
-        const url = new URL(req.url ?? '/', 'http://localhost')
-        if (req.method === 'GET' && url.pathname === `${ACTIVITY_BASE}/state`) {
-          if (!guarded(req, res)) return
-          try {
-            sendJson(res, 200, await activitySnapshot())
-          } catch {
-            sendJson(res, 200, { sessions: [], scannedAt: Date.now() })
-          }
-          return
-        }
-        if (req.method === 'POST' && url.pathname === `${ACTIVITY_BASE}/open-session`) {
-          if (!guarded(req, res)) return
-          let payload
-          try {
-            payload = await readJsonBody(req, 4096)
-          } catch {
-            sendJson(res, 400, { error: 'bad request' })
+          // 彩蛋文字气泡：窗没开时直接报 open=false，客户端降级为应用内提示。
+          if (req.method === 'POST' && path === `${PET_WINDOW_BASE}/toast`) {
+            if (!guarded(req, res)) return
+            let payload
+            try { payload = await readJsonBody(req, 4096) } catch { payload = null }
+            const text = typeof payload?.text === 'string' ? payload.text.trim().slice(0, 32) : ''
+            if (text === '') {
+              sendJson(res, 400, { error: 'text required' })
+              return
+            }
+            const open = petWindowOpen()
+            if (open) petWindowPendingToast = { text, at: Date.now() }
+            sendJson(res, 200, { ok: true, open })
             return
           }
-          if (typeof payload?.id !== 'string' || payload.id === '') {
-            sendJson(res, 400, { error: 'session id required' })
+          if (req.method === 'POST' && path === `${PET_WINDOW_BASE}/scale`) {
+            if (!guarded(req, res)) return
+            let payload
+            try { payload = await readJsonBody(req, 4096) } catch { payload = null }
+            const n = Number(payload?.scale)
+            if (!Number.isFinite(n)) {
+              sendJson(res, 400, { error: 'scale required' })
+              return
+            }
+            petWindowScale = clampPetScale(n)
+            sendJson(res, 200, { ok: true, scale: petWindowScale })
             return
           }
-          pendingOpenSessionId = payload.id
-          pendingOpenSessionAt = Date.now()
-          pendingOpenSessionWorkspace = typeof payload.workspace === 'string' ? payload.workspace : ''
-          sendJson(res, 200, { ok: true })
-          return
-        }
-        if (req.method === 'GET' && url.pathname === `${ACTIVITY_BASE}/pending`) {
-          if (!guarded(req, res)) return
-          // 隐藏页也会轮询。队列不设「先到先得」，而是在 10 秒内对所有声明可见的页面重复投递，
-          // 客户端自己做去重；这样即使后台页先拿到，前台页也一定会在下一轮拿到。
-          if (url.searchParams.get('visible') !== '1' || pendingOpenSessionId === null || Date.now() - pendingOpenSessionAt > 10_000) {
-            pendingOpenSessionId = null
-            pendingOpenSessionWorkspace = ''
-            sendJson(res, 200, { id: null })
+          if (req.method === 'POST' && path === `${PET_WINDOW_BASE}/open`) {
+            if (!guarded(req, res)) return
+            let payload
+            try { payload = await readJsonBody(req, 4096) } catch { payload = null }
+            sendJson(res, 200, startPetWindow(ctx, payload?.pet))
             return
           }
-          sendJson(res, 200, { id: pendingOpenSessionId, workspace: pendingOpenSessionWorkspace })
-          return
-        }
-        sendJson(res, 404, { error: 'not found' })
-      })().catch(() => {
-        if (!res.headersSent) sendJson(res, 500, { error: 'activity route failed' })
-        else res.end()
-      })
-    },
-  })
-  // 彩蛋进度：客户端整份读写，规则判定全在浏览器侧。
-  add({
-    kind: 'prefix',
-    path: EGGS_BASE,
-    handler: (req, res) => {
-      void (async () => {
-        const url = new URL(req.url ?? '/', 'http://localhost')
-        const path = url.pathname
-        if (req.method === 'GET' && path === `${EGGS_BASE}/state`) {
-          if (!guarded(req, res)) return
-          sendJson(res, 200, { state: await loadEggsStore(ctx) })
-          return
-        }
-        if (req.method === 'PUT' && path === `${EGGS_BASE}/state`) {
-          if (!guarded(req, res)) return
-          let payload
-          try {
-            payload = await readJsonBody(req, EGGS_STORE_MAX_BYTES)
-          } catch (error) {
-            sendJson(res, error?.code === 'body_too_large' ? 413 : 400, { error: 'bad request' })
+          if (req.method === 'POST' && path === `${PET_WINDOW_BASE}/close`) {
+            if (!guarded(req, res)) return
+            stopPetWindow()
+            sendJson(res, 200, { ok: true, open: false })
             return
           }
-          if (payload === null || typeof payload !== 'object' || Array.isArray(payload)) {
-            sendJson(res, 400, { error: 'state must be an object' })
+          if (req.method === 'POST' && path === `${PET_WINDOW_BASE}/pet`) {
+            if (!guarded(req, res)) return
+            let payload
+            try { payload = await readJsonBody(req, 4096) } catch { payload = null }
+            if (typeof payload?.pet === 'string' && payload.pet !== '') petWindowPetId = payload.pet
+            sendJson(res, 200, { ok: true, petId: petWindowPetId })
             return
           }
-          const ok = await saveEggsStore(ctx, payload)
-          sendJson(res, ok ? 200 : 500, { ok })
-          return
-        }
-        sendJson(res, 404, { error: 'not found' })
-      })().catch(() => {
-        if (!res.headersSent) sendJson(res, 500, { error: 'eggs route failed' })
-        else res.end()
-      })
-    },
-  })
-  // 桌面宠物窗：页面本体 + 开关/状态。页面无敏感数据，浏览器直接取；状态接口只给应用内。
-  add({
-    kind: 'prefix',
-    path: PET_WINDOW_BASE,
-    handler: (req, res) => {
-      void (async () => {
-        const url = new URL(req.url ?? '/', 'http://localhost')
-        const path = url.pathname
-        if (req.method === 'GET' && path === `${PET_WINDOW_BASE}/page`) {
-          let html
-          try {
-            html = await readFile(join(PET_PAGE_DIR, 'index.html'))
-          } catch {
-            sendJson(res, 500, { error: 'pet window page missing' })
-            return
-          }
-          res.writeHead(200, {
-            'content-type': 'text/html; charset=utf-8',
-            'cache-control': 'no-store',
-            'x-content-type-options': 'nosniff',
-          })
-          res.end(html)
-          return
-        }
-        if (req.method === 'GET' && path === `${PET_WINDOW_BASE}/state`) {
-          if (!guarded(req, res)) return
-          sendJson(res, 200, {
-            open: petWindowOpen(), petId: petWindowPetId, error: petWindowError, scale: await loadPetWindowScale(),
-            startedAt: petWindowStartedAt,
-            ready: petWindowOpen() && petWindowReadyAt >= petWindowStartedAt && petWindowReadyAt > 0,
-            readyAt: petWindowReadyAt,
-            problem: petWindowReadyProblem,
-            action: petWindowPendingAction, toast: petWindowPendingToast,
-            shadeDim: petWindowShadeDim,
-          })
-          return
-        }
-        /* 宠物页报到：页面（含精灵图）真的画出来了才回调这里。页面若被准入拦住，
-           脚本根本不执行，客户端就能按「进程在、页面没出来」给出原因。 */
-        if (req.method === 'POST' && path === `${PET_WINDOW_BASE}/ready`) {
-          if (!guarded(req, res)) return
-          let payload
-          try { payload = await readJsonBody(req, 4096) } catch { payload = null }
-          if (petWindowOpen()) {
-            petWindowReadyAt = Date.now()
-            petWindowReadyProblem = typeof payload?.problem === 'string' ? payload.problem.slice(0, 64) : ''
-          }
-          sendJson(res, 200, { ok: true })
-          return
-        }
-        // 彩蛋动作点播：只允许白名单动作名；宠物页按 at 去重，重放不致命。
-        if (req.method === 'POST' && path === `${PET_WINDOW_BASE}/action`) {
-          if (!guarded(req, res)) return
-          let payload
-          try { payload = await readJsonBody(req, 4096) } catch { payload = null }
-          const name = typeof payload?.action === 'string' ? payload.action : ''
-          if (name !== 'wave' && name !== 'hop') {
-            sendJson(res, 400, { error: 'action must be wave or hop' })
-            return
-          }
-          petWindowPendingAction = { name, at: Date.now() }
-          sendJson(res, 200, { ok: true, open: petWindowOpen() })
-          return
-        }
-        /* 对话区滚动蒙层联动：主题包在离开/回到底部时上报，值是布尔不是一次性指令，
-           宠物页轮询 state 读到就给精灵切 .shade-dim。窗没开时也记下，开窗后自然生效。 */
-        if (req.method === 'POST' && path === `${PET_WINDOW_BASE}/shade`) {
-          if (!guarded(req, res)) return
-          let payload
-          try { payload = await readJsonBody(req, 4096) } catch { payload = null }
-          petWindowShadeDim = payload?.leaving === true
-          sendJson(res, 200, { ok: true, shadeDim: petWindowShadeDim })
-          return
-        }
-        // 彩蛋文字气泡：窗没开时直接报 open=false，客户端降级为应用内提示。
-        if (req.method === 'POST' && path === `${PET_WINDOW_BASE}/toast`) {
-          if (!guarded(req, res)) return
-          let payload
-          try { payload = await readJsonBody(req, 4096) } catch { payload = null }
-          const text = typeof payload?.text === 'string' ? payload.text.trim().slice(0, 32) : ''
-          if (text === '') {
-            sendJson(res, 400, { error: 'text required' })
-            return
-          }
-          const open = petWindowOpen()
-          if (open) petWindowPendingToast = { text, at: Date.now() }
-          sendJson(res, 200, { ok: true, open })
-          return
-        }
-        if (req.method === 'POST' && path === `${PET_WINDOW_BASE}/scale`) {
-          if (!guarded(req, res)) return
-          let payload
-          try { payload = await readJsonBody(req, 4096) } catch { payload = null }
-          const n = Number(payload?.scale)
-          if (!Number.isFinite(n)) {
-            sendJson(res, 400, { error: 'scale required' })
-            return
-          }
-          petWindowScale = clampPetScale(n)
-          sendJson(res, 200, { ok: true, scale: petWindowScale })
-          return
-        }
-        if (req.method === 'POST' && path === `${PET_WINDOW_BASE}/open`) {
-          if (!guarded(req, res)) return
-          let payload
-          try { payload = await readJsonBody(req, 4096) } catch { payload = null }
-          sendJson(res, 200, startPetWindow(ctx, payload?.pet))
-          return
-        }
-        if (req.method === 'POST' && path === `${PET_WINDOW_BASE}/close`) {
-          if (!guarded(req, res)) return
-          stopPetWindow()
-          sendJson(res, 200, { ok: true, open: false })
-          return
-        }
-        if (req.method === 'POST' && path === `${PET_WINDOW_BASE}/pet`) {
-          if (!guarded(req, res)) return
-          let payload
-          try { payload = await readJsonBody(req, 4096) } catch { payload = null }
-          if (typeof payload?.pet === 'string' && payload.pet !== '') petWindowPetId = payload.pet
-          sendJson(res, 200, { ok: true, petId: petWindowPetId })
-          return
-        }
-        sendJson(res, 404, { error: 'not found' })
-      })().catch(() => {
-        if (!res.headersSent) sendJson(res, 500, { error: 'pet window route failed' })
-        else res.end()
-      })
-    },
-  })
-  // 冷扫描在启动后自动预热：首次打开概览卡就是缓存好的结果，不用等几十秒。
-  setTimeout(() => { void usageHeatmap(ctx).catch(() => {}) }, 3000)
-  return () => {
-    stopPetWindow()
-    for (const dispose of disposers) {
-      try { dispose?.() } catch { /* 已注销 */ }
+          sendJson(res, 404, { error: 'not found' })
+        })().catch(() => {
+          if (!res.headersSent) sendJson(res, 500, { error: 'pet window route failed' })
+          else res.end()
+        })
+      },
+    })
+    // 冷扫描在启动后自动预热：首次打开概览卡就是缓存好的结果，不用等几十秒。
+    setTimeout(() => { void usageHeatmap(ctx).catch(() => {}) }, 3000)
+    return () => {
+      stopPetWindow()
+      for (const dispose of disposers) {
+        try { dispose?.() } catch { /* 已注销 */ }
+      }
     }
   }
+  /* 路由注册跟生命周期回收：热重载会再次 apply，旧路由不注销就撞
+     「webserver: duplicate prefix route」。用 ctx.effect 托管，退化时手动返回注销函数。 */
+  if (typeof ctx.effect === 'function') {
+    try {
+      ctx.effect(install, 'dsh-familiars: http routes')
+      return
+    } catch { /* 宿主不支持 effect，退回直接注册 */ }
+  }
+  return install()
 }
