@@ -178,6 +178,7 @@
       track(installTerminalCopyHooks())
       track(installThinkingHooks())
       track(installMenuEntryHooks())
+      track(installScrollShade())
 
       // 3. 设置页那一行：用 enabled 决定是否叠加令牌层，而不是靠点主题。
       //    宿主的主题偏好只认 light / dark / system，

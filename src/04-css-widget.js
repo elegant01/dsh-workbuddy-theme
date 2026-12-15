@@ -1180,6 +1180,25 @@ html[data-dsh-wb-history-nav="on"][data-dsh-wb-hn="on"] [data-conversation-scrol
   z-index: 30;
   font-family: inherit;
 }
+/* 1px 外阴影画在未裁切的 frame 上：__panel 自己有 clip-path/overflow:hidden，
+   box-shadow 和 filter 会一起被裁掉；drop-shadow 挂在父层才能沿 clip 轮廓透出去。
+   frame 必须 pointer-events:none，否则收起态会挡住整块会话区。
+   只在展开落定（--open 且 --settled）后挂 filter：展开/收起过程中给整块 __panel 做
+   drop-shadow 会让每一帧 clip-path 都要重栅格化整块 300×400 区域，主线程被拖住后
+   横向裁剪明显滞后于合成线程上的横线/文字位移，看起来又变成「先竖向散开、再向右展开」。
+   动画期间用 __surface 自己的 1px 边框描轮廓，落定后再补这层 1px 外阴影。 */
+.dsh-wb-hn__frame {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  filter: none;
+}
+.dsh-wb-hn--open.dsh-wb-hn--settled .dsh-wb-hn__frame {
+  filter: drop-shadow(0 0 1px rgba(0, 0, 0, .28));
+}
+html:has(body[data-ds-dark-theme]) .dsh-wb-hn--open.dsh-wb-hn--settled .dsh-wb-hn__frame {
+  filter: drop-shadow(0 0 1px rgba(0, 0, 0, .55));
+}
 .dsh-wb-hn__panel {
   width: 100%;
   height: 100%;
@@ -1188,28 +1207,26 @@ html[data-dsh-wb-history-nav="on"][data-dsh-wb-hn="on"] [data-conversation-scrol
   position: relative;
   overflow: hidden;
   contain: layout paint;
-  clip-path: inset(var(--dsh-hn-closed-inset, 0px) calc(100% - 40px) var(--dsh-hn-closed-inset, 0px) 0 round 16px);
+  clip-path: inset(var(--dsh-hn-closed-inset, 0px) calc(100% - 40px) 0 0 round 16px);
   pointer-events: none;
+  will-change: clip-path;
   transition: clip-path var(--hn-collapse-dur) var(--hn-collapse-ease);
 }
 .dsh-wb-hn__surface {
   position: absolute;
-  top: var(--dsh-hn-closed-inset, 0px);
-  right: calc(100% - 40px);
-  bottom: var(--dsh-hn-closed-inset, 0px);
-  left: 0;
-  border: .5px solid var(--dsw-alias-border-l1);
+  inset: 0;
+  border: 1px solid var(--dsw-alias-border-l1);
   border-radius: 16px;
   opacity: 0;
   /* 底色用不透明层色：WorkBuddy 原版是 90% + 背景模糊，DSH 里透出会话内容显得脏，
-     用户要求实底，这里就不再用 color-mix 与 backdrop-filter。 */
+     用户要求实底，这里就不再用 color-mix 与 backdrop-filter。
+     外阴影在 __panel 的 clip-path 下会被整块裁掉、白画还多一遍栅格化，这里不放；
+     轮廓改由 1px 边框保证，外阴影交给 frame 落定后的 drop-shadow。 */
   background: var(--dsw-alias-bg-layer-1);
-  box-shadow: var(--dsw-elevation-panel, 0 8px 24px rgba(15, 23, 42, .12));
-  transition:
-    top var(--hn-collapse-dur) var(--hn-collapse-ease),
-    bottom var(--hn-collapse-dur) var(--hn-collapse-ease),
-    right var(--hn-collapse-dur) var(--hn-collapse-ease),
-    opacity var(--hn-collapse-dur) var(--hn-collapse-ease);
+  /* 不再单独过渡 top/bottom/right：那些是布局属性，主线程晚一帧就会变成
+     「先竖着展开、再横向展开」。现在只让 __panel 的 clip-path 一个属性同时驱动横竖。
+     收起态 __surface 必须透明：__panel 的 40px clip 区域只是交互热区，
+     不能画成常驻白块盖住宿主轮次轨。 */
 }
 .dsh-wb-hn__list {
   position: absolute;
@@ -1291,18 +1308,22 @@ html[data-dsh-wb-history-nav="on"][data-dsh-wb-hn="on"] [data-conversation-scrol
 }
 .dsh-wb-hn__item--active .dsh-wb-hn__mark { border-top-color: var(--dsw-alias-label-primary); opacity: 1; }
 .dsh-wb-hn--open .dsh-wb-hn__panel {
-  clip-path: inset(var(--dsh-hn-expanded-inset, 0px) 0 var(--dsh-hn-expanded-inset, 0px) 0 round 16px);
+  clip-path: inset(var(--dsh-hn-expanded-inset, 0px) 0 0 0 round 16px);
   pointer-events: auto;
   transition-duration: var(--hn-expand-dur);
   transition-timing-function: var(--hn-expand-ease);
 }
+/* __surface 铺满 __panel，横竖显隐仍完全交给 __panel 的 clip-path；
+   底色不能再做淡入：clip 用 easeOut 前段几乎走完，若 opacity 这时候才慢慢升，
+   用户只会先看到内部线条竖向撑开，白底像第二轮才横向出现。展开瞬间直接置 1，
+   收回时等 clip 收完（.343s）再瞬间隐藏。 */
 .dsh-wb-hn--open .dsh-wb-hn__surface {
-  top: var(--dsh-hn-expanded-inset, 0px);
-  bottom: var(--dsh-hn-expanded-inset, 0px);
-  right: 0;
   opacity: 1;
-  transition-duration: var(--hn-expand-dur);
-  transition-timing-function: var(--hn-expand-ease);
+  transition: none;
+}
+.dsh-wb-hn--closing .dsh-wb-hn__surface {
+  opacity: 0;
+  transition: opacity 0s linear var(--hn-collapse-dur);
 }
 .dsh-wb-hn--open .dsh-wb-hn__list {
   scrollbar-width: thin;
@@ -1365,11 +1386,16 @@ html[data-dsh-wb-history-nav="on"][data-dsh-wb-hn="on"] [data-conversation-scrol
 .dsh-wb-hn__list--fade-top {
   mask-image: linear-gradient(to bottom, transparent 0, #000 16px, #000 100%);
 }
-.dsh-wb-hn__list--fade-bottom {
-  mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 16px), transparent 100%);
+/* 底部不再做渐隐：这条 mask 会把列表最后一行文字抹成半透明，
+   用户反馈"底部透明"看着脏、不像 WorkBuddy。只保留顶部渐隐。
+   保留类名拼法（-webkit- 前缀一并清掉），避免旧样式残留。 */
+.dsh-wb-hn__list--fade-bottom,
+.dsh-wb-hn__list--fade-top.dsh-wb-hn__list--fade-bottom {
+  -webkit-mask-image: none;
+  mask-image: none;
 }
 .dsh-wb-hn__list--fade-top.dsh-wb-hn__list--fade-bottom {
-  mask-image: linear-gradient(to bottom, transparent 0, #000 16px, #000 calc(100% - 16px), transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 16px, #000 100%);
 }
 @media (prefers-reduced-motion: reduce) {
   .dsh-wb-hn__panel,

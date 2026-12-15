@@ -1822,6 +1822,53 @@ html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [data-selection-ac
   text-overflow: ellipsis;
 }
 
+/* ============ 30. 输入区上方滚动蒙层（无开关，默认开）============
+   完全走宿主原生几何，插件零测量、零监听：
+
+   宿主 0.3.x 已经把 composerSeat 放在 position:sticky / bottom:0 /
+   z-index:9，宽度铺满 [data-conversation-scroll]，始终贴着输入卡；
+   同时只在「没跟随尾部」时才渲染回到底部按钮，并把同一状态写成
+   root 上的 data-chat-following-tail=""。两者由同一个 React state 驱动，
+   所以读这个属性就等于读按钮的显隐，不需要自己算 scrollHeight-scrollTop。
+
+   于是渐变直接挂 composerSeat 的 ::before：
+     - bottom:100% 贴在输入卡上沿，向上铺 88px；
+     - left/right:0 铺满整行，把右上角立牌和回到底部按钮一并压住；
+     - :has() 读宿主属性切显隐，宿主流式渲染时由浏览器增量维护，
+       不再有插件侧的 scroll / MutationObserver / rAF / getBoundingClientRect
+       参与，流式对话不会因此掉帧。
+
+   只有真的有消息流（[data-chat-flow]）且没跟随尾部时才亮；
+   hero 空页面没有消息流，不会误显示。
+
+   颜色用宿主 composerSeat 自带渐变同一个 --dsw-alias-bg-base，
+   明暗主题自动跟随；不画自己的按钮——宿主按钮在立牌左侧，重复反而突兀。 */
+/* 输入卡抬到蒙层之上：蒙层要向下探进 seat 盖住那段过渡缝，但不能糊住卡内文字。
+   position:relative 只为本层 z-index 服务，不改布局。 */
+[data-dsh-wb] [data-composer-card] { position: relative; z-index: 1; }
+[data-dsh-wb] [data-composer-seat]::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  /* 底边下探 40px 进入 seat（宿主自带 36px 透明→实色过渡就在这段），
+     高度补同量让上沿仍停在 seat 顶边上方 88px：遮罩一路盖到输入卡顶边，
+     不再在两者之间留白。卡本身 z-index:1 压在蒙层上，文字不受影响。 */
+  bottom: calc(100% - 40px);
+  height: 128px;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .24s ease;
+  background: linear-gradient(to top,
+    var(--dsw-alias-bg-base, var(--dsw-alias-bg-layer-1, #fff)) 0%,
+    color-mix(in srgb, var(--dsw-alias-bg-base, var(--dsw-alias-bg-layer-1, #fff)) 92%, transparent) 26%,
+    color-mix(in srgb, var(--dsw-alias-bg-base, var(--dsw-alias-bg-layer-1, #fff)) 55%, transparent) 58%,
+    transparent 100%);
+}
+[data-dsh-wb] [data-conversation-scroll]:has([data-chat-flow]):not(:has([data-chat-following-tail])) [data-composer-seat]::before {
+  opacity: 1;
+}
 `
 
 
@@ -3029,6 +3076,25 @@ html[data-dsh-wb-history-nav="on"][data-dsh-wb-hn="on"] [data-conversation-scrol
   z-index: 30;
   font-family: inherit;
 }
+/* 1px 外阴影画在未裁切的 frame 上：__panel 自己有 clip-path/overflow:hidden，
+   box-shadow 和 filter 会一起被裁掉；drop-shadow 挂在父层才能沿 clip 轮廓透出去。
+   frame 必须 pointer-events:none，否则收起态会挡住整块会话区。
+   只在展开落定（--open 且 --settled）后挂 filter：展开/收起过程中给整块 __panel 做
+   drop-shadow 会让每一帧 clip-path 都要重栅格化整块 300×400 区域，主线程被拖住后
+   横向裁剪明显滞后于合成线程上的横线/文字位移，看起来又变成「先竖向散开、再向右展开」。
+   动画期间用 __surface 自己的 1px 边框描轮廓，落定后再补这层 1px 外阴影。 */
+.dsh-wb-hn__frame {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  filter: none;
+}
+.dsh-wb-hn--open.dsh-wb-hn--settled .dsh-wb-hn__frame {
+  filter: drop-shadow(0 0 1px rgba(0, 0, 0, .28));
+}
+html:has(body[data-ds-dark-theme]) .dsh-wb-hn--open.dsh-wb-hn--settled .dsh-wb-hn__frame {
+  filter: drop-shadow(0 0 1px rgba(0, 0, 0, .55));
+}
 .dsh-wb-hn__panel {
   width: 100%;
   height: 100%;
@@ -3037,28 +3103,26 @@ html[data-dsh-wb-history-nav="on"][data-dsh-wb-hn="on"] [data-conversation-scrol
   position: relative;
   overflow: hidden;
   contain: layout paint;
-  clip-path: inset(var(--dsh-hn-closed-inset, 0px) calc(100% - 40px) var(--dsh-hn-closed-inset, 0px) 0 round 16px);
+  clip-path: inset(var(--dsh-hn-closed-inset, 0px) calc(100% - 40px) 0 0 round 16px);
   pointer-events: none;
+  will-change: clip-path;
   transition: clip-path var(--hn-collapse-dur) var(--hn-collapse-ease);
 }
 .dsh-wb-hn__surface {
   position: absolute;
-  top: var(--dsh-hn-closed-inset, 0px);
-  right: calc(100% - 40px);
-  bottom: var(--dsh-hn-closed-inset, 0px);
-  left: 0;
-  border: .5px solid var(--dsw-alias-border-l1);
+  inset: 0;
+  border: 1px solid var(--dsw-alias-border-l1);
   border-radius: 16px;
   opacity: 0;
   /* 底色用不透明层色：WorkBuddy 原版是 90% + 背景模糊，DSH 里透出会话内容显得脏，
-     用户要求实底，这里就不再用 color-mix 与 backdrop-filter。 */
+     用户要求实底，这里就不再用 color-mix 与 backdrop-filter。
+     外阴影在 __panel 的 clip-path 下会被整块裁掉、白画还多一遍栅格化，这里不放；
+     轮廓改由 1px 边框保证，外阴影交给 frame 落定后的 drop-shadow。 */
   background: var(--dsw-alias-bg-layer-1);
-  box-shadow: var(--dsw-elevation-panel, 0 8px 24px rgba(15, 23, 42, .12));
-  transition:
-    top var(--hn-collapse-dur) var(--hn-collapse-ease),
-    bottom var(--hn-collapse-dur) var(--hn-collapse-ease),
-    right var(--hn-collapse-dur) var(--hn-collapse-ease),
-    opacity var(--hn-collapse-dur) var(--hn-collapse-ease);
+  /* 不再单独过渡 top/bottom/right：那些是布局属性，主线程晚一帧就会变成
+     「先竖着展开、再横向展开」。现在只让 __panel 的 clip-path 一个属性同时驱动横竖。
+     收起态 __surface 必须透明：__panel 的 40px clip 区域只是交互热区，
+     不能画成常驻白块盖住宿主轮次轨。 */
 }
 .dsh-wb-hn__list {
   position: absolute;
@@ -3140,18 +3204,22 @@ html[data-dsh-wb-history-nav="on"][data-dsh-wb-hn="on"] [data-conversation-scrol
 }
 .dsh-wb-hn__item--active .dsh-wb-hn__mark { border-top-color: var(--dsw-alias-label-primary); opacity: 1; }
 .dsh-wb-hn--open .dsh-wb-hn__panel {
-  clip-path: inset(var(--dsh-hn-expanded-inset, 0px) 0 var(--dsh-hn-expanded-inset, 0px) 0 round 16px);
+  clip-path: inset(var(--dsh-hn-expanded-inset, 0px) 0 0 0 round 16px);
   pointer-events: auto;
   transition-duration: var(--hn-expand-dur);
   transition-timing-function: var(--hn-expand-ease);
 }
+/* __surface 铺满 __panel，横竖显隐仍完全交给 __panel 的 clip-path；
+   底色不能再做淡入：clip 用 easeOut 前段几乎走完，若 opacity 这时候才慢慢升，
+   用户只会先看到内部线条竖向撑开，白底像第二轮才横向出现。展开瞬间直接置 1，
+   收回时等 clip 收完（.343s）再瞬间隐藏。 */
 .dsh-wb-hn--open .dsh-wb-hn__surface {
-  top: var(--dsh-hn-expanded-inset, 0px);
-  bottom: var(--dsh-hn-expanded-inset, 0px);
-  right: 0;
   opacity: 1;
-  transition-duration: var(--hn-expand-dur);
-  transition-timing-function: var(--hn-expand-ease);
+  transition: none;
+}
+.dsh-wb-hn--closing .dsh-wb-hn__surface {
+  opacity: 0;
+  transition: opacity 0s linear var(--hn-collapse-dur);
 }
 .dsh-wb-hn--open .dsh-wb-hn__list {
   scrollbar-width: thin;
@@ -3214,11 +3282,16 @@ html[data-dsh-wb-history-nav="on"][data-dsh-wb-hn="on"] [data-conversation-scrol
 .dsh-wb-hn__list--fade-top {
   mask-image: linear-gradient(to bottom, transparent 0, #000 16px, #000 100%);
 }
-.dsh-wb-hn__list--fade-bottom {
-  mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 16px), transparent 100%);
+/* 底部不再做渐隐：这条 mask 会把列表最后一行文字抹成半透明，
+   用户反馈"底部透明"看着脏、不像 WorkBuddy。只保留顶部渐隐。
+   保留类名拼法（-webkit- 前缀一并清掉），避免旧样式残留。 */
+.dsh-wb-hn__list--fade-bottom,
+.dsh-wb-hn__list--fade-top.dsh-wb-hn__list--fade-bottom {
+  -webkit-mask-image: none;
+  mask-image: none;
 }
 .dsh-wb-hn__list--fade-top.dsh-wb-hn__list--fade-bottom {
-  mask-image: linear-gradient(to bottom, transparent 0, #000 16px, #000 calc(100% - 16px), transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 16px, #000 100%);
 }
 @media (prefers-reduced-motion: reduce) {
   .dsh-wb-hn__panel,
@@ -4638,9 +4711,11 @@ html[data-dsh-wb-kun-gif="on"] [data-streaming] > div > *:last-child::after {
         root.className = 'dsh-wb-hn'
         root.setAttribute('aria-hidden', 'true')
         root.innerHTML =
-          '<div class="dsh-wb-hn__panel">' +
-            '<div class="dsh-wb-hn__surface"></div>' +
-            '<div class="dsh-wb-hn__list"><div class="dsh-wb-hn__rows"></div></div>' +
+          '<div class="dsh-wb-hn__frame">' +
+            '<div class="dsh-wb-hn__panel">' +
+              '<div class="dsh-wb-hn__surface"></div>' +
+              '<div class="dsh-wb-hn__list"><div class="dsh-wb-hn__rows"></div></div>' +
+            '</div>' +
           '</div>'
         list = root.querySelector('.dsh-wb-hn__list')
         rows = root.querySelector('.dsh-wb-hn__rows')
@@ -4888,10 +4963,13 @@ html[data-dsh-wb-kun-gif="on"] [data-streaming] > div > *:last-child::after {
         const expandedFull = count * HN_ITEM_H + Math.max(0, count - 1) * HN_ITEM_GAP + 16
         listHeight = Math.min(HN_MAX_LIST, expandedFull)
         outerHeight = Math.max(compactHeight, listHeight)
-        compactOffset = Math.max(0, (listHeight - fullCompact) / 2)
+        /* 左下角锚点：收起窄条贴 __panel 底边（bottom inset 恒 0），展开时底边与左边固定，
+           只有上边往上、右边往右，横竖同一进度 → 从左下角向右上角展开；收回反向。
+           compactOffset 让收起态的行仍落在底部窄条里居中，而不是整个 __panel 居中。 */
+        compactOffset = listHeight - compactHeight
         rowsHeight = Math.max(fullCompact, expandedFull)
-        closedInset = Math.max(0, outerHeight / 2 - (Math.max(0, compactCount - 1) * (HN_COMPACT_STEP / 2) + 17))
-        expandedInset = (outerHeight - listHeight) / 2
+        closedInset = outerHeight - compactHeight
+        expandedInset = outerHeight - listHeight
       }
 
       function compactY(index) {
@@ -5201,7 +5279,11 @@ html[data-dsh-wb-kun-gif="on"] [data-streaming] > div > *:last-child::after {
         const left = Math.max(8, navRect.left)
         const maxLeft = Math.max(8, window.innerWidth - panelWidth - 8)
         const half = outerHeight / 2
-        const top = Math.max(half + 8, Math.min(window.innerHeight - half - 8, navRect.top + navRect.height / 2))
+        /* 面板在 CSS 里 translateY(-50%)；收起窄条贴 __panel 底边、高 compactHeight，
+           让窄条中线对齐轮次轨锚点，所以根节点中心要再上移 (outerHeight - compactHeight)/2。
+           展开时底边钉住不动、只有上边往上长，配合右侧向右长，形成从左下到右上的展开。 */
+        const anchor = navRect.top + navRect.height / 2 + (compactHeight - outerHeight) / 2
+        const top = Math.max(half + 8, Math.min(window.innerHeight - half - 8, anchor))
         setPx('width', panelWidth)
         setPx('height', outerHeight)
         setPx('left', Math.round(Math.min(left, maxLeft)))
@@ -5617,6 +5699,28 @@ html[data-dsh-wb-kun-gif="on"] [data-streaming] > div > *:last-child::after {
       }
       window.__dshWorkbuddyHistoryNav = dispose
       return dispose
+    }
+    /** 输入区上方渐变蒙层。
+     *
+     *  已改为纯 CSS 实现：见 02-css-structure.js 第 30 节。
+     *  宿主自己把 composerSeat 放在 position:sticky / bottom:0 / z-index:9，
+     *  满宽且始终贴着输入卡；回到底部按钮是否出现则由宿主 root 上的
+     *  data-chat-following-tail 精确表达。于是渐变层直接挂在 composerSeat 的
+     *  ::before 上，靠 :has() 读这个属性切换显隐即可 —— 不需要 scroll 监听、
+     *  MutationObserver、ResizeObserver、getBoundingClientRect 或 rAF。
+     *
+     *  这里只留一个动作：清掉旧版遗留在 body 上的 fixed 节点。旧版包曾把
+     *  .dsh-wb-shade 挂到 body，热重载后不会自动消失，会与新 CSS 叠成两层。
+     *
+     *  不再做跨窗口立牌淡化：用户已经确认红框不是独立窗口造成，而是遮罩
+     *  与输入卡之间的缝隙；那个 bridge 只增加常驻 observer/轮询/fetch，
+     *  没有解决实际问题，已从热路径移除。 */
+    function installScrollShade() {
+      const clear = () => {
+        for (const stray of document.querySelectorAll('.dsh-wb-shade')) stray.remove()
+      }
+      clear()
+      return clear
     }
     function registerSurfaces(slots, React, note) {
       const offs = []
@@ -6539,6 +6643,7 @@ html[data-dsh-wb-kun-gif="on"] [data-streaming] > div > *:last-child::after {
       track(installTerminalCopyHooks())
       track(installThinkingHooks())
       track(installMenuEntryHooks())
+      track(installScrollShade())
 
       // 3. 设置页那一行：用 enabled 决定是否叠加令牌层，而不是靠点主题。
       //    宿主的主题偏好只认 light / dark / system，

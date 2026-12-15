@@ -975,4 +975,51 @@ html[data-dsh-wb-surface="on"] body:not([data-ds-dark-theme]) [data-selection-ac
   text-overflow: ellipsis;
 }
 
+/* ============ 30. 输入区上方滚动蒙层（无开关，默认开）============
+   完全走宿主原生几何，插件零测量、零监听：
+
+   宿主 0.3.x 已经把 composerSeat 放在 position:sticky / bottom:0 /
+   z-index:9，宽度铺满 [data-conversation-scroll]，始终贴着输入卡；
+   同时只在「没跟随尾部」时才渲染回到底部按钮，并把同一状态写成
+   root 上的 data-chat-following-tail=""。两者由同一个 React state 驱动，
+   所以读这个属性就等于读按钮的显隐，不需要自己算 scrollHeight-scrollTop。
+
+   于是渐变直接挂 composerSeat 的 ::before：
+     - bottom:100% 贴在输入卡上沿，向上铺 88px；
+     - left/right:0 铺满整行，把右上角立牌和回到底部按钮一并压住；
+     - :has() 读宿主属性切显隐，宿主流式渲染时由浏览器增量维护，
+       不再有插件侧的 scroll / MutationObserver / rAF / getBoundingClientRect
+       参与，流式对话不会因此掉帧。
+
+   只有真的有消息流（[data-chat-flow]）且没跟随尾部时才亮；
+   hero 空页面没有消息流，不会误显示。
+
+   颜色用宿主 composerSeat 自带渐变同一个 --dsw-alias-bg-base，
+   明暗主题自动跟随；不画自己的按钮——宿主按钮在立牌左侧，重复反而突兀。 */
+/* 输入卡抬到蒙层之上：蒙层要向下探进 seat 盖住那段过渡缝，但不能糊住卡内文字。
+   position:relative 只为本层 z-index 服务，不改布局。 */
+[data-dsh-wb] [data-composer-card] { position: relative; z-index: 1; }
+[data-dsh-wb] [data-composer-seat]::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  /* 底边下探 40px 进入 seat（宿主自带 36px 透明→实色过渡就在这段），
+     高度补同量让上沿仍停在 seat 顶边上方 88px：遮罩一路盖到输入卡顶边，
+     不再在两者之间留白。卡本身 z-index:1 压在蒙层上，文字不受影响。 */
+  bottom: calc(100% - 40px);
+  height: 128px;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .24s ease;
+  background: linear-gradient(to top,
+    var(--dsw-alias-bg-base, var(--dsw-alias-bg-layer-1, #fff)) 0%,
+    color-mix(in srgb, var(--dsw-alias-bg-base, var(--dsw-alias-bg-layer-1, #fff)) 92%, transparent) 26%,
+    color-mix(in srgb, var(--dsw-alias-bg-base, var(--dsw-alias-bg-layer-1, #fff)) 55%, transparent) 58%,
+    transparent 100%);
+}
+[data-dsh-wb] [data-conversation-scroll]:has([data-chat-flow]):not(:has([data-chat-following-tail])) [data-composer-seat]::before {
+  opacity: 1;
+}
 `

@@ -214,9 +214,11 @@
         root.className = 'dsh-wb-hn'
         root.setAttribute('aria-hidden', 'true')
         root.innerHTML =
-          '<div class="dsh-wb-hn__panel">' +
-            '<div class="dsh-wb-hn__surface"></div>' +
-            '<div class="dsh-wb-hn__list"><div class="dsh-wb-hn__rows"></div></div>' +
+          '<div class="dsh-wb-hn__frame">' +
+            '<div class="dsh-wb-hn__panel">' +
+              '<div class="dsh-wb-hn__surface"></div>' +
+              '<div class="dsh-wb-hn__list"><div class="dsh-wb-hn__rows"></div></div>' +
+            '</div>' +
           '</div>'
         list = root.querySelector('.dsh-wb-hn__list')
         rows = root.querySelector('.dsh-wb-hn__rows')
@@ -464,10 +466,13 @@
         const expandedFull = count * HN_ITEM_H + Math.max(0, count - 1) * HN_ITEM_GAP + 16
         listHeight = Math.min(HN_MAX_LIST, expandedFull)
         outerHeight = Math.max(compactHeight, listHeight)
-        compactOffset = Math.max(0, (listHeight - fullCompact) / 2)
+        /* 左下角锚点：收起窄条贴 __panel 底边（bottom inset 恒 0），展开时底边与左边固定，
+           只有上边往上、右边往右，横竖同一进度 → 从左下角向右上角展开；收回反向。
+           compactOffset 让收起态的行仍落在底部窄条里居中，而不是整个 __panel 居中。 */
+        compactOffset = listHeight - compactHeight
         rowsHeight = Math.max(fullCompact, expandedFull)
-        closedInset = Math.max(0, outerHeight / 2 - (Math.max(0, compactCount - 1) * (HN_COMPACT_STEP / 2) + 17))
-        expandedInset = (outerHeight - listHeight) / 2
+        closedInset = outerHeight - compactHeight
+        expandedInset = outerHeight - listHeight
       }
 
       function compactY(index) {
@@ -777,7 +782,11 @@
         const left = Math.max(8, navRect.left)
         const maxLeft = Math.max(8, window.innerWidth - panelWidth - 8)
         const half = outerHeight / 2
-        const top = Math.max(half + 8, Math.min(window.innerHeight - half - 8, navRect.top + navRect.height / 2))
+        /* 面板在 CSS 里 translateY(-50%)；收起窄条贴 __panel 底边、高 compactHeight，
+           让窄条中线对齐轮次轨锚点，所以根节点中心要再上移 (outerHeight - compactHeight)/2。
+           展开时底边钉住不动、只有上边往上长，配合右侧向右长，形成从左下到右上的展开。 */
+        const anchor = navRect.top + navRect.height / 2 + (compactHeight - outerHeight) / 2
+        const top = Math.max(half + 8, Math.min(window.innerHeight - half - 8, anchor))
         setPx('width', panelWidth)
         setPx('height', outerHeight)
         setPx('left', Math.round(Math.min(left, maxLeft)))
