@@ -130,6 +130,9 @@
         const [master, setMaster] = React.useState(petsEnabled)
         const [turnModel, setTurnModel] = React.useState(turnModelEnabled)
         const [overview, setOverview] = React.useState(overviewEnabled)
+        const [viz, setViz] = React.useState(vizEnabled)
+        const [vizCopied, setVizCopied] = React.useState(false)
+        const [ttOn, setTtOn] = React.useState(ttEnabled)
         const [enhanceOn, setEnhanceOn] = React.useState(enhanceEnabled)
         const [enhanceModel, setEnhanceModelState] = React.useState(enhanceModelChoice)
         const [enhanceStyle, setEnhanceStyleState] = React.useState(enhanceStyleChoice)
@@ -140,6 +143,7 @@
         const [catalog, setCatalog] = React.useState(null)
         const [pets, setPets] = React.useState([])
         const [petOn, setPetOn] = React.useState(petEnabled)
+        const [perchAlways, setPerchAlways] = React.useState(perchAlwaysEnabled)
         const [petWindowOn, setPetWindowOn] = React.useState(petWindowEnabled)
         const [petWinError, setPetWinError] = React.useState(petWindowErrorText)
         const [petWinScale, setPetWinScale] = React.useState(100)
@@ -205,6 +209,7 @@
             setPetWindowOn(petWindowEnabled())
             setPetWinError(petWindowErrorText)
             setPetOn(petEnabled())
+            setPerchAlways(perchAlwaysEnabled())
           }
           gateListeners.add(fn)
           return () => { gateListeners.delete(fn) }
@@ -367,6 +372,19 @@
             ),
           ),
           h(Row, {
+            label: '立牌常驻',
+            desc: '关：宠物立牌只在新会话的输入卡右上角显示（默认）。开：立牌常驻，所有对话页的输入卡右上角都在；仍受「宠物联动」总控，宠物关时一并隐藏。',
+            control: h(Segmented, {
+              value: perchAlways ? 'on' : 'off',
+              options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
+              onChange: (id) => {
+                const next = id === 'on'
+                writePerchAlways(next)
+                setPerchAlways(next)
+              },
+            }),
+          }),
+          h(Row, {
             label: '每轮显示模型',
             desc: '每轮回复底部的时间后面加一行「模型名 · 本轮 token 消耗」，悬停弹出本轮用量卡片（模型路由、缓存命中、输入/输出/缓存明细）；数据取本轮实际计费路由，重试或子代理换了模型会并列。最新一轮常驻，更早轮次随动作行悬停出现。',
             control: h(Segmented, {
@@ -389,6 +407,46 @@
                 const next = id === 'on'
                 writeOverview(next)
                 setOverview(next)
+              },
+            }),
+          }),
+          h(Row, {
+            label: '对话内联可视化',
+            desc: '把回答里的数据直接画成图表嵌在消息里，不用点开附件：识别 dsh-viz 代码块（JSON）与 markdown 表格，支持柱状 / 折线 / 饼图。纯本机渲染，不联网、不额外调用模型；解析失败保持原文。默认关。',
+            control: h(Segmented, {
+              value: viz ? 'on' : 'off',
+              options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
+              onChange: (id) => {
+                const next = id === 'on'
+                writeViz(next)
+                setViz(next)
+              },
+            }),
+          }),
+          h(Row, {
+            label: 'dsh-viz 提示词',
+            desc: '一键复制系统提示词规则，粘进 DSH 的系统提示词后，模型就会在适合时用 dsh-viz 块输出折线图 / 饼图。不粘也能用——表格照样画成柱状图。',
+            control: h('button', {
+              type: 'button',
+              className: 'dsh-wb-viz-copy',
+              onClick: () => {
+                copyVizPrompt().then(() => {
+                  setVizCopied(true)
+                  setTimeout(() => setVizCopied(false), 1600)
+                }).catch(() => { setVizCopied(false) })
+              },
+            }, vizCopied ? '已复制' : '一键复制'),
+          }),
+          h(Row, {
+            label: '表格增强',
+            desc: '给回答里的 markdown 表格加工具栏：点表头排序（数值列按数值、其余按拼音，再点反向），输入关键字筛行，「导出 CSV」把当前可见行下载成表格。纯本机处理，不联网。与「对话内联可视化」互斥——同一张表若已画成图表，这里就不再加工具栏。默认关。',
+            control: h(Segmented, {
+              value: ttOn ? 'on' : 'off',
+              options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
+              onChange: (id) => {
+                const next = id === 'on'
+                writeTableTools(next)
+                setTtOn(next)
               },
             }),
           }),

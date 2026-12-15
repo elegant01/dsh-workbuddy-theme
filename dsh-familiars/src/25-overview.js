@@ -323,7 +323,9 @@
         const tetBlocked = (shape, r0, c0) => shape.some(([dr, dc]) => {
           const rr = r0 + dr
           const cc = c0 + dc
-          return rr < 0 || rr >= ROWS || cc < 0 || game.tset.has(cc * ROWS + rr)
+          // 右边界必须挡住（cc >= COLS）：漏了的话方块会一路右移出热力图，
+          // 既渲染不到也永不落定，游戏假死（2026-12-15 修复）。
+          return rr < 0 || rr >= ROWS || cc < 0 || cc >= COLS || game.tset.has(cc * ROWS + rr)
         })
         const tetSpawn = () => {
           const rots = TET_ROTATIONS[Math.floor(Math.random() * TET_ROTATIONS.length)]
@@ -339,34 +341,51 @@
           const { rots, rot, r, c } = game.piece
           for (const [dr, dc] of rots[rot]) game.tset.add((c + dc) * ROWS + (r + dr))
           game.piece = null
-          let cleared = 0
-          for (let col = COLS - 1; col >= 0; col--) {
+          // 满列先一次性判定、再统一清除并做右落重力：老实现逐列边清边移，
+          // 相邻两列同时满时，左列会被移进刚清掉的位置而不再复查，整列漏消
+          // 永久卡在棋盘上（2026-12-15 修复）。
+          const fullCols = []
+          for (let col = 0; col < COLS; col++) {
             let full = true
             for (let row = 0; row < ROWS; row++) {
               if (!game.tset.has(col * ROWS + row)) { full = false; break }
             }
-            if (!full) continue
-            cleared++
-            for (let row = 0; row < ROWS; row++) {
-              const idx = col * ROWS + row
-              game.tset.delete(idx)
-              const rec = cells[idx].rec
-              if (rec !== undefined && rec.r > 0) game.score += 2 + Math.min(5, rec.s || 1)
-            }
-            // 右落重力：清掉的列由左侧列整体右移补位。
-            for (let cc = col; cc > 0; cc--) {
-              for (let row = 0; row < ROWS; row++) {
-                const from = (cc - 1) * ROWS + row
-                if (game.tset.has(from)) { game.tset.delete(from); game.tset.add(cc * ROWS + row) }
+            if (full) fullCols.push(col)
+          }
+          if (fullCols.length === 0) return
+          const clearedSet = new Set(fullCols)
+          const next = new Set()
+          const nextHeat = new Map()
+          for (const idx of game.tset) {
+            const col = Math.floor(idx / ROWS)
+            const row = idx % ROWS
+            if (clearedSet.has(col)) {
+              // 热度方块加分：每局每块只记一次，按开局日期格（origin）记账，
+              // 方块被重力移位后不重置。
+              const origin = game.hset.get(idx)
+              if (origin !== undefined && !game.bonusEaten.has(origin)) {
+                const rec = cells[origin].rec
+                if (rec !== undefined && rec.r > 0) {
+                  game.bonusEaten.add(origin)
+                  game.score += 2 + Math.min(5, rec.s || 1)
+                }
               }
+              continue
             }
+            // 右落重力：每格右移的量 = 它右侧被清掉的列数。
+            let shift = 0
+            for (const cc of fullCols) if (cc > col) shift++
+            const to = (col + shift) * ROWS + row
+            next.add(to)
+            if (game.hset.has(idx)) nextHeat.set(to, game.hset.get(idx))
           }
-          if (cleared > 0) {
-            game.maxClear = Math.max(game.maxClear ?? 0, cleared)
-            game.score += cleared * 10
-            game.speed = Math.max(85, game.speed - 2 * cleared)
-            beep(660)
-          }
+          game.tset = next
+          game.hset = nextHeat
+          const cleared = fullCols.length
+          game.maxClear = Math.max(game.maxClear ?? 0, cleared)
+          game.score += cleared * 10
+          game.speed = Math.max(85, game.speed - 2 * cleared)
+          beep(660)
         }
         const tetTick = () => {
           if (!game.active || game.paused || game.over || game.type !== 'tetris') return
@@ -435,6 +454,7 @@
             snake: [], dir: { r: 0, c: -1 }, nextDir: null, food: null,
             score: 0, speed: type === 'snake' ? 150 : 220, bonusEaten: new Set(),
             tset: type === 'tetris' ? new Set() : null, piece: null,
+            hset: type === 'tetris' ? new Map() : null,
             maxClear: 0,
           })
           game.best = readBest(bestKeyOf())
@@ -445,6 +465,18 @@
             game.snake = [{ r: 3, c: 48 }, { r: 3, c: 49 }, { r: 3, c: 50 }]
             placeFood()
           } else {
+            // 热度格即方块：最近 21 天（右端 3 列）当日活跃的格子开局预填成
+            // 实体方块，消掉所在列吃热度分。不设窗口的话活跃用户棋盘开局
+            // 就是六成满、出生点直接被卡死，所以只取最近三周（12-15 定案）。
+            // 更早的热度格不进 tetris——虚格高亮被方块穿过等于没有。
+            for (let i = cells.length - 1; i >= 0; i--) {
+              const c = cells[i]
+              if (c.col < COLS - 3) break
+              if (c.future || c.rec === undefined || !(c.rec.r > 0)) continue
+              const idx = c.col * ROWS + c.row
+              game.tset.add(idx)
+              game.hset.set(idx, idx)
+            }
             tetSpawn()
           }
           if (!game.over) game.timer = setTimeout(type === 'snake' ? tick : tetTick, game.speed)
@@ -565,7 +597,11 @@
               const idx = c.col * ROWS + c.row
               const p = game.piece
               if (p !== null && p.rots[p.rot].some(([dr, dc]) => p.r + dr === c.row && p.c + dc === c.col)) return base + ' tactive'
-              if (game.tset !== null && game.tset.has(idx)) return base + ' seg'
+              if (game.tset !== null && game.tset.has(idx)) {
+                // 热度格=实体方块：方块色打底（seg），亮边标记它带着热度分。
+                // tetris 里没有虚格热度高亮——穿过去等于没有（12-15 定案）。
+                return base + (game.hset !== null && game.hset.has(idx) ? ' seg bseg' : ' seg')
+              }
               return base
             }
             const seg = game.snake.findIndex((s) => s.r === c.row && s.c === c.col)
@@ -640,7 +676,7 @@
             view === 'eggs' && !game.active ? h(EggCollectionView) : null,
             game.active ? null : h('div', { className: 'dsh-wb-ov-months' }, months.map((m) => h('span', { key: m.col, style: { gridColumnStart: m.col + 1 } }, MONTH[m.m]))),
             h('div', { className: 'dsh-wb-ov-hint' }, game.type === 'tetris'
-              ? '↑↓ 移动 · ← 旋转 · → 加速 · 空格暂停 · Esc 退出'
+              ? '↑↓ 移动 · ← 旋转 · → 加速 · 空格暂停 · Esc 退出 · 亮边块=近三周活跃，消列吃分'
               : '方向键 / WASD 移动 · 空格暂停 · Esc 退出'),
             tip !== null && !game.active && tipRec !== null && tipDate !== null
               ? h('div', {

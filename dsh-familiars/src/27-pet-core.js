@@ -5,6 +5,8 @@
     const PET_API = '/dsh-familiars/pet/state'
     const PET_SWITCH_KEY = 'dsh-workbuddy-theme:pet'
     const PET_ID_KEY = 'dsh-workbuddy-theme:pet-id'
+    // 立牌常驻：关=只在新会话 hero 显示（现状），开=所有对话页输入卡右上角都显示。
+    const PERCH_ALWAYS_KEY = 'dsh-familiars:perch-always'
     // 桌面宠物窗的独立形象；没单独选过时留空，跟随「宠物联动」那只。
     const DESKPET_ID_KEY = 'dsh-workbuddy-theme:deskpet-pet-id'
     let petRequest = null
@@ -36,6 +38,20 @@
     }
     function applyPetGate() {
       document.documentElement.setAttribute('data-dsh-wb-pet', petsEnabled() && petEnabled() ? 'on' : 'off')
+    }
+    /** 立牌常驻开关：默认关（只在新会话显示）；开时按属性放宽 CSS 门控。 */
+    function perchAlwaysEnabled() {
+      try { return localStorage.getItem(PERCH_ALWAYS_KEY) === '1' } catch { return false }
+    }
+    function writePerchAlways(on) {
+      try {
+        if (on) localStorage.setItem(PERCH_ALWAYS_KEY, '1')
+        else localStorage.removeItem(PERCH_ALWAYS_KEY)
+      } catch { /* 隐私模式写不了，忽略 */ }
+      applyPerchAlwaysGate()
+    }
+    function applyPerchAlwaysGate() {
+      document.documentElement.setAttribute('data-dsh-wb-perch-always', perchAlwaysEnabled() ? 'on' : 'off')
     }
 
     function petById(info, id) {
@@ -80,12 +96,12 @@
       }
     }
 
-    /** 宠物点击：打开设置弹窗并切到 Familiars 分区。
+    /** 宠物点击：打开设置弹窗并切到「Buddy 陪伴精灵」分区。
      *  宿主没有把设置开关暴露成服务（只有 settings.launcher 的 owner prop），
      *  所以走用户同款路径：侧栏底部账号菜单 →「设置」→ 本插件导航行。
      *  没装账号入口时，设置壳会自己渲染一个 aria-haspopup="dialog" 的按钮。
      *  弹窗已打开时只切分区，不再重复点入口。 */
-    const FAMILIARS_SECTION_LABEL = 'Familiars'
+    const FAMILIARS_SECTION_LABELS = ['Buddy 陪伴精灵', 'Familiars']
     const SETTINGS_MENU_LABELS = ['设置', 'Settings', '設定', 'Configuración', 'Paramètres', 'Einstellungen', 'Настройки', 'Configurações']
 
     function findSettingsPanel() {
@@ -94,7 +110,11 @@
 
     function selectFamiliarsSection(panel) {
       for (const row of panel.querySelectorAll('nav button')) {
-        if (row.textContent.trim() !== FAMILIARS_SECTION_LABEL) continue
+        const raw = row.textContent + ' ' + (row.getAttribute('aria-label') || '') + ' ' + (row.getAttribute('title') || '')
+        const text = raw.replace(/\s+/g, ' ').trim()
+        /* 设置分组的注册名已经改成「Buddy 陪伴精灵」，旧版判断还写死 Familiars，
+           点立牌打开设置后会停在默认分组，找不到自己那一页。两个名字都认。 */
+        if (!FAMILIARS_SECTION_LABELS.some((label) => text.includes(label)) && !text.includes('陪伴精灵')) continue
         row.scrollIntoView({ block: 'nearest' })
         row.click()
         return true
@@ -127,15 +147,13 @@
       return menu === null ? null : { mode: 'menu', element: menu }
     }
 
-    /** 等设置弹窗挂出后切到本分区；React 提交发生在点击后，轮询若干帧。 */
+    /** 等设置弹窗挂出后切到本分区；React 提交发生在点击后，轮询若干帧。
+     *  弹窗壳先挂出、右侧导航按钮晚一帧时也要继续等，不能看到壳就停。 */
     function waitForSettingsPanel() {
       let tries = 0
       const tick = () => {
         const panel = findSettingsPanel()
-        if (panel !== null) {
-          selectFamiliarsSection(panel)
-          return
-        }
+        if (panel !== null && selectFamiliarsSection(panel)) return
         if (++tries < 30) setTimeout(tick, 16)
       }
       setTimeout(tick, 16)
@@ -144,7 +162,8 @@
     function openFamiliarsSettings() {
       const open = findSettingsPanel()
       if (open !== null) {
-        selectFamiliarsSection(open)
+        if (selectFamiliarsSection(open)) return
+        waitForSettingsPanel()
         return
       }
       const trigger = findSettingsTrigger()

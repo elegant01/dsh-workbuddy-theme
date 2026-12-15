@@ -36,6 +36,8 @@ window.__ModuleLoader__.load({
       applyTurnModelGate()
       applyOverviewGate()
       applyEnhanceGate()
+      applyVizGate()
+      applyTableToolsGate()
       notifyGate()
       for (const fn of petsListeners) {
         try { fn() } catch { /* 单个订阅方出错不影响其他 */ }
@@ -627,6 +629,8 @@ html:not(:has([class*="composerHero"])) .dsh-wb-ov-entry { display: none; }
 .dsh-wb-ov.game .dsh-wb-ov-cell.future { background: color-mix(in srgb, var(--wb-control-on, #00c29a) 8%, var(--dsw-alias-bg-layer-1)); }
 .dsh-wb-ov.game .dsh-wb-ov-cell.today { box-shadow: none; }
 .dsh-wb-ov.game .dsh-wb-ov-cell.seg { background: color-mix(in srgb, var(--wb-control-on, #00c29a) 82%, var(--dsw-alias-bg-layer-1)); }
+/* 热度方块：seg 打底（方块色），亮边标记带热度分 */
+.dsh-wb-ov.game .dsh-wb-ov-cell.bseg { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wb-control-on, #00c29a) 55%, var(--dsw-alias-bg-layer-1)); }
 .dsh-wb-ov.game .dsh-wb-ov-cell.tail { background: color-mix(in srgb, var(--wb-control-on, #00c29a) 62%, var(--dsw-alias-bg-layer-1)); }
 .dsh-wb-ov.game .dsh-wb-ov-cell.head { background: var(--wb-control-on, #00c29a); border-radius: 3px; z-index: 2; }
 .dsh-wb-ov.game .dsh-wb-ov-cell.head::before, .dsh-wb-ov.game .dsh-wb-ov-cell.head::after {
@@ -1121,7 +1125,9 @@ html[data-dsh-wb] [data-row-key^="session:"]:has([data-state="warning"]) .dsh-wb
 
 /* ============ 32. 宠物联动 ============
    宠物图由本插件宿主端直接从 ~/.codex/pets 读出，主题只负责摆位：
-   新会话（composerHero 布局）把宠物摆在输入卡右上角，脚踩边框。 */
+   始终摆在输入卡右上角、脚踩边框。门控两档：
+   - 默认：仅新会话（composerHero 布局）显示；
+   - data-dsh-wb-perch-always="on"：所有对话页都显示（输入卡在即立牌在）。 */
 .dsh-wb-perch {
   display: none;
   position: absolute;
@@ -1140,9 +1146,14 @@ html[data-dsh-wb] [data-row-key^="session:"]:has([data-state="warning"]) .dsh-wb
 }
 .dsh-wb-perch:focus-visible { outline: 2px solid var(--wb-control-on, var(--wb-pets-fallback-control-on)); outline-offset: 2px; }
 /* 悬浮/聚焦时播一次第 4 行「挥手」（4 帧，与 Codex 原生宠物一致）；
-   72px 宽对应单元格 72×78，行 3 的纵向偏移固定 -234px。 */
+   72px 宽对应单元格 72×78，行 3 的纵向偏移固定 -234px。
+   选择器必须带 :hover/:focus-visible：裸选择器会让动画无条件常挂，
+   宿主重渲染/祖先类名抖动时动画被重置重播，表现就是立牌「闪一下」
+   （2026-12-15 修复，此前两行裸选择器丢了伪类）。 */
 html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch:hover,
-html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch:focus-visible {
+html[data-dsh-wb-pet="on"][data-dsh-wb-perch-always="on"] .dsh-wb-perch:hover,
+html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch:focus-visible,
+html[data-dsh-wb-pet="on"][data-dsh-wb-perch-always="on"] .dsh-wb-perch:focus-visible {
   animation: dsh-wb-perch-wave .7s steps(4, end) 1;
 }
 @keyframes dsh-wb-perch-wave {
@@ -1150,8 +1161,10 @@ html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch:focus-visible {
   to { background-position: -288px -234px; }
 }
 /* 发送消息时蹦一下（第 5 行跳跃，8 帧；行 4 偏移 -312px）。
-   类名由 installPetHooks 的点击委托加上，animationend 自摘。 */
-html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch.is-hop {
+   类名由 installPetHooks 的点击委托加上，animationend 自摘；
+   只认 .is-hop——裸选择器常挂动画会随宿主重渲染误重播（同上）。 */
+html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch.is-hop,
+html[data-dsh-wb-pet="on"][data-dsh-wb-perch-always="on"] .dsh-wb-perch.is-hop {
   animation: dsh-wb-perch-hop .9s steps(8, end) 1;
 }
 @keyframes dsh-wb-perch-hop {
@@ -1160,9 +1173,14 @@ html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch.is-hop {
 }
 @media (prefers-reduced-motion: reduce) {
   html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch:hover,
-  html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch:focus-visible { animation: none; }
+  html[data-dsh-wb-pet="on"][data-dsh-wb-perch-always="on"] .dsh-wb-perch:hover,
+  html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch:focus-visible,
+  html[data-dsh-wb-pet="on"][data-dsh-wb-perch-always="on"] .dsh-wb-perch:focus-visible,
+  html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch.is-hop,
+  html[data-dsh-wb-pet="on"][data-dsh-wb-perch-always="on"] .dsh-wb-perch.is-hop { animation: none; }
 }
-html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch { display: block; }
+html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch,
+html[data-dsh-wb-pet="on"][data-dsh-wb-perch-always="on"] .dsh-wb-perch { display: block; }
 
 
 .dsh-wb-pet-scale {
@@ -1395,11 +1413,14 @@ html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch { display: block; 
   border-color: color-mix(in srgb, #d92d20 50%, transparent);
 }
 
-/* 立牌身份牌：右键立牌开合，卡片直接挂在立牌正下方（纯展示）。 */
+/* 立牌身份牌：右键立牌开合，卡片挂在立牌左上方（纯展示）。
+   锚点是 .dsh-wb-actions：立牌 bottom:100%; margin-bottom:-10px; height:78px，
+   顶边在容器顶上方 68px；卡片底边再留 6px，故 bottom: calc(100% + 74px)。 */
 .dsh-wb-perch-idcard {
   position: absolute;
-  right: 0;
-  top: calc(100% + 6px);
+  right: 18px;
+  bottom: calc(100% + 74px);
+  top: auto;
   z-index: 6;
   width: 172px;
   padding: 8px 10px;
@@ -1480,6 +1501,127 @@ html:has(body[data-ds-dark-theme]) .dsh-wb-ua:hover {
   font-variant-numeric: tabular-nums;
   color: var(--dsw-alias-label-tertiary);
 }
+
+/* ============ 对话内联可视化 ============
+   把 dsh-viz 代码块 / markdown 表格替换成嵌在消息里的 SVG。
+   系列色第一支走品牌交互色，其余固定色阶并在暗色下略提亮，深浅都能分辨。 */
+:root {
+  --wb-viz-c1: var(--wb-control-on, var(--wb-pets-fallback-control-on));
+  --wb-viz-c2: #4c7dff;
+  --wb-viz-c3: #f0932b;
+  --wb-viz-c4: #9b59d0;
+  --wb-viz-c5: #e0527a;
+  --wb-viz-pie-gap: var(--dsw-alias-bg-layer-1, #fff);
+}
+html:has(body[data-ds-dark-theme]) {
+  --wb-viz-c2: #6f96ff;
+  --wb-viz-c3: #f5a742;
+  --wb-viz-c4: #b479e0;
+  --wb-viz-c5: #f06b91;
+}
+html[data-dsh-wb-viz="off"] .dsh-wb-viz { display: none !important; }
+.dsh-wb-viz {
+  margin: 10px 0 4px;
+  padding: 12px 14px 8px;
+  border: .5px solid var(--dsw-alias-border-l2);
+  border-radius: 12px;
+  background: var(--dsw-alias-bg-layer-1, var(--dsw-alias-bg-base));
+  color: var(--dsw-alias-label-primary);
+}
+.dsh-wb-viz-src-hidden { display: none !important; }
+.dsh-wb-viz-copy {
+  flex: none;
+  border: 1px solid var(--dsw-alias-border-secondary, rgba(15, 23, 42, .18));
+  border-radius: 8px;
+  padding: 4px 12px;
+  background: transparent;
+  color: var(--wb-control-on, var(--wb-pets-fallback-control-on));
+  font: inherit;
+  font-size: 12px;
+  line-height: 18px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.dsh-wb-viz-copy:hover { background: var(--dsw-alias-interactive-bg-hover); }
+.dsh-wb-viz-copy:active { background: var(--dsw-alias-interactive-bg-active, var(--dsw-alias-interactive-bg-hover)); }
+.dsh-wb-viz-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  margin-bottom: 6px;
+}
+.dsh-wb-viz-title { font-size: 13px; font-weight: 500; line-height: 20px; }
+.dsh-wb-viz-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.dsh-wb-viz-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--dsw-alias-label-secondary);
+}
+.dsh-wb-viz-dot { width: 8px; height: 8px; border-radius: 2px; flex: none; }
+.dsh-wb-viz-svg { display: block; width: 100%; height: auto; }
+.dsh-wb-viz-grid { stroke: var(--dsw-alias-border-l1); stroke-width: .5; }
+.dsh-wb-viz-base { stroke: var(--dsw-alias-border-l2); stroke-width: 1; }
+.dsh-wb-viz-axis {
+  fill: var(--dsw-alias-label-tertiary);
+  font-size: 11px;
+  font-family: var(--dsw-font-sans, sans-serif);
+}
+.dsh-wb-viz-pie-label { fill: var(--dsw-alias-bg-layer-1, #fff); font-size: 12px; font-weight: 500; }
+
+/* ============ 表格增强 ============
+   工具栏插在 markdown 表格前；表头可点排序，用品牌色标出方向。 */
+.dsh-wb-tt-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0 2px;
+  padding: 6px 8px;
+  border: .5px solid var(--dsw-alias-border-l2);
+  border-radius: 8px;
+  background: var(--dsw-alias-bg-layer-1, var(--dsw-alias-bg-base));
+}
+.dsh-wb-tt-input {
+  flex: 1 1 120px;
+  min-width: 90px;
+  max-width: 220px;
+  padding: 3px 9px;
+  border: .5px solid var(--dsw-alias-border-secondary, rgba(15, 23, 42, .18));
+  border-radius: 6px;
+  background: var(--dsw-alias-bg-base);
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 12px;
+  line-height: 18px;
+}
+.dsh-wb-tt-count {
+  font-size: 12px;
+  color: var(--dsw-alias-label-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+.dsh-wb-tt-btn {
+  flex: none;
+  border: 1px solid var(--dsw-alias-border-secondary, rgba(15, 23, 42, .18));
+  border-radius: 7px;
+  padding: 3px 10px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 12px;
+  line-height: 18px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.dsh-wb-tt-btn:hover { color: var(--dsw-alias-label-primary); background: var(--dsw-alias-interactive-bg-hover); }
+.dsh-wb-tt-sortable { cursor: pointer; user-select: none; }
+.dsh-wb-tt-sortable:hover { color: var(--wb-control-on, var(--wb-pets-fallback-control-on)); }
+.dsh-wb-tt-asc, .dsh-wb-tt-desc { color: var(--wb-control-on, var(--wb-pets-fallback-control-on)); }
+.dsh-wb-tt-asc::after { content: ' ↑'; }
+.dsh-wb-tt-desc::after { content: ' ↓'; }
 `
 
     /** 每轮底部模型标签：默认开。数据取宿主 turn-tail 的 routes（provider/model），
@@ -2322,6 +2464,9 @@ html:has(body[data-ds-dark-theme]) .dsh-wb-ua:hover {
         const [master, setMaster] = React.useState(petsEnabled)
         const [turnModel, setTurnModel] = React.useState(turnModelEnabled)
         const [overview, setOverview] = React.useState(overviewEnabled)
+        const [viz, setViz] = React.useState(vizEnabled)
+        const [vizCopied, setVizCopied] = React.useState(false)
+        const [ttOn, setTtOn] = React.useState(ttEnabled)
         const [enhanceOn, setEnhanceOn] = React.useState(enhanceEnabled)
         const [enhanceModel, setEnhanceModelState] = React.useState(enhanceModelChoice)
         const [enhanceStyle, setEnhanceStyleState] = React.useState(enhanceStyleChoice)
@@ -2332,6 +2477,7 @@ html:has(body[data-ds-dark-theme]) .dsh-wb-ua:hover {
         const [catalog, setCatalog] = React.useState(null)
         const [pets, setPets] = React.useState([])
         const [petOn, setPetOn] = React.useState(petEnabled)
+        const [perchAlways, setPerchAlways] = React.useState(perchAlwaysEnabled)
         const [petWindowOn, setPetWindowOn] = React.useState(petWindowEnabled)
         const [petWinError, setPetWinError] = React.useState(petWindowErrorText)
         const [petWinScale, setPetWinScale] = React.useState(100)
@@ -2397,6 +2543,7 @@ html:has(body[data-ds-dark-theme]) .dsh-wb-ua:hover {
             setPetWindowOn(petWindowEnabled())
             setPetWinError(petWindowErrorText)
             setPetOn(petEnabled())
+            setPerchAlways(perchAlwaysEnabled())
           }
           gateListeners.add(fn)
           return () => { gateListeners.delete(fn) }
@@ -2559,6 +2706,19 @@ html:has(body[data-ds-dark-theme]) .dsh-wb-ua:hover {
             ),
           ),
           h(Row, {
+            label: '立牌常驻',
+            desc: '关：宠物立牌只在新会话的输入卡右上角显示（默认）。开：立牌常驻，所有对话页的输入卡右上角都在；仍受「宠物联动」总控，宠物关时一并隐藏。',
+            control: h(Segmented, {
+              value: perchAlways ? 'on' : 'off',
+              options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
+              onChange: (id) => {
+                const next = id === 'on'
+                writePerchAlways(next)
+                setPerchAlways(next)
+              },
+            }),
+          }),
+          h(Row, {
             label: '每轮显示模型',
             desc: '每轮回复底部的时间后面加一行「模型名 · 本轮 token 消耗」，悬停弹出本轮用量卡片（模型路由、缓存命中、输入/输出/缓存明细）；数据取本轮实际计费路由，重试或子代理换了模型会并列。最新一轮常驻，更早轮次随动作行悬停出现。',
             control: h(Segmented, {
@@ -2581,6 +2741,46 @@ html:has(body[data-ds-dark-theme]) .dsh-wb-ua:hover {
                 const next = id === 'on'
                 writeOverview(next)
                 setOverview(next)
+              },
+            }),
+          }),
+          h(Row, {
+            label: '对话内联可视化',
+            desc: '把回答里的数据直接画成图表嵌在消息里，不用点开附件：识别 dsh-viz 代码块（JSON）与 markdown 表格，支持柱状 / 折线 / 饼图。纯本机渲染，不联网、不额外调用模型；解析失败保持原文。默认关。',
+            control: h(Segmented, {
+              value: viz ? 'on' : 'off',
+              options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
+              onChange: (id) => {
+                const next = id === 'on'
+                writeViz(next)
+                setViz(next)
+              },
+            }),
+          }),
+          h(Row, {
+            label: 'dsh-viz 提示词',
+            desc: '一键复制系统提示词规则，粘进 DSH 的系统提示词后，模型就会在适合时用 dsh-viz 块输出折线图 / 饼图。不粘也能用——表格照样画成柱状图。',
+            control: h('button', {
+              type: 'button',
+              className: 'dsh-wb-viz-copy',
+              onClick: () => {
+                copyVizPrompt().then(() => {
+                  setVizCopied(true)
+                  setTimeout(() => setVizCopied(false), 1600)
+                }).catch(() => { setVizCopied(false) })
+              },
+            }, vizCopied ? '已复制' : '一键复制'),
+          }),
+          h(Row, {
+            label: '表格增强',
+            desc: '给回答里的 markdown 表格加工具栏：点表头排序（数值列按数值、其余按拼音，再点反向），输入关键字筛行，「导出 CSV」把当前可见行下载成表格。纯本机处理，不联网。与「对话内联可视化」互斥——同一张表若已画成图表，这里就不再加工具栏。默认关。',
+            control: h(Segmented, {
+              value: ttOn ? 'on' : 'off',
+              options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
+              onChange: (id) => {
+                const next = id === 'on'
+                writeTableTools(next)
+                setTtOn(next)
               },
             }),
           }),
@@ -3014,7 +3214,9 @@ html:has(body[data-ds-dark-theme]) .dsh-wb-ua:hover {
         const tetBlocked = (shape, r0, c0) => shape.some(([dr, dc]) => {
           const rr = r0 + dr
           const cc = c0 + dc
-          return rr < 0 || rr >= ROWS || cc < 0 || game.tset.has(cc * ROWS + rr)
+          // 右边界必须挡住（cc >= COLS）：漏了的话方块会一路右移出热力图，
+          // 既渲染不到也永不落定，游戏假死（2026-12-15 修复）。
+          return rr < 0 || rr >= ROWS || cc < 0 || cc >= COLS || game.tset.has(cc * ROWS + rr)
         })
         const tetSpawn = () => {
           const rots = TET_ROTATIONS[Math.floor(Math.random() * TET_ROTATIONS.length)]
@@ -3030,34 +3232,51 @@ html:has(body[data-ds-dark-theme]) .dsh-wb-ua:hover {
           const { rots, rot, r, c } = game.piece
           for (const [dr, dc] of rots[rot]) game.tset.add((c + dc) * ROWS + (r + dr))
           game.piece = null
-          let cleared = 0
-          for (let col = COLS - 1; col >= 0; col--) {
+          // 满列先一次性判定、再统一清除并做右落重力：老实现逐列边清边移，
+          // 相邻两列同时满时，左列会被移进刚清掉的位置而不再复查，整列漏消
+          // 永久卡在棋盘上（2026-12-15 修复）。
+          const fullCols = []
+          for (let col = 0; col < COLS; col++) {
             let full = true
             for (let row = 0; row < ROWS; row++) {
               if (!game.tset.has(col * ROWS + row)) { full = false; break }
             }
-            if (!full) continue
-            cleared++
-            for (let row = 0; row < ROWS; row++) {
-              const idx = col * ROWS + row
-              game.tset.delete(idx)
-              const rec = cells[idx].rec
-              if (rec !== undefined && rec.r > 0) game.score += 2 + Math.min(5, rec.s || 1)
-            }
-            // 右落重力：清掉的列由左侧列整体右移补位。
-            for (let cc = col; cc > 0; cc--) {
-              for (let row = 0; row < ROWS; row++) {
-                const from = (cc - 1) * ROWS + row
-                if (game.tset.has(from)) { game.tset.delete(from); game.tset.add(cc * ROWS + row) }
+            if (full) fullCols.push(col)
+          }
+          if (fullCols.length === 0) return
+          const clearedSet = new Set(fullCols)
+          const next = new Set()
+          const nextHeat = new Map()
+          for (const idx of game.tset) {
+            const col = Math.floor(idx / ROWS)
+            const row = idx % ROWS
+            if (clearedSet.has(col)) {
+              // 热度方块加分：每局每块只记一次，按开局日期格（origin）记账，
+              // 方块被重力移位后不重置。
+              const origin = game.hset.get(idx)
+              if (origin !== undefined && !game.bonusEaten.has(origin)) {
+                const rec = cells[origin].rec
+                if (rec !== undefined && rec.r > 0) {
+                  game.bonusEaten.add(origin)
+                  game.score += 2 + Math.min(5, rec.s || 1)
+                }
               }
+              continue
             }
+            // 右落重力：每格右移的量 = 它右侧被清掉的列数。
+            let shift = 0
+            for (const cc of fullCols) if (cc > col) shift++
+            const to = (col + shift) * ROWS + row
+            next.add(to)
+            if (game.hset.has(idx)) nextHeat.set(to, game.hset.get(idx))
           }
-          if (cleared > 0) {
-            game.maxClear = Math.max(game.maxClear ?? 0, cleared)
-            game.score += cleared * 10
-            game.speed = Math.max(85, game.speed - 2 * cleared)
-            beep(660)
-          }
+          game.tset = next
+          game.hset = nextHeat
+          const cleared = fullCols.length
+          game.maxClear = Math.max(game.maxClear ?? 0, cleared)
+          game.score += cleared * 10
+          game.speed = Math.max(85, game.speed - 2 * cleared)
+          beep(660)
         }
         const tetTick = () => {
           if (!game.active || game.paused || game.over || game.type !== 'tetris') return
@@ -3126,6 +3345,7 @@ html:has(body[data-ds-dark-theme]) .dsh-wb-ua:hover {
             snake: [], dir: { r: 0, c: -1 }, nextDir: null, food: null,
             score: 0, speed: type === 'snake' ? 150 : 220, bonusEaten: new Set(),
             tset: type === 'tetris' ? new Set() : null, piece: null,
+            hset: type === 'tetris' ? new Map() : null,
             maxClear: 0,
           })
           game.best = readBest(bestKeyOf())
@@ -3136,6 +3356,18 @@ html:has(body[data-ds-dark-theme]) .dsh-wb-ua:hover {
             game.snake = [{ r: 3, c: 48 }, { r: 3, c: 49 }, { r: 3, c: 50 }]
             placeFood()
           } else {
+            // 热度格即方块：最近 21 天（右端 3 列）当日活跃的格子开局预填成
+            // 实体方块，消掉所在列吃热度分。不设窗口的话活跃用户棋盘开局
+            // 就是六成满、出生点直接被卡死，所以只取最近三周（12-15 定案）。
+            // 更早的热度格不进 tetris——虚格高亮被方块穿过等于没有。
+            for (let i = cells.length - 1; i >= 0; i--) {
+              const c = cells[i]
+              if (c.col < COLS - 3) break
+              if (c.future || c.rec === undefined || !(c.rec.r > 0)) continue
+              const idx = c.col * ROWS + c.row
+              game.tset.add(idx)
+              game.hset.set(idx, idx)
+            }
             tetSpawn()
           }
           if (!game.over) game.timer = setTimeout(type === 'snake' ? tick : tetTick, game.speed)
@@ -3256,7 +3488,11 @@ html:has(body[data-ds-dark-theme]) .dsh-wb-ua:hover {
               const idx = c.col * ROWS + c.row
               const p = game.piece
               if (p !== null && p.rots[p.rot].some(([dr, dc]) => p.r + dr === c.row && p.c + dc === c.col)) return base + ' tactive'
-              if (game.tset !== null && game.tset.has(idx)) return base + ' seg'
+              if (game.tset !== null && game.tset.has(idx)) {
+                // 热度格=实体方块：方块色打底（seg），亮边标记它带着热度分。
+                // tetris 里没有虚格热度高亮——穿过去等于没有（12-15 定案）。
+                return base + (game.hset !== null && game.hset.has(idx) ? ' seg bseg' : ' seg')
+              }
               return base
             }
             const seg = game.snake.findIndex((s) => s.r === c.row && s.c === c.col)
@@ -3331,7 +3567,7 @@ html:has(body[data-ds-dark-theme]) .dsh-wb-ua:hover {
             view === 'eggs' && !game.active ? h(EggCollectionView) : null,
             game.active ? null : h('div', { className: 'dsh-wb-ov-months' }, months.map((m) => h('span', { key: m.col, style: { gridColumnStart: m.col + 1 } }, MONTH[m.m]))),
             h('div', { className: 'dsh-wb-ov-hint' }, game.type === 'tetris'
-              ? '↑↓ 移动 · ← 旋转 · → 加速 · 空格暂停 · Esc 退出'
+              ? '↑↓ 移动 · ← 旋转 · → 加速 · 空格暂停 · Esc 退出 · 亮边块=近三周活跃，消列吃分'
               : '方向键 / WASD 移动 · 空格暂停 · Esc 退出'),
             tip !== null && !game.active && tipRec !== null && tipDate !== null
               ? h('div', {
@@ -3691,6 +3927,8 @@ html:has(body[data-ds-dark-theme]) .dsh-wb-ua:hover {
     const PET_API = '/dsh-familiars/pet/state'
     const PET_SWITCH_KEY = 'dsh-workbuddy-theme:pet'
     const PET_ID_KEY = 'dsh-workbuddy-theme:pet-id'
+    // 立牌常驻：关=只在新会话 hero 显示（现状），开=所有对话页输入卡右上角都显示。
+    const PERCH_ALWAYS_KEY = 'dsh-familiars:perch-always'
     // 桌面宠物窗的独立形象；没单独选过时留空，跟随「宠物联动」那只。
     const DESKPET_ID_KEY = 'dsh-workbuddy-theme:deskpet-pet-id'
     let petRequest = null
@@ -3722,6 +3960,20 @@ html:has(body[data-ds-dark-theme]) .dsh-wb-ua:hover {
     }
     function applyPetGate() {
       document.documentElement.setAttribute('data-dsh-wb-pet', petsEnabled() && petEnabled() ? 'on' : 'off')
+    }
+    /** 立牌常驻开关：默认关（只在新会话显示）；开时按属性放宽 CSS 门控。 */
+    function perchAlwaysEnabled() {
+      try { return localStorage.getItem(PERCH_ALWAYS_KEY) === '1' } catch { return false }
+    }
+    function writePerchAlways(on) {
+      try {
+        if (on) localStorage.setItem(PERCH_ALWAYS_KEY, '1')
+        else localStorage.removeItem(PERCH_ALWAYS_KEY)
+      } catch { /* 隐私模式写不了，忽略 */ }
+      applyPerchAlwaysGate()
+    }
+    function applyPerchAlwaysGate() {
+      document.documentElement.setAttribute('data-dsh-wb-perch-always', perchAlwaysEnabled() ? 'on' : 'off')
     }
 
     function petById(info, id) {
@@ -3766,12 +4018,12 @@ html:has(body[data-ds-dark-theme]) .dsh-wb-ua:hover {
       }
     }
 
-    /** 宠物点击：打开设置弹窗并切到 Familiars 分区。
+    /** 宠物点击：打开设置弹窗并切到「Buddy 陪伴精灵」分区。
      *  宿主没有把设置开关暴露成服务（只有 settings.launcher 的 owner prop），
      *  所以走用户同款路径：侧栏底部账号菜单 →「设置」→ 本插件导航行。
      *  没装账号入口时，设置壳会自己渲染一个 aria-haspopup="dialog" 的按钮。
      *  弹窗已打开时只切分区，不再重复点入口。 */
-    const FAMILIARS_SECTION_LABEL = 'Familiars'
+    const FAMILIARS_SECTION_LABELS = ['Buddy 陪伴精灵', 'Familiars']
     const SETTINGS_MENU_LABELS = ['设置', 'Settings', '設定', 'Configuración', 'Paramètres', 'Einstellungen', 'Настройки', 'Configurações']
 
     function findSettingsPanel() {
@@ -3780,7 +4032,11 @@ html:has(body[data-ds-dark-theme]) .dsh-wb-ua:hover {
 
     function selectFamiliarsSection(panel) {
       for (const row of panel.querySelectorAll('nav button')) {
-        if (row.textContent.trim() !== FAMILIARS_SECTION_LABEL) continue
+        const raw = row.textContent + ' ' + (row.getAttribute('aria-label') || '') + ' ' + (row.getAttribute('title') || '')
+        const text = raw.replace(/\s+/g, ' ').trim()
+        /* 设置分组的注册名已经改成「Buddy 陪伴精灵」，旧版判断还写死 Familiars，
+           点立牌打开设置后会停在默认分组，找不到自己那一页。两个名字都认。 */
+        if (!FAMILIARS_SECTION_LABELS.some((label) => text.includes(label)) && !text.includes('陪伴精灵')) continue
         row.scrollIntoView({ block: 'nearest' })
         row.click()
         return true
@@ -3813,15 +4069,13 @@ html:has(body[data-ds-dark-theme]) .dsh-wb-ua:hover {
       return menu === null ? null : { mode: 'menu', element: menu }
     }
 
-    /** 等设置弹窗挂出后切到本分区；React 提交发生在点击后，轮询若干帧。 */
+    /** 等设置弹窗挂出后切到本分区；React 提交发生在点击后，轮询若干帧。
+     *  弹窗壳先挂出、右侧导航按钮晚一帧时也要继续等，不能看到壳就停。 */
     function waitForSettingsPanel() {
       let tries = 0
       const tick = () => {
         const panel = findSettingsPanel()
-        if (panel !== null) {
-          selectFamiliarsSection(panel)
-          return
-        }
+        if (panel !== null && selectFamiliarsSection(panel)) return
         if (++tries < 30) setTimeout(tick, 16)
       }
       setTimeout(tick, 16)
@@ -3830,7 +4084,8 @@ html:has(body[data-ds-dark-theme]) .dsh-wb-ua:hover {
     function openFamiliarsSettings() {
       const open = findSettingsPanel()
       if (open !== null) {
-        selectFamiliarsSection(open)
+        if (selectFamiliarsSection(open)) return
+        waitForSettingsPanel()
         return
       }
       const trigger = findSettingsTrigger()
@@ -3874,6 +4129,729 @@ html:has(body[data-ds-dark-theme]) .dsh-wb-ua:hover {
       }
       document.addEventListener('click', onClick, true)
       return () => document.removeEventListener('click', onClick, true)
+    }
+
+    /** 对话内联可视化：默认关。把消息里的结构化数据直接渲染成图表，嵌在回答里。
+     *  两种数据源，全程纯前端、零网络请求、零额外模型调用：
+     *    1) dsh-viz 围栏块：```dsh-viz + JSON（type/title/labels/values 或 series）；
+     *    2) markdown 表格：第一列当标签，其余数值列当系列，默认柱状图。
+     *  解析失败就保持原样、绝不吞内容；关掉开关时撤掉图表、还原被藏起的原文。
+     *  与 15-search 同构：MutationObserver 负责 React 重渲染后的补挂，注入节点
+     *  自身带标记且扫描幂等，不会自触发成死循环。 */
+    /** 一键复制用的系统提示词规则：粘进 DSH 系统提示词后模型才会稳定吐 dsh-viz 块。 */
+    const VIZ_PROMPT_RULE = [
+      '## 数据可视化输出规则',
+      '',
+      '当回答中包含可量化的数据（对比、趋势、占比、时间序列）且适合用图表表达时，在文字说明之外输出一个或多个 `dsh-viz` 代码块。渲染由客户端完成，你只需输出约定的 JSON。',
+      '',
+      '语法（严格照此，别写成别的代码块语言）：',
+      '',
+      '```dsh-viz',
+      '{"type":"bar","title":"季度营收","labels":["Q1","Q2","Q3","Q4"],"values":[120,156,138,180]}',
+      '```',
+      '',
+      '字段规则：',
+      '- `type`：只能是 `bar`（柱状）、`line`（折线）、`pie`（饼图）三者之一。',
+      '- `title`：可选，一句短标题。',
+      '- `labels`：字符串数组，横坐标/类别名，最多 24 项。',
+      '- `values`：与 labels 等长的数字数组（单系列时用这个）。',
+      '- 多系列对比时用 `series` 代替 `values`：`"series":[{"name":"甲","values":[...]},{"name":"乙","values":[...]}]`，最多 6 个系列。',
+      '- 块内只输出纯 JSON，不要注释、不要 markdown 表格、不要额外文字。',
+      '',
+      '示例 —— 折线图（看趋势）：',
+      '```dsh-viz',
+      '{"type":"line","title":"月度活跃","labels":["1月","2月","3月"],"values":[820,1150,1430]}',
+      '```',
+      '',
+      '示例 —— 饼图（看占比）：',
+      '```dsh-viz',
+      '{"type":"pie","title":"渠道占比","labels":["搜索","直达","外链"],"values":[45,30,25]}',
+      '```',
+      '',
+      '示例 —— 多系列：',
+      '```dsh-viz',
+      '{"type":"bar","title":"两年对比","labels":["Q1","Q2","Q3","Q4"],"series":[{"name":"2024","values":[120,156,138,180]},{"name":"2025","values":[150,178,165,210]}]}',
+      '```',
+      '',
+      '没有适合可视化的数据时，不要输出 dsh-viz 块，正常用文字 / 表格回答即可。',
+    ].join('\n')
+
+    /** 复制提示词：Electron 下 clipboard API 可用；不可用时回退 execCommand。 */
+    function copyVizPrompt() {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        return navigator.clipboard.writeText(VIZ_PROMPT_RULE)
+      }
+      const ta = document.createElement('textarea')
+      ta.value = VIZ_PROMPT_RULE
+      ta.style.position = 'fixed'
+      ta.style.opacity = '0'
+      document.body.appendChild(ta)
+      ta.select()
+      try { document.execCommand('copy') } catch { /* 复制失败由调用方提示 */ }
+      ta.remove()
+      return Promise.resolve()
+    }
+
+    const VIZ_KEY = 'dsh-familiars:inline-viz'
+    const vizListeners = new Set()
+    /** 源节点 → 注入的图表节点；热重载/关开关时据此整对回收。 */
+    const vizMap = new Map()
+    /** 待稳定源：源节点 → 上次签名。签名连续两次一致才注入图表。
+     *  与 table-tools 同构：流式渲染期间源节点反复重建/内容持续变化，
+     *  此时碰 DOM 会触发宿主「消息区 DOM 变动即滚到底」，正在看的位置被拉走。 */
+    const vizPending = new Map()
+    let vizObserver = null
+    let vizTimer = 0
+
+    function vizEnabled() {
+      try { return localStorage.getItem(VIZ_KEY) === '1' } catch { return false }
+    }
+    function writeViz(on) {
+      try { localStorage.setItem(VIZ_KEY, on ? '1' : '0') } catch { /* 隐私模式写不了，忽略 */ }
+      applyVizGate()
+      for (const fn of vizListeners) {
+        try { fn() } catch { /* 单个订阅方出错不影响其他 */ }
+      }
+    }
+    /** html 门控属性 + 生效/回收；pets 总开关关闭时一并撤掉。 */
+    function applyVizGate() {
+      const on = petsEnabled() && vizEnabled()
+      document.documentElement.setAttribute('data-dsh-wb-viz', on ? 'on' : 'off')
+      if (!on) vizDeactivate()
+      else vizSchedule()
+    }
+
+    function vizSchedule() {
+      if (vizTimer !== 0) return
+      vizTimer = setTimeout(() => { vizTimer = 0; vizScan() }, 180)
+    }
+
+    /** 撤掉全部注入图表，还原被藏起的源节点，清掉失败标记。 */
+    function vizDeactivate() {
+      vizPreserveScroll(() => {
+        for (const [src, chart] of vizMap) {
+          if (chart.parentNode !== null) chart.remove()
+          src.classList.remove('dsh-wb-viz-src-hidden')
+          src.removeAttribute('data-dsh-wb-viz-skip')
+          src.removeAttribute('data-dsh-wb-viz-owned')
+        }
+      })
+      vizMap.clear()
+      vizPending.clear()
+    }
+
+    /** 消息滚动容器：DSH 在消息区 DOM 变动时会自动滚到底。装/拆图表前记下
+     *  scrollTop，变动后原样写回，抵消这次自动滚动，用户正在看的位置不跳。 */
+    function vizPreserveScroll(mutate) {
+      const scrollers = Array.from(document.querySelectorAll('[data-conversation-scroll]'))
+      const tops = scrollers.map((el) => el.scrollTop)
+      mutate()
+      scrollers.forEach((el, i) => { if (el.isConnected) el.scrollTop = tops[i] })
+    }
+
+    /** 源签名：类型 + 行数 + 各行文本。流式输出期间持续变化。 */
+    function vizSignature(item) {
+      if (item.kind === 'fence') {
+        const code = item.node.querySelector('code')
+        return 'f|' + String((code ? code.textContent : item.node.textContent) || '')
+      }
+      const table = item.node
+      let s = 't|' + String(table.rows ? table.rows.length : 0)
+      if (table.rows) for (const row of table.rows) s += '|' + String(row.textContent || '')
+      return s
+    }
+
+    function vizInMessage(el) {
+      return el !== null && typeof el.closest === 'function'
+        && el.closest('[data-message-bubble],[class*="_markdown"]') !== null
+    }
+
+    /** 收集待处理源节点：dsh-viz 代码块取 pre，表格取 table；限定在消息正文里。
+     *  代码块不依赖 language class——DSH 的 markdown 渲染器对 dsh-viz 这类自定义
+     *  语言标记通常不打 class。改为按内容识别：文本里同时出现 labels 与
+     *  values/series 才当候选，交给 vizParseSpec 严格解析，避免误伤普通代码块。 */
+    function vizSources() {
+      const out = []
+      for (const code of document.querySelectorAll('pre code, pre > code')) {
+        if (!vizInMessage(code)) continue
+        if (code.closest('.dsh-wb-viz') !== null) continue
+        const pre = code.parentElement
+        if (pre === null) continue
+        const text = code.textContent
+        if (typeof text !== 'string' || text.indexOf('labels') < 0
+          || (text.indexOf('values') < 0 && text.indexOf('series') < 0)) continue
+        out.push({ node: pre, kind: 'fence', parse: () => vizParseSpec(text) })
+      }
+      for (const table of document.querySelectorAll('table')) {
+        if (!vizInMessage(table)) continue
+        if (table.closest('.dsh-wb-viz') !== null) continue
+        out.push({ node: table, kind: 'table', parse: () => vizParseTable(table) })
+      }
+      return out
+    }
+
+    function vizScan() {
+      if (document.documentElement.getAttribute('data-dsh-wb-viz') !== 'on') return
+      const sources = vizSources()
+      const live = new Set()
+      for (const item of sources) {
+        const src = item.node
+        live.add(src)
+        if (src.getAttribute('data-dsh-wb-viz-skip') === '1') continue
+        const chart = vizMap.get(src)
+        // 图表还在原位就跳过；React 重渲染冲掉后重建（幂等，不产生新变更）。
+        if (chart !== undefined && chart.isConnected && chart.previousElementSibling === src) {
+          vizPending.delete(src)
+          continue
+        }
+        // 稳定判定：签名连续两次一致才动手。流式输出期间表格/代码块内容一直变，
+        // 这里会一直跳过，既避免反复装拆触发宿主自动滚动，也不破坏正在渲染的内容。
+        const sig = vizSignature(item)
+        if (vizPending.get(src) !== sig) {
+          vizPending.set(src, sig)
+          continue
+        }
+        vizPending.delete(src)
+        const spec = item.parse()
+        if (spec === null) {
+          src.setAttribute('data-dsh-wb-viz-skip', '1')
+          continue
+        }
+        vizPreserveScroll(() => {
+          if (chart !== undefined && chart.parentNode !== null) chart.remove()
+          const built = vizBuild(spec)
+          src.insertAdjacentElement('afterend', built)
+          src.classList.add('dsh-wb-viz-src-hidden')
+          // 与表格增强互斥：viz 优先，撤掉表格前可能残留的工具栏并打标。
+          if (item.kind === 'table') {
+            const prev = src.previousElementSibling
+            if (prev !== null && prev.classList.contains('dsh-wb-tt-bar')) prev.remove()
+            src.setAttribute('data-dsh-wb-viz-owned', '1')
+          }
+          vizMap.set(src, built)
+        })
+      }
+      // 源节点被 React 换掉/移走：回收对应图表。
+      for (const [src, chart] of vizMap) {
+        if (live.has(src)) continue
+        vizPreserveScroll(() => {
+          if (chart.parentNode !== null) chart.remove()
+          src.classList.remove('dsh-wb-viz-src-hidden')
+          src.removeAttribute('data-dsh-wb-viz-owned')
+        })
+        vizMap.delete(src)
+      }
+      // 清掉已消失源的待判定快照，避免 Map 泄漏。
+      for (const src of vizPending.keys()) if (!live.has(src)) vizPending.delete(src)
+      // 还有未稳定的源：主动安排下一轮复查。防抖 scan 靠 mutation 触发，
+      // 流一旦停下就不再有 mutation，不主动推进的话图表会永远装不上。
+      if (vizPending.size > 0) vizSchedule()
+    }
+
+    function installVizObserver() {
+      if (typeof MutationObserver === 'function') {
+        vizObserver = new MutationObserver(() => vizSchedule())
+        vizObserver.observe(document.body, { childList: true, subtree: true, characterData: true })
+      }
+      vizSchedule()
+      return () => {
+        if (vizObserver !== null) { vizObserver.disconnect(); vizObserver = null }
+        if (vizTimer !== 0) { clearTimeout(vizTimer); vizTimer = 0 }
+        vizDeactivate()
+      }
+    }
+
+    /* ---- 数据解析 ---- */
+
+    const vizFmt = (n) => {
+      if (!Number.isFinite(n)) return String(n)
+      const abs = Math.abs(n)
+      const short = (v) => v >= 100 ? String(Math.round(v)) : String(Math.round(v * 10) / 10)
+      if (abs >= 1e9) return short(n / 1e9) + 'B'
+      if (abs >= 1e6) return short(n / 1e6) + 'M'
+      if (abs >= 1e3) return short(n / 1e3) + 'K'
+      return short(n)
+    }
+    const vizNum = (v) => {
+      if (typeof v === 'number') return Number.isFinite(v) ? v : null
+      if (typeof v !== 'string') return null
+      const t = v.trim().replace(/,/g, '')
+      if (t === '') return null
+      const n = Number(t)
+      return Number.isFinite(n) ? n : null
+    }
+
+    /** dsh-viz JSON → 规范结构；脏数据一律返回 null，保持原文。 */
+    function vizParseSpec(text) {
+      let s = String(text).trim()
+      // 容忍围栏残留与前后杂文字：截取第一个 { … 最后一个 } 之间的 JSON。
+      const open = s.indexOf('{')
+      const close = s.lastIndexOf('}')
+      if (open >= 0 && close > open) s = s.slice(open, close + 1)
+      let raw
+      try { raw = JSON.parse(s) } catch { return null }
+      if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return null
+      const type = raw.type === 'line' || raw.type === 'pie' ? raw.type : 'bar'
+      const title = typeof raw.title === 'string' ? raw.title.slice(0, 60) : ''
+      if (!Array.isArray(raw.labels)) return null
+      const labels = raw.labels.slice(0, 24).map((x) => String(x).slice(0, 16))
+      if (labels.length === 0) return null
+      let series = []
+      if (Array.isArray(raw.series)) {
+        series = raw.series.slice(0, 6).map((s) => ({
+          name: s && typeof s.name === 'string' ? s.name.slice(0, 20) : '',
+          values: Array.isArray(s?.values) ? s.values.slice(0, labels.length).map((v) => vizNum(v)) : [],
+        }))
+      } else if (Array.isArray(raw.values)) {
+        series = [{ name: '', values: raw.values.slice(0, labels.length).map((v) => vizNum(v)) }]
+      }
+      series = series.filter((s) => s.values.length === labels.length && s.values.some((v) => v !== null))
+      if (series.length === 0) return null
+      return { type, title, labels, series: series.map((s) => ({ name: s.name, values: s.values.map((v) => v ?? 0) })) }
+    }
+
+    /** markdown 表格 → 柱状图；第一列标签，其余列只要有一格是数字就当系列。 */
+    function vizParseTable(table) {
+      const rows = Array.from(table.querySelectorAll('tr'))
+      if (rows.length < 2) return null
+      const cells = (tr) => Array.from(tr.children).map((c) => (c.textContent ?? '').trim())
+      const head = cells(rows[0])
+      if (head.length < 2) return null
+      const body = rows.slice(1).slice(0, 24).map(cells).filter((r) => r.length >= 2)
+      if (body.length === 0) return null
+      const labels = body.map((r) => r[0].slice(0, 16))
+      const series = []
+      for (let c = 1; c < head.length && series.length < 6; c++) {
+        const vals = body.map((r) => vizNum(r[c] ?? ''))
+        if (vals.some((v) => v !== null)) {
+          series.push({ name: head[c].slice(0, 20), values: vals.map((v) => v ?? 0) })
+        }
+      }
+      if (series.length === 0) return null
+      return { type: 'bar', title: '', labels, series }
+    }
+
+    /* ---- SVG 渲染 ---- */
+
+    function vizNode(tag, attrs, text) {
+      const el = document.createElementNS('http://www.w3.org/2000/svg', tag)
+      if (attrs) for (const key in attrs) el.setAttribute(key, String(attrs[key]))
+      if (text !== undefined) el.textContent = text
+      return el
+    }
+
+    function vizBuild(spec) {
+      const wrap = document.createElement('div')
+      wrap.className = 'dsh-wb-viz'
+      const head = document.createElement('div')
+      head.className = 'dsh-wb-viz-head'
+      if (spec.title !== '') {
+        const t = document.createElement('span')
+        t.className = 'dsh-wb-viz-title'
+        t.textContent = spec.title
+        head.appendChild(t)
+      }
+      const legend = document.createElement('span')
+      legend.className = 'dsh-wb-viz-legend'
+      spec.series.forEach((s, i) => {
+        if (spec.series.length === 1 && s.name === '') return
+        const item = document.createElement('span')
+        item.className = 'dsh-wb-viz-legend-item'
+        const dot = document.createElement('i')
+        dot.className = 'dsh-wb-viz-dot'
+        dot.style.background = 'var(--wb-viz-c' + ((i % 5) + 1) + ')'
+        item.append(dot, document.createTextNode(s.name === '' ? '系列 ' + (i + 1) : s.name))
+        legend.appendChild(item)
+      })
+      if (legend.childElementCount > 0) head.appendChild(legend)
+      if (head.childElementCount > 0) wrap.appendChild(head)
+
+      const W = 640
+      const H = spec.type === 'pie' ? 260 : 280
+      const svg = vizNode('svg', { viewBox: '0 0 ' + W + ' ' + H, class: 'dsh-wb-viz-svg', role: 'img', 'aria-label': '内联图表' })
+      if (spec.type === 'pie') vizPie(svg, spec, W, H)
+      else vizCartesian(svg, spec, W, H)
+      wrap.appendChild(svg)
+      return wrap
+    }
+
+    function vizCartesian(svg, spec, W, H) {
+      const padL = 46
+      const padR = 14
+      const padT = 14
+      const padB = 34
+      const pw = W - padL - padR
+      const ph = H - padT - padB
+      const all = []
+      for (const s of spec.series) for (const v of s.values) all.push(v)
+      let max = Math.max.apply(null, all.concat([0]))
+      let min = Math.min.apply(null, all.concat([0]))
+      if (max === min) max = min + 1
+      const head = (max - min) * 0.1
+      max += head
+      if (min < 0) min -= head
+      const yOf = (v) => padT + ph - (v - min) / (max - min) * ph
+      const base = yOf(0)
+
+      // 网格线与刻度
+      for (let k = 0; k <= 4; k++) {
+        const val = min + (max - min) * k / 4
+        const y = yOf(val)
+        svg.appendChild(vizNode('line', { x1: padL, y1: y, x2: padL + pw, y2: y, class: 'dsh-wb-viz-grid' }))
+        svg.appendChild(vizNode('text', { x: padL - 8, y: y + 4, class: 'dsh-wb-viz-axis', 'text-anchor': 'end' }, vizFmt(val)))
+      }
+      svg.appendChild(vizNode('line', { x1: padL, y1: base, x2: padL + pw, y2: base, class: 'dsh-wb-viz-base' }))
+      const n = spec.labels.length
+      const slot = pw / n
+      // X 轴标签：挤则隔位显示
+      const every = Math.max(1, Math.ceil(n / 12))
+      for (let i = 0; i < n; i++) {
+        if (i % every !== 0) continue
+        const x = padL + slot * (i + 0.5)
+        svg.appendChild(vizNode('text', { x, y: H - 10, class: 'dsh-wb-viz-axis', 'text-anchor': 'middle' }, spec.labels[i]))
+      }
+
+      if (spec.type === 'line') {
+        spec.series.forEach((s, si) => {
+          const pts = s.values.map((v, i) => (padL + slot * (i + 0.5)) + ',' + yOf(v))
+          svg.appendChild(vizNode('polyline', {
+            points: pts.join(' '), fill: 'none', stroke: 'var(--wb-viz-c' + ((si % 5) + 1) + ')',
+            'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round',
+          }))
+          s.values.forEach((v, i) => {
+            svg.appendChild(vizNode('circle', {
+              cx: padL + slot * (i + 0.5), cy: yOf(v), r: 2.5,
+              fill: 'var(--wb-viz-c' + ((si % 5) + 1) + ')',
+            }))
+          })
+        })
+      } else {
+        const m = spec.series.length
+        const bw = Math.max(2, Math.min(28, slot * 0.72 / m))
+        spec.series.forEach((s, si) => {
+          s.values.forEach((v, i) => {
+            const x = padL + slot * (i + 0.5) - (bw * m) / 2 + si * bw
+            const y = yOf(v)
+            svg.appendChild(vizNode('rect', {
+              x, y: Math.min(y, base), width: Math.max(1, bw - 1), height: Math.max(1, Math.abs(base - y)), rx: 2,
+              fill: 'var(--wb-viz-c' + ((si % 5) + 1) + ')',
+            }))
+          })
+        })
+      }
+    }
+
+    function vizPie(svg, spec, W, H) {
+      const cx = W / 2
+      const cy = H / 2 - 6
+      const r = Math.min(W, H) / 2 - 34
+      const vals = spec.series[0].values
+      const total = vals.reduce((a, b) => a + Math.max(0, b), 0)
+      if (total <= 0) return
+      let start = -Math.PI / 2
+      vals.forEach((v, i) => {
+        const frac = Math.max(0, v) / total
+        if (frac <= 0) return
+        const end = start + frac * Math.PI * 2
+        const x1 = cx + r * Math.cos(start)
+        const y1 = cy + r * Math.sin(start)
+        const x2 = cx + r * Math.cos(end)
+        const y2 = cy + r * Math.sin(end)
+        const large = frac > 0.5 ? 1 : 0
+        const d = 'M ' + cx + ' ' + cy + ' L ' + x1 + ' ' + y1
+          + ' A ' + r + ' ' + r + ' 0 ' + large + ' 1 ' + x2 + ' ' + y2 + ' Z'
+        svg.appendChild(vizNode('path', { d, fill: 'var(--wb-viz-c' + ((i % 5) + 1) + ')', stroke: 'var(--wb-viz-pie-gap)', 'stroke-width': 1.5 }))
+        start = end
+      })
+      // 扇区标签（占比够大才标，避免糊成一团）
+      start = -Math.PI / 2
+      vals.forEach((v) => {
+        const frac = Math.max(0, v) / total
+        if (frac >= 0.06) {
+          const mid = start + frac * Math.PI
+          const lx = cx + r * 0.62 * Math.cos(mid)
+          const ly = cy + r * 0.62 * Math.sin(mid)
+          svg.appendChild(vizNode('text', { x: lx, y: ly + 4, class: 'dsh-wb-viz-pie-label', 'text-anchor': 'middle' }, Math.round(frac * 100) + '%'))
+        }
+        start += frac * Math.PI * 2
+      })
+    }
+
+    /** 表格增强：默认关。给消息区 markdown 表格加表头排序 / 文本筛选 / 导出 CSV。
+     *  工具栏插在表格前，点表头列排序（数值列按数值、其余按中文拼音），再点反向。
+     *  与内联可视化互斥：被图表接管的表格不注入工具栏，两者不会同时改一张表。
+     *  排序/筛选是用户交互状态，observer 只管工具栏在不在，不重置行序。
+     *  关开关时移除工具栏、恢复原始行序与可见性。 */
+    const TT_KEY = 'dsh-familiars:table-tools'
+    const ttListeners = new Set()
+    /** table → 工具栏与初始状态的快照；热重载/关开关时整对回收。 */
+    const ttMap = new Map()
+    /** 待稳定表格：table → 上次签名。签名连续两次一致才认定表格渲染完毕。 */
+    const ttPending = new Map()
+    let ttObserver = null
+    let ttTimer = 0
+
+    function ttEnabled() {
+      try { return localStorage.getItem(TT_KEY) === '1' } catch { return false }
+    }
+    function writeTableTools(on) {
+      try { localStorage.setItem(TT_KEY, on ? '1' : '0') } catch { /* 隐私模式忽略 */ }
+      applyTableToolsGate()
+      for (const fn of ttListeners) {
+        try { fn() } catch { /* 单个订阅方出错不影响其他 */ }
+      }
+    }
+    function applyTableToolsGate() {
+      const on = petsEnabled() && ttEnabled()
+      document.documentElement.setAttribute('data-dsh-wb-tabletools', on ? 'on' : 'off')
+      if (!on) ttDeactivate()
+      else ttSchedule()
+    }
+    function ttSchedule() {
+      if (ttTimer !== 0) return
+      ttTimer = setTimeout(() => { ttTimer = 0; ttScan() }, 180)
+    }
+
+    /** 拆出表头行、数据行、数据行父节点；空表 / 无表头返回 null。 */
+    function ttParts(table) {
+      const headRow = (table.tHead && table.tHead.rows[0]) || table.rows[0]
+      if (!headRow || headRow.cells.length === 0) return null
+      const dataRows = []
+      for (const tr of table.rows) if (tr !== headRow) dataRows.push(tr)
+      if (dataRows.length === 0) return null
+      return {
+        headCells: Array.from(headRow.cells),
+        rows: dataRows,
+        bodyParent: dataRows[0].parentElement,
+      }
+    }
+
+    function ttRemoveOne(table, rec) {
+      if (rec.bar.parentNode !== null) rec.bar.remove()
+      for (const row of rec.rows) {
+        row.style.display = ''
+        if (rec.bodyParent !== null) rec.bodyParent.appendChild(row)
+      }
+      rec.headCells.forEach((c) => c.classList.remove('dsh-wb-tt-sortable', 'dsh-wb-tt-asc', 'dsh-wb-tt-desc'))
+      table.removeAttribute('data-dsh-wb-tt-owned')
+    }
+
+    function ttDeactivate() {
+      for (const [table, rec] of ttMap) ttRemoveOne(table, rec)
+      ttMap.clear()
+      ttPending.clear()
+    }
+
+    /** 消息滚动容器：DSH 会在消息区 DOM 变动时自动滚到底。装工具栏前记下
+     *  scrollTop，变动后原样写回，抵消这次自动滚动，用户正在看的位置不跳。 */
+    function ttPreserveScroll(mutate) {
+      const scrollers = Array.from(document.querySelectorAll('[data-conversation-scroll]'))
+      const tops = scrollers.map((el) => el.scrollTop)
+      mutate()
+      scrollers.forEach((el, i) => { if (el.isConnected) el.scrollTop = tops[i] })
+    }
+
+    /** 表格签名：行数 + 表头 + 全部单元格文本。流式渲染期间会持续变化。 */
+    function ttSignature(table) {
+      let s = String(table.rows.length)
+      for (const row of table.rows) s += '|' + String(row.textContent || '')
+      return s
+    }
+
+    /** 清掉表格前紧邻的残留工具栏（含叠了好几层的情况）。 */
+    function ttSweepAdjacentBars(table) {
+      let prev = table.previousElementSibling
+      while (prev !== null && prev.classList !== undefined && prev.classList.contains('dsh-wb-tt-bar')) {
+        const up = prev.previousElementSibling
+        prev.remove()
+        prev = up
+      }
+    }
+
+    /** 全局清孤儿工具栏：React 重建表格节点时，原生插入的 bar 不在 React
+     *  管辖内会遗留下来。判据很简单——bar 后面紧跟的不再是表格就是孤儿。 */
+    function ttSweepOrphans() {
+      for (const bar of Array.from(document.querySelectorAll('.dsh-wb-tt-bar'))) {
+        const next = bar.nextElementSibling
+        if (next === null || next.tagName !== 'TABLE'
+          || next.getAttribute('data-dsh-wb-viz-owned') === '1') bar.remove()
+      }
+    }
+
+    function ttScan() {
+      if (document.documentElement.getAttribute('data-dsh-wb-tabletools') !== 'on') return
+      // 先清孤儿，再扫描；清孤儿本身也是 DOM 变动，一并保护滚动位置。
+      ttPreserveScroll(() => ttSweepOrphans())
+      const live = new Set()
+      for (const table of document.querySelectorAll('table')) {
+        if (!vizInMessage(table)) continue
+        if (table.closest('.dsh-wb-viz') !== null) continue
+        // 已被内联图表接管：让路，避免同一张表被两处改动。
+        if (table.getAttribute('data-dsh-wb-viz-owned') === '1') continue
+        live.add(table)
+        const parts = ttParts(table)
+        if (parts === null) continue
+        // 稳定判定：签名连续两次一致才动手。流式输出期间表格内容一直变，
+        // 这里会一直跳过，既避免反复装拆触发宿主自动滚动，也不破坏正在渲染的表格。
+        const sig = ttSignature(table)
+        if (ttPending.get(table) !== sig) {
+          ttPending.set(table, sig)
+          continue
+        }
+        ttPending.delete(table)
+        const existing = ttMap.get(table)
+        if (existing !== undefined && table.previousElementSibling === existing.bar) continue
+        ttPreserveScroll(() => {
+          ttSweepAdjacentBars(table)
+          if (existing !== undefined) ttRemoveOne(table, existing)
+          ttMap.set(table, ttBuild(table, parts))
+        })
+      }
+      for (const [table, rec] of ttMap) {
+        if (live.has(table)) continue
+        ttPending.delete(table)
+        ttPreserveScroll(() => ttRemoveOne(table, rec))
+        ttMap.delete(table)
+      }
+      // 清掉已消失表格的待判定快照，避免 Map 泄漏。
+      for (const table of ttPending.keys()) if (!live.has(table)) ttPending.delete(table)
+      // 还有未稳定的表格：主动安排下一轮复查。防抖 scan 靠 mutation 触发，
+      // 而流一旦停下来就不再有 mutation，不主动推进的话工具栏会永远装不上。
+      if (ttPending.size > 0) ttSchedule()
+    }
+
+    function ttBuild(table, parts) {
+      const rec = {
+        bar: null, input: null, countEl: null,
+        headCells: parts.headCells, rows: parts.rows.slice(), bodyParent: parts.bodyParent,
+        sortCol: -1, sortDir: 1,
+      }
+      const bar = document.createElement('div')
+      bar.className = 'dsh-wb-tt-bar'
+      const input = document.createElement('input')
+      input.className = 'dsh-wb-tt-input'
+      input.type = 'text'
+      input.placeholder = '筛选行…'
+      input.spellcheck = false
+      const count = document.createElement('span')
+      count.className = 'dsh-wb-tt-count'
+      count.textContent = rec.rows.length + ' 行'
+      const exportBtn = document.createElement('button')
+      exportBtn.type = 'button'
+      exportBtn.className = 'dsh-wb-tt-btn'
+      exportBtn.textContent = '导出 CSV'
+      const resetBtn = document.createElement('button')
+      resetBtn.type = 'button'
+      resetBtn.className = 'dsh-wb-tt-btn'
+      resetBtn.textContent = '重置'
+      bar.append(input, count, exportBtn, resetBtn)
+      rec.bar = bar
+      rec.input = input
+      rec.countEl = count
+
+      let filterTimer = 0
+      input.addEventListener('input', () => {
+        if (filterTimer !== 0) clearTimeout(filterTimer)
+        filterTimer = setTimeout(() => {
+          filterTimer = 0
+          ttApplyFilter(rec, input.value)
+        }, 120)
+      })
+      exportBtn.addEventListener('click', () => ttExportCsv(rec))
+      resetBtn.addEventListener('click', () => ttReset(rec))
+      rec.headCells.forEach((cell, idx) => {
+        cell.classList.add('dsh-wb-tt-sortable')
+        cell.title = '点击排序'
+        cell.addEventListener('click', (event) => {
+          event.preventDefault()
+          event.stopPropagation()
+          ttSort(rec, idx)
+        })
+      })
+
+      table.setAttribute('data-dsh-wb-tt-owned', '1')
+      table.insertAdjacentElement('beforebegin', bar)
+      return rec
+    }
+
+    function ttApplyFilter(rec, query) {
+      const q = String(query).trim().toLowerCase()
+      let shown = 0
+      for (const row of rec.rows) {
+        const hit = q === '' || String(row.textContent || '').toLowerCase().indexOf(q) >= 0
+        row.style.display = hit ? '' : 'none'
+        if (hit) shown++
+      }
+      rec.countEl.textContent = q === '' ? (rec.rows.length + ' 行') : (shown + '/' + rec.rows.length + ' 行')
+    }
+
+    function ttSort(rec, col) {
+      if (rec.sortCol === col) rec.sortDir = -rec.sortDir
+      else { rec.sortCol = col; rec.sortDir = 1 }
+      const numeric = rec.rows.every((r) => {
+        const t = String(r.cells[col]?.textContent ?? '').trim().replace(/[,%]/g, '')
+        return t === '' || Number.isFinite(Number(t))
+      })
+      const cellText = (r) => String(r.cells[col]?.textContent ?? '').trim()
+      const sorted = rec.rows.slice().sort((a, b) => {
+        const at = cellText(a)
+        const bt = cellText(b)
+        let cmp
+        if (numeric) cmp = Number(at.replace(/[,%]/g, '')) - Number(bt.replace(/[,%]/g, ''))
+        else cmp = at.localeCompare(bt, 'zh-CN')
+        return rec.sortDir === 1 ? cmp : -cmp
+      })
+      if (rec.bodyParent !== null) for (const row of sorted) rec.bodyParent.appendChild(row)
+      rec.headCells.forEach((cell, idx) => {
+        cell.classList.toggle('dsh-wb-tt-asc', idx === col && rec.sortDir === 1)
+        cell.classList.toggle('dsh-wb-tt-desc', idx === col && rec.sortDir === -1)
+      })
+      if (rec.input !== null) ttApplyFilter(rec, rec.input.value)
+    }
+
+    function ttReset(rec) {
+      rec.sortCol = -1
+      rec.sortDir = 1
+      rec.headCells.forEach((c) => c.classList.remove('dsh-wb-tt-asc', 'dsh-wb-tt-desc'))
+      if (rec.bodyParent !== null) for (const row of rec.rows) rec.bodyParent.appendChild(row)
+      if (rec.input !== null) rec.input.value = ''
+      ttApplyFilter(rec, '')
+    }
+
+    function ttExportCsv(rec) {
+      const esc = (s) => {
+        const t = String(s ?? '')
+        return /[",\r\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t
+      }
+      const lines = [rec.headCells.map((c) => esc(c.textContent)).join(',')]
+      for (const row of rec.rows) {
+        if (row.style.display === 'none') continue
+        lines.push(Array.from(row.cells).map((c) => esc(c.textContent)).join(','))
+      }
+      const csv = '\ufeff' + lines.join('\r\n')
+      try {
+        const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
+        const a = document.createElement('a')
+        a.href = url
+        a.download = 'table-' + Date.now() + '.csv'
+        document.body.appendChild(a)
+        a.click()
+        a.remove()
+        setTimeout(() => URL.revokeObjectURL(url), 1000)
+      } catch { /* 下载被拦就静默，不影响界面 */ }
+    }
+
+    function installTableToolsObserver() {
+      if (typeof MutationObserver === 'function') {
+        ttObserver = new MutationObserver(() => ttSchedule())
+        ttObserver.observe(document.body, { childList: true, subtree: true })
+      }
+      ttSchedule()
+      return () => {
+        if (ttObserver !== null) { ttObserver.disconnect(); ttObserver = null }
+        if (ttTimer !== 0) { clearTimeout(ttTimer); ttTimer = 0 }
+        ttDeactivate()
+      }
     }
     /** 桌面宠物窗：应用外独立透明置顶宠物（可拖出窗口），点气泡里的会话回主窗。
      *  窗口由宿主拉起；主窗只负责开关、把当前宠物告诉窗口、轮询会话跳转队列。 */
@@ -4134,9 +5112,13 @@ html:has(body[data-ds-dark-theme]) .dsh-wb-ua:hover {
     }
 
     function makePerch(React) {
+      /* pet 模块级缓存：dock 槽位若随宿主重渲染整个重挂载，useState(null)
+         会先渲染一拍 null 再等异步 petInfo 回来——立牌凭空消失又出现，
+         同样是「闪一下」（2026-12-15 修复）。缓存让重挂载立即出图。 */
+      let lastPet = null
       return function WorkBuddyPerch() {
         const h = React.createElement
-        const [pet, setPet] = React.useState(null)
+        const [pet, setPet] = React.useState(lastPet)
         const [cardOpen, setCardOpen] = React.useState(false)
         const [, force] = React.useReducer((x) => x + 1, 0)
         const pressRef = React.useRef(null)
@@ -4144,7 +5126,11 @@ html:has(body[data-ds-dark-theme]) .dsh-wb-ua:hover {
         React.useEffect(() => {
           let live = true
           const load = () => {
-            petInfo().then((info) => { if (live) setPet(selectedPet(info)) })
+            petInfo().then((info) => {
+              if (!live) return
+              lastPet = selectedPet(info)
+              setPet(lastPet)
+            })
           }
           load()
           petListeners.add(load)
@@ -5136,8 +6122,13 @@ html:has(body[data-ds-dark-theme]) .dsh-wb-ua:hover {
       applyTurnModelGate()
       applyOverviewGate()
       applyEnhanceGate()
+      applyVizGate()
+      applyTableToolsGate()
       applyPetGate()
+      applyPerchAlwaysGate()
       track(installSearchHooks())
+      track(installVizObserver())
+      track(installTableToolsObserver())
       track(installPetHooks())
       track(installEggHooks())
       track(watchPendingSessions())

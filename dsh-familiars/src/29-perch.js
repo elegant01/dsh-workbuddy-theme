@@ -17,9 +17,13 @@
     }
 
     function makePerch(React) {
+      /* pet 模块级缓存：dock 槽位若随宿主重渲染整个重挂载，useState(null)
+         会先渲染一拍 null 再等异步 petInfo 回来——立牌凭空消失又出现，
+         同样是「闪一下」（2026-12-15 修复）。缓存让重挂载立即出图。 */
+      let lastPet = null
       return function WorkBuddyPerch() {
         const h = React.createElement
-        const [pet, setPet] = React.useState(null)
+        const [pet, setPet] = React.useState(lastPet)
         const [cardOpen, setCardOpen] = React.useState(false)
         const [, force] = React.useReducer((x) => x + 1, 0)
         const pressRef = React.useRef(null)
@@ -27,7 +31,11 @@
         React.useEffect(() => {
           let live = true
           const load = () => {
-            petInfo().then((info) => { if (live) setPet(selectedPet(info)) })
+            petInfo().then((info) => {
+              if (!live) return
+              lastPet = selectedPet(info)
+              setPet(lastPet)
+            })
           }
           load()
           petListeners.add(load)

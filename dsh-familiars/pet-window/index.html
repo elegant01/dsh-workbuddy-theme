@@ -32,6 +32,10 @@
     transform-origin: 50% 100%;
   }
   #pet.dragging { cursor: grabbing; }
+  /* 对话区滚动离开底部、蒙层压住整行时，立牌跟着淡化，别露在渐变外面。
+     0.34 与渐变尾部的浅色接近；只淡本窗口的精灵，不影响点击穿透。 */
+  #pet { transition: opacity .24s ease; }
+  #pet.shade-dim { opacity: .34; }
   #sprite {
     position: absolute; inset: 0;
     background-repeat: no-repeat;
@@ -529,6 +533,10 @@
       if (st && typeof st.petId === 'string' && st.petId !== '' && st.petId !== petId) {
         petId = st.petId
         loadPet()
+      }
+      // 对话区滚动联动：离开底部时立牌淡化，跟随底部时恢复（布尔状态，重复置类无副作用）。
+      if (st && typeof st.shadeDim === 'boolean') {
+        pet.classList.toggle('shade-dim', st.shadeDim)
       }
       // 彩蛋一次性指令：action 直接播动作，toast 转给主进程弹文字气泡。
       if (st && st.action && typeof st.action.name === 'string' && st.action.at > lastActionAt) {

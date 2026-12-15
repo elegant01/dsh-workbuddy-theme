@@ -334,6 +334,10 @@ let petWindowScale = null
    action 播动作（wave/hop），toast 在气泡窗弹一条纯文本（4 秒自收）。 */
 let petWindowPendingAction = null
 let petWindowPendingToast = null
+/* 对话区滚动蒙层联动：离开对话底部时把桌宠淡化，回到底部恢复。
+   主题包 client 在 followingTail 变化时 POST /deskpet/shade，
+   宠物页 300ms 轮询 state 取走这个值，给精灵加/去 .shade-dim。 */
+let petWindowShadeDim = false
 
 function clampPetScale(value) {
   const n = Number(value)
@@ -1264,6 +1268,7 @@ export function apply(ctx) {
             readyAt: petWindowReadyAt,
             problem: petWindowReadyProblem,
             action: petWindowPendingAction, toast: petWindowPendingToast,
+            shadeDim: petWindowShadeDim,
           })
           return
         }
@@ -1292,6 +1297,16 @@ export function apply(ctx) {
           }
           petWindowPendingAction = { name, at: Date.now() }
           sendJson(res, 200, { ok: true, open: petWindowOpen() })
+          return
+        }
+        /* 对话区滚动蒙层联动：主题包在离开/回到底部时上报，值是布尔不是一次性指令，
+           宠物页轮询 state 读到就给精灵切 .shade-dim。窗没开时也记下，开窗后自然生效。 */
+        if (req.method === 'POST' && path === `${PET_WINDOW_BASE}/shade`) {
+          if (!guarded(req, res)) return
+          let payload
+          try { payload = await readJsonBody(req, 4096) } catch { payload = null }
+          petWindowShadeDim = payload?.leaving === true
+          sendJson(res, 200, { ok: true, shadeDim: petWindowShadeDim })
           return
         }
         // 彩蛋文字气泡：窗没开时直接报 open=false，客户端降级为应用内提示。

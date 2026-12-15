@@ -550,6 +550,8 @@ html:not(:has([class*="composerHero"])) .dsh-wb-ov-entry { display: none; }
 .dsh-wb-ov.game .dsh-wb-ov-cell.future { background: color-mix(in srgb, var(--wb-control-on, #00c29a) 8%, var(--dsw-alias-bg-layer-1)); }
 .dsh-wb-ov.game .dsh-wb-ov-cell.today { box-shadow: none; }
 .dsh-wb-ov.game .dsh-wb-ov-cell.seg { background: color-mix(in srgb, var(--wb-control-on, #00c29a) 82%, var(--dsw-alias-bg-layer-1)); }
+/* 热度方块：seg 打底（方块色），亮边标记带热度分 */
+.dsh-wb-ov.game .dsh-wb-ov-cell.bseg { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wb-control-on, #00c29a) 55%, var(--dsw-alias-bg-layer-1)); }
 .dsh-wb-ov.game .dsh-wb-ov-cell.tail { background: color-mix(in srgb, var(--wb-control-on, #00c29a) 62%, var(--dsw-alias-bg-layer-1)); }
 .dsh-wb-ov.game .dsh-wb-ov-cell.head { background: var(--wb-control-on, #00c29a); border-radius: 3px; z-index: 2; }
 .dsh-wb-ov.game .dsh-wb-ov-cell.head::before, .dsh-wb-ov.game .dsh-wb-ov-cell.head::after {
@@ -1044,7 +1046,9 @@ html[data-dsh-wb] [data-row-key^="session:"]:has([data-state="warning"]) .dsh-wb
 
 /* ============ 32. 宠物联动 ============
    宠物图由本插件宿主端直接从 ~/.codex/pets 读出，主题只负责摆位：
-   新会话（composerHero 布局）把宠物摆在输入卡右上角，脚踩边框。 */
+   始终摆在输入卡右上角、脚踩边框。门控两档：
+   - 默认：仅新会话（composerHero 布局）显示；
+   - data-dsh-wb-perch-always="on"：所有对话页都显示（输入卡在即立牌在）。 */
 .dsh-wb-perch {
   display: none;
   position: absolute;
@@ -1063,9 +1067,14 @@ html[data-dsh-wb] [data-row-key^="session:"]:has([data-state="warning"]) .dsh-wb
 }
 .dsh-wb-perch:focus-visible { outline: 2px solid var(--wb-control-on, var(--wb-pets-fallback-control-on)); outline-offset: 2px; }
 /* 悬浮/聚焦时播一次第 4 行「挥手」（4 帧，与 Codex 原生宠物一致）；
-   72px 宽对应单元格 72×78，行 3 的纵向偏移固定 -234px。 */
+   72px 宽对应单元格 72×78，行 3 的纵向偏移固定 -234px。
+   选择器必须带 :hover/:focus-visible：裸选择器会让动画无条件常挂，
+   宿主重渲染/祖先类名抖动时动画被重置重播，表现就是立牌「闪一下」
+   （2026-12-15 修复，此前两行裸选择器丢了伪类）。 */
 html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch:hover,
-html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch:focus-visible {
+html[data-dsh-wb-pet="on"][data-dsh-wb-perch-always="on"] .dsh-wb-perch:hover,
+html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch:focus-visible,
+html[data-dsh-wb-pet="on"][data-dsh-wb-perch-always="on"] .dsh-wb-perch:focus-visible {
   animation: dsh-wb-perch-wave .7s steps(4, end) 1;
 }
 @keyframes dsh-wb-perch-wave {
@@ -1073,8 +1082,10 @@ html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch:focus-visible {
   to { background-position: -288px -234px; }
 }
 /* 发送消息时蹦一下（第 5 行跳跃，8 帧；行 4 偏移 -312px）。
-   类名由 installPetHooks 的点击委托加上，animationend 自摘。 */
-html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch.is-hop {
+   类名由 installPetHooks 的点击委托加上，animationend 自摘；
+   只认 .is-hop——裸选择器常挂动画会随宿主重渲染误重播（同上）。 */
+html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch.is-hop,
+html[data-dsh-wb-pet="on"][data-dsh-wb-perch-always="on"] .dsh-wb-perch.is-hop {
   animation: dsh-wb-perch-hop .9s steps(8, end) 1;
 }
 @keyframes dsh-wb-perch-hop {
@@ -1083,9 +1094,14 @@ html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch.is-hop {
 }
 @media (prefers-reduced-motion: reduce) {
   html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch:hover,
-  html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch:focus-visible { animation: none; }
+  html[data-dsh-wb-pet="on"][data-dsh-wb-perch-always="on"] .dsh-wb-perch:hover,
+  html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch:focus-visible,
+  html[data-dsh-wb-pet="on"][data-dsh-wb-perch-always="on"] .dsh-wb-perch:focus-visible,
+  html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch.is-hop,
+  html[data-dsh-wb-pet="on"][data-dsh-wb-perch-always="on"] .dsh-wb-perch.is-hop { animation: none; }
 }
-html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch { display: block; }
+html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch,
+html[data-dsh-wb-pet="on"][data-dsh-wb-perch-always="on"] .dsh-wb-perch { display: block; }
 
 
 .dsh-wb-pet-scale {
@@ -1318,11 +1334,14 @@ html[data-dsh-wb-pet="on"] .an3WzG_composerHero .dsh-wb-perch { display: block; 
   border-color: color-mix(in srgb, #d92d20 50%, transparent);
 }
 
-/* 立牌身份牌：右键立牌开合，卡片直接挂在立牌正下方（纯展示）。 */
+/* 立牌身份牌：右键立牌开合，卡片挂在立牌左上方（纯展示）。
+   锚点是 .dsh-wb-actions：立牌 bottom:100%; margin-bottom:-10px; height:78px，
+   顶边在容器顶上方 68px；卡片底边再留 6px，故 bottom: calc(100% + 74px)。 */
 .dsh-wb-perch-idcard {
   position: absolute;
-  right: 0;
-  top: calc(100% + 6px);
+  right: 18px;
+  bottom: calc(100% + 74px);
+  top: auto;
   z-index: 6;
   width: 172px;
   padding: 8px 10px;
@@ -1403,4 +1422,125 @@ html:has(body[data-ds-dark-theme]) .dsh-wb-ua:hover {
   font-variant-numeric: tabular-nums;
   color: var(--dsw-alias-label-tertiary);
 }
+
+/* ============ 对话内联可视化 ============
+   把 dsh-viz 代码块 / markdown 表格替换成嵌在消息里的 SVG。
+   系列色第一支走品牌交互色，其余固定色阶并在暗色下略提亮，深浅都能分辨。 */
+:root {
+  --wb-viz-c1: var(--wb-control-on, var(--wb-pets-fallback-control-on));
+  --wb-viz-c2: #4c7dff;
+  --wb-viz-c3: #f0932b;
+  --wb-viz-c4: #9b59d0;
+  --wb-viz-c5: #e0527a;
+  --wb-viz-pie-gap: var(--dsw-alias-bg-layer-1, #fff);
+}
+html:has(body[data-ds-dark-theme]) {
+  --wb-viz-c2: #6f96ff;
+  --wb-viz-c3: #f5a742;
+  --wb-viz-c4: #b479e0;
+  --wb-viz-c5: #f06b91;
+}
+html[data-dsh-wb-viz="off"] .dsh-wb-viz { display: none !important; }
+.dsh-wb-viz {
+  margin: 10px 0 4px;
+  padding: 12px 14px 8px;
+  border: .5px solid var(--dsw-alias-border-l2);
+  border-radius: 12px;
+  background: var(--dsw-alias-bg-layer-1, var(--dsw-alias-bg-base));
+  color: var(--dsw-alias-label-primary);
+}
+.dsh-wb-viz-src-hidden { display: none !important; }
+.dsh-wb-viz-copy {
+  flex: none;
+  border: 1px solid var(--dsw-alias-border-secondary, rgba(15, 23, 42, .18));
+  border-radius: 8px;
+  padding: 4px 12px;
+  background: transparent;
+  color: var(--wb-control-on, var(--wb-pets-fallback-control-on));
+  font: inherit;
+  font-size: 12px;
+  line-height: 18px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.dsh-wb-viz-copy:hover { background: var(--dsw-alias-interactive-bg-hover); }
+.dsh-wb-viz-copy:active { background: var(--dsw-alias-interactive-bg-active, var(--dsw-alias-interactive-bg-hover)); }
+.dsh-wb-viz-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  margin-bottom: 6px;
+}
+.dsh-wb-viz-title { font-size: 13px; font-weight: 500; line-height: 20px; }
+.dsh-wb-viz-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.dsh-wb-viz-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--dsw-alias-label-secondary);
+}
+.dsh-wb-viz-dot { width: 8px; height: 8px; border-radius: 2px; flex: none; }
+.dsh-wb-viz-svg { display: block; width: 100%; height: auto; }
+.dsh-wb-viz-grid { stroke: var(--dsw-alias-border-l1); stroke-width: .5; }
+.dsh-wb-viz-base { stroke: var(--dsw-alias-border-l2); stroke-width: 1; }
+.dsh-wb-viz-axis {
+  fill: var(--dsw-alias-label-tertiary);
+  font-size: 11px;
+  font-family: var(--dsw-font-sans, sans-serif);
+}
+.dsh-wb-viz-pie-label { fill: var(--dsw-alias-bg-layer-1, #fff); font-size: 12px; font-weight: 500; }
+
+/* ============ 表格增强 ============
+   工具栏插在 markdown 表格前；表头可点排序，用品牌色标出方向。 */
+.dsh-wb-tt-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0 2px;
+  padding: 6px 8px;
+  border: .5px solid var(--dsw-alias-border-l2);
+  border-radius: 8px;
+  background: var(--dsw-alias-bg-layer-1, var(--dsw-alias-bg-base));
+}
+.dsh-wb-tt-input {
+  flex: 1 1 120px;
+  min-width: 90px;
+  max-width: 220px;
+  padding: 3px 9px;
+  border: .5px solid var(--dsw-alias-border-secondary, rgba(15, 23, 42, .18));
+  border-radius: 6px;
+  background: var(--dsw-alias-bg-base);
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 12px;
+  line-height: 18px;
+}
+.dsh-wb-tt-count {
+  font-size: 12px;
+  color: var(--dsw-alias-label-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+.dsh-wb-tt-btn {
+  flex: none;
+  border: 1px solid var(--dsw-alias-border-secondary, rgba(15, 23, 42, .18));
+  border-radius: 7px;
+  padding: 3px 10px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 12px;
+  line-height: 18px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.dsh-wb-tt-btn:hover { color: var(--dsw-alias-label-primary); background: var(--dsw-alias-interactive-bg-hover); }
+.dsh-wb-tt-sortable { cursor: pointer; user-select: none; }
+.dsh-wb-tt-sortable:hover { color: var(--wb-control-on, var(--wb-pets-fallback-control-on)); }
+.dsh-wb-tt-asc, .dsh-wb-tt-desc { color: var(--wb-control-on, var(--wb-pets-fallback-control-on)); }
+.dsh-wb-tt-asc::after { content: ' ↑'; }
+.dsh-wb-tt-desc::after { content: ' ↓'; }
 `

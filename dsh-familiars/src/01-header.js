@@ -36,6 +36,8 @@ window.__ModuleLoader__.load({
       applyTurnModelGate()
       applyOverviewGate()
       applyEnhanceGate()
+      applyVizGate()
+      applyTableToolsGate()
       notifyGate()
       for (const fn of petsListeners) {
         try { fn() } catch { /* 单个订阅方出错不影响其他 */ }
