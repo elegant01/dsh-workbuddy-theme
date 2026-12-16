@@ -3,7 +3,27 @@
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 本插件只做视觉，不以破坏性方式改变结构，因此主版本号的变化只代表「选择器策略或视觉规范的整体换代」。
 
-## 2.4.3 — 2026-12-15
+## 2.4.4 — 2026-12-16
+
+两处图标对齐 WorkBuddy：会话运行中的 loading 换成风车，排队条「插话
+发送」换成尖朝上三角。
+
+### 变更
+
+- **loading 图标**：`dsw-icon-loading-outline` 从 lucide `loader-circle`
+  （单弧开口圆环）换成 WorkBuddy 工作区会话运行中的风车形
+  `loader-pinwheel`（圆环 + 三条旋转弧线）。图标节点逐字提取自
+  WorkBuddy 5.13.1 安装包的 lucide chunk。
+- **排队条「插话发送」图标**：`dsw-icon-send-outline` 从 lucide `send`
+  （斜纸飞机）换成 WorkBuddy 排队条的尖朝上三角（底部中央凹口，
+  `M12 2 4 22l8-4 8 4Z`）。该图标在宿主里只用于排队条的「插话发送」
+  按钮（主发送键是另一颗图标），不影响其他位置；路径不在 lucide 与
+  安装包 chunk 里，按截图形状内联进 `gen-wb-icons.mjs` 的自绘表
+  （`CUSTOM`），重跑脚本可复现。
+- 编辑、删除两个排队条按钮经核对与 WorkBuddy 一致（pencil / trash-2），
+  未改动。
+
+
 
 输入区顶部渐变蒙层改回纯 CSS，会话历史导航弹窗补齐实底、1px 阴影与
 左下角锚定展开。

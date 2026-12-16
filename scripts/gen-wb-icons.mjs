@@ -58,7 +58,7 @@ const MAP = {
   'paper-plane-outline': ['send'],
   'stop-fill': ['square', true],
   'paperclip-outline': ['paperclip'],
-  'loading-outline': ['loader-circle'],
+  'loading-outline': ['loader-pinwheel'],
   'download-outline': ['download'],
   'upload-outline': ['upload'],
   'play-outline': ['play'],
@@ -80,7 +80,7 @@ const MAP = {
   'clock-outline': ['clock'],
   'alarm-clock-outline': ['alarm-clock'],
   'gauge-outline': ['gauge'],
-  'send-outline': ['send'],
+  'send-outline': ['__custom_send_triangle'],
   'queue-outline': ['list-ordered'],
   'checklist-outline': ['list-checks'],
   'list-pen-outline': ['notebook-pen'],
@@ -111,6 +111,13 @@ const MAP = {
   'microphone-outline': ['mic'],
   'apps-add-outline': ['layout-grid'],
   'apps-add-compact-outline': ['layout-grid'],
+}
+
+/* ── 自绘图标（WorkBuddy 安装包内没有对应 lucide chunk 的，直接给节点）──
+   send-outline 用在排队条「插话发送」按钮，WorkBuddy 是尖朝上的三角（底部凹口），
+   lucide 的 send 是斜纸飞机，形状不同，故按 WorkBuddy 自绘路径内联。 */
+const CUSTOM = {
+  __custom_send_triangle: [['path', { d: 'M12 2 4 22l8-4 8 4Z' }]],
 }
 
 /* ── WorkBuddy asar 读取与 per-icon chunk 定位 ── */
@@ -210,11 +217,11 @@ for (const [dsh, cand] of Object.entries(MAP)) {
   const filled = cand[1] === true
   let nodes = null, lucide = null
   for (const name of (filled ? [cand[0]] : cand)) {
-    nodes = lucideNodes(name)
+    nodes = CUSTOM[name] || lucideNodes(name)
     if (nodes) { lucide = name; break }
   }
   if (!nodes) { miss.push(dsh + '→' + cand.join('/')); continue }
-  used.add(lucide)
+  if (!CUSTOM[lucide]) used.add(lucide)
   const uri = dataUri(nodes, filled)
   const a = `html[data-dsh-wb-icons="on"] svg[data-icon="dsw-icon-${dsh}-regular"]`
   const m = `html[data-dsh-wb-icons="on"] svg[data-icon="dsw-icon-${dsh}-medium"]`
