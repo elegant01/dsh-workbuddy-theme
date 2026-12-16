@@ -6,7 +6,6 @@
 [![license](https://img.shields.io/badge/license-MIT-blue)](https://github.com/elegant01/dsh-workbuddy-theme/blob/main/LICENSE)
 ![DSH](https://img.shields.io/badge/DSH-0.3.0-5b8cff)
 
-![宠物立牌与桌面宠物窗](assets/readme/hero-pet.png)
 
 ## 目录
 
