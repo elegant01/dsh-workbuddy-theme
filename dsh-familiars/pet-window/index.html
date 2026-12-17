@@ -156,6 +156,7 @@
 
   let petId = params.get('pet') || ''
   let sessions = []
+  let thinkingSessionId = ''
   // 用户点 × 关过的会话 id（主进程是真相源，气泡页只负责照着过滤渲染）。
   let dismissedIds = []
   let loading = false
@@ -307,7 +308,7 @@
         '<button type="button" class="card" data-act="open" title="' +
         escapeHtml(item.title + ' · ' + (item.workspace || '未知工作区')) + '">' +
         '<span class="act-dot"></span>' +
-        '<span class="act-state">' + escapeHtml(stateLabel(item.status)) + '</span>' +
+        '<span class="act-state">' + escapeHtml(item.status === 'running' && item.id === thinkingSessionId ? '思考中' : stateLabel(item.status)) + '</span>' +
         '<span class="act-title">' + escapeHtml(item.title) + '</span></button>' +
         '<button type="button" class="row-close" data-act="dismiss" title="不再显示这条会话" aria-label="关闭这条会话">×</button>' +
         '</div>')
@@ -370,6 +371,10 @@
     } catch (error) {
       errorText = '活动接口未就绪：宿主端需要重启后生效。'
     } finally {
+      try {
+        const liveState = await getJson(API.winState)
+        thinkingSessionId = liveState?.thinking === true && typeof liveState.sessionId === 'string' ? liveState.sessionId : ''
+      } catch { thinkingSessionId = '' }
       loading = false
       if (mode === 'bubble') {
         renderBubble()

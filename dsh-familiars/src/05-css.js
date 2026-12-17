@@ -204,6 +204,32 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
   cursor: default;
 }
 .dsh-wb-stat-value { color: var(--dsw-alias-label-secondary); }
+/* 搜索触发按钮：裸图标，尺寸与悬停照「显示会话面板」toggle——28×28 图标方、
+   圆角 8、悬停淡底（宿主 compact Button .sm 的 16px 图标 + 双侧 6px）。 */
+.dsh-wb-search-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  box-shadow: none;
+  color: var(--dsw-alias-label-secondary);
+  cursor: pointer;
+  transition: background-color .15s ease, color .15s ease;
+}
+@media (hover: hover) {
+  .dsh-wb-search-trigger:hover {
+    background: rgba(0, 0, 0, .05);
+    color: var(--dsw-alias-label-primary);
+  }
+}
+html[data-ds-dark-theme] .dsh-wb-search-trigger:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
 
 /* ============ 36. 会话内搜索浮层 ============
    Ctrl+F / 会话头「搜索」按钮唤起。命中高亮是注入的 <mark class="dsh-wb-hit">，
@@ -238,7 +264,7 @@ mark.dsh-wb-hit code { background-color: transparent; }
   background: transparent;
   color: inherit;
   font: inherit;
-  width: 220px;
+  width: 180px;
 }
 .dsh-wb-search-input::placeholder { color: var(--dsw-alias-label-tertiary); }
 .dsh-wb-search-count {
@@ -268,41 +294,66 @@ mark.dsh-wb-hit code { background-color: transparent; }
   background-color: var(--dsw-alias-interactive-bg-hover);
   color: var(--dsw-alias-label-primary);
 }
-/* 会话头工具行宽度紧，快捷键不印在按钮上：hover / 键盘聚焦时
-   在按钮下方右对齐弹出自绘气泡，立刻出现（原生 title 要等 ~1s）。 */
-.dsh-wb-search-trigger {
-  position: relative;
+/* 命中范围筛选（全部/用户/助手/工具）：按钮常驻当前档，菜单开在按钮正下方 */
+.dsh-wb-search-filterwrap { position: relative; display: flex; flex: none; }
+.dsh-wb-search-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 6px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 12px;
+  line-height: 18px;
   cursor: pointer;
   transition: background-color .15s ease, color .15s ease;
 }
-.dsh-wb-search-trigger:hover {
-  color: var(--dsw-alias-label-primary);
+.dsh-wb-search-filter:hover,
+.dsh-wb-search-filter[aria-expanded="true"] {
   background-color: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-primary);
 }
-.dsh-wb-search-trigger::after {
-  content: '搜索会话 · Ctrl+F';
+.dsh-wb-search-filter-caret { display: flex; color: var(--dsw-alias-label-tertiary); }
+.dsh-wb-search-filter-menu {
   position: absolute;
   top: calc(100% + 6px);
-  right: 0;
-  z-index: 2147483000;
-  padding: 4px 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  min-width: 92px;
+  padding: 4px;
+  border: .5px solid var(--dsw-alias-border-l2);
   border-radius: 8px;
-  background-color: var(--dsw-alias-label-primary);
-  color: var(--dsw-alias-bg-layer-1);
+  background-color: var(--dsw-alias-bg-layer-1);
+  box-shadow: var(--dsh-wb-elevation-panel, 0 8px 24px rgba(0, 0, 0, .14));
+  display: flex;
+  flex-direction: column;
+}
+.dsh-wb-search-filter-menu[hidden] { display: none; }
+.dsh-wb-search-filter-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 5px 8px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
   font-size: 12px;
-  line-height: 16px;
-  font-weight: 400;
+  line-height: 18px;
   white-space: nowrap;
-  pointer-events: none;
-  opacity: 0;
-  transform: translateY(-2px);
-  transition: opacity .12s ease, transform .12s ease;
+  cursor: pointer;
 }
-.dsh-wb-search-trigger:hover::after,
-.dsh-wb-search-trigger:focus-visible::after {
-  opacity: 1;
-  transform: none;
+.dsh-wb-search-filter-item:hover { background-color: var(--dsw-alias-interactive-bg-hover); }
+.dsh-wb-search-filter-check {
+  color: var(--wb-control-on, var(--wb-pets-fallback-control-on));
+  visibility: hidden;
 }
+.dsh-wb-search-filter-item.is-on .dsh-wb-search-filter-check { visibility: visible; }
 
 /* ============ 27. 新会话概览（入口 + 热力图弹层）============
    平时页面不挂任何东西：输入框工具行一个入口按钮，点击弹 Qoder 式浮层，
@@ -438,6 +489,31 @@ html:not(:has([class*="composerHero"])) .dsh-wb-ov-entry { display: none; }
 }
 .dsh-wb-ov-kv-v small { font-size: 11px; font-weight: 400; color: var(--dsw-alias-label-tertiary); margin-left: 2px; }
 .dsh-wb-ov.game .dsh-wb-ov-stats { display: none; }
+/* 自然周对比节（Tokens/会话页）：卡片固定高 232，拿到周数据后全页签统一撑到 330
+   （bottom 锚定往上长，切页签高度不跳）。 */
+.dsh-wb-ov.has-week { height: 330px; }
+/* 彩蛋页主体原 200：同步 +98 与 330 卡高对齐。 */
+.dsh-wb-ov.has-week.eggs .dsh-wb-ov-body { height: 298px; }
+.dsh-wb-ov-week { margin-top: 10px; position: relative; z-index: 3; }
+.dsh-wb-ov-week-head { display: flex; align-items: baseline; gap: 10px; }
+.dsh-wb-ov-week-title { font-size: 12px; line-height: 15px; color: var(--dsw-alias-label-tertiary); }
+.dsh-wb-ov-week-val {
+  font-size: 15px; line-height: 20px; font-weight: 600;
+  color: var(--dsw-alias-label-primary);
+  font-variant-numeric: tabular-nums;
+}
+.dsh-wb-ov-week-val small { font-size: 11px; font-weight: 400; color: var(--dsw-alias-label-tertiary); margin-left: 2px; }
+.dsh-wb-ov-week-delta { font-size: 12px; line-height: 15px; font-variant-numeric: tabular-nums; }
+.dsh-wb-ov-week-delta.up { color: var(--wb-control-on, var(--wb-pets-fallback-control-on)); }
+.dsh-wb-ov-week-delta.down { color: var(--dsw-alias-label-tertiary); }
+.dsh-wb-ov-week-sub { margin-top: 1px; font-size: 11px; line-height: 14px; color: var(--dsw-alias-label-tertiary); }
+.dsh-wb-ov-week-bars { display: flex; gap: 12px; margin-top: 8px; align-items: flex-end; }
+.dsh-wb-ov-week-col { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.dsh-wb-ov-week-pair { display: flex; align-items: flex-end; gap: 2px; height: 26px; }
+.dsh-wb-ov-week-bar { width: 7px; border-radius: 2px 2px 0 0; }
+.dsh-wb-ov-week-bar.cur { background: var(--wb-control-on, var(--wb-pets-fallback-control-on)); }
+.dsh-wb-ov-week-bar.prev { background: color-mix(in srgb, var(--dsw-alias-label-tertiary) 45%, transparent); }
+.dsh-wb-ov-week-day { font-size: 10px; line-height: 12px; color: var(--dsw-alias-label-tertiary); }
 .dsh-wb-ov-body { position: relative; z-index: 2; margin-top: 8px; height: 122px; }
 .dsh-wb-ov-hm {
   display: grid;
@@ -693,7 +769,63 @@ html:not(:has([class*="composerHero"])) .dsh-wb-ov-entry { display: none; }
   line-height: 20px;
   color: var(--dsw-alias-label-tertiary);
 }
-/* 增强提示词钮：输入卡工具栏（发送钮左侧），ghost 圆钮 */
+/* 增强提示词钮：输入卡工具栏（发送钮左侧），ghost 圆钮；
+   右侧小三角开「风格预设」菜单（fixed 上开，防输入卡 overflow 裁切）。 */
+.dsh-wb-enhance-wrap { position: relative; display: inline-flex; align-items: center; flex: none; }
+.dsh-wb-enhance-caret {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 30px;
+  margin-left: -2px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--dsw-alias-label-tertiary);
+  cursor: pointer;
+  transition: background-color .15s cubic-bezier(.4, 0, .2, 1), color .15s cubic-bezier(.4, 0, .2, 1);
+}
+.dsh-wb-enhance-caret:hover,
+.dsh-wb-enhance-caret[aria-expanded="true"] {
+  background-color: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-primary);
+}
+.dsh-wb-enhance-menu {
+  position: fixed;
+  min-width: 132px;
+  padding: 4px;
+  border: .5px solid var(--dsw-alias-border-l2);
+  border-radius: 10px;
+  background-color: var(--dsw-alias-bg-layer-1);
+  box-shadow: var(--dsh-wb-elevation-panel, 0 8px 24px rgb(0 0 0 / 14%));
+  display: flex;
+  flex-direction: column;
+  z-index: 2147482000;
+}
+.dsh-wb-enhance-menu-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 13px;
+  line-height: 20px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.dsh-wb-enhance-menu-item:hover { background-color: var(--dsw-alias-interactive-bg-hover); }
+.dsh-wb-enhance-menu-check {
+  color: var(--wb-control-on, var(--wb-pets-fallback-control-on));
+  visibility: hidden;
+}
+.dsh-wb-enhance-menu-item.is-on .dsh-wb-enhance-menu-check { visibility: visible; }
 .dsh-wb-enhance {
   display: inline-flex;
   align-items: center;

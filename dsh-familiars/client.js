@@ -283,6 +283,32 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
   cursor: default;
 }
 .dsh-wb-stat-value { color: var(--dsw-alias-label-secondary); }
+/* 搜索触发按钮：裸图标，尺寸与悬停照「显示会话面板」toggle——28×28 图标方、
+   圆角 8、悬停淡底（宿主 compact Button .sm 的 16px 图标 + 双侧 6px）。 */
+.dsh-wb-search-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  box-shadow: none;
+  color: var(--dsw-alias-label-secondary);
+  cursor: pointer;
+  transition: background-color .15s ease, color .15s ease;
+}
+@media (hover: hover) {
+  .dsh-wb-search-trigger:hover {
+    background: rgba(0, 0, 0, .05);
+    color: var(--dsw-alias-label-primary);
+  }
+}
+html[data-ds-dark-theme] .dsh-wb-search-trigger:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
 
 /* ============ 36. 会话内搜索浮层 ============
    Ctrl+F / 会话头「搜索」按钮唤起。命中高亮是注入的 <mark class="dsh-wb-hit">，
@@ -317,7 +343,7 @@ mark.dsh-wb-hit code { background-color: transparent; }
   background: transparent;
   color: inherit;
   font: inherit;
-  width: 220px;
+  width: 180px;
 }
 .dsh-wb-search-input::placeholder { color: var(--dsw-alias-label-tertiary); }
 .dsh-wb-search-count {
@@ -347,41 +373,66 @@ mark.dsh-wb-hit code { background-color: transparent; }
   background-color: var(--dsw-alias-interactive-bg-hover);
   color: var(--dsw-alias-label-primary);
 }
-/* 会话头工具行宽度紧，快捷键不印在按钮上：hover / 键盘聚焦时
-   在按钮下方右对齐弹出自绘气泡，立刻出现（原生 title 要等 ~1s）。 */
-.dsh-wb-search-trigger {
-  position: relative;
+/* 命中范围筛选（全部/用户/助手/工具）：按钮常驻当前档，菜单开在按钮正下方 */
+.dsh-wb-search-filterwrap { position: relative; display: flex; flex: none; }
+.dsh-wb-search-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 6px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 12px;
+  line-height: 18px;
   cursor: pointer;
   transition: background-color .15s ease, color .15s ease;
 }
-.dsh-wb-search-trigger:hover {
-  color: var(--dsw-alias-label-primary);
+.dsh-wb-search-filter:hover,
+.dsh-wb-search-filter[aria-expanded="true"] {
   background-color: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-primary);
 }
-.dsh-wb-search-trigger::after {
-  content: '搜索会话 · Ctrl+F';
+.dsh-wb-search-filter-caret { display: flex; color: var(--dsw-alias-label-tertiary); }
+.dsh-wb-search-filter-menu {
   position: absolute;
   top: calc(100% + 6px);
-  right: 0;
-  z-index: 2147483000;
-  padding: 4px 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  min-width: 92px;
+  padding: 4px;
+  border: .5px solid var(--dsw-alias-border-l2);
   border-radius: 8px;
-  background-color: var(--dsw-alias-label-primary);
-  color: var(--dsw-alias-bg-layer-1);
+  background-color: var(--dsw-alias-bg-layer-1);
+  box-shadow: var(--dsh-wb-elevation-panel, 0 8px 24px rgba(0, 0, 0, .14));
+  display: flex;
+  flex-direction: column;
+}
+.dsh-wb-search-filter-menu[hidden] { display: none; }
+.dsh-wb-search-filter-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 5px 8px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
   font-size: 12px;
-  line-height: 16px;
-  font-weight: 400;
+  line-height: 18px;
   white-space: nowrap;
-  pointer-events: none;
-  opacity: 0;
-  transform: translateY(-2px);
-  transition: opacity .12s ease, transform .12s ease;
+  cursor: pointer;
 }
-.dsh-wb-search-trigger:hover::after,
-.dsh-wb-search-trigger:focus-visible::after {
-  opacity: 1;
-  transform: none;
+.dsh-wb-search-filter-item:hover { background-color: var(--dsw-alias-interactive-bg-hover); }
+.dsh-wb-search-filter-check {
+  color: var(--wb-control-on, var(--wb-pets-fallback-control-on));
+  visibility: hidden;
 }
+.dsh-wb-search-filter-item.is-on .dsh-wb-search-filter-check { visibility: visible; }
 
 /* ============ 27. 新会话概览（入口 + 热力图弹层）============
    平时页面不挂任何东西：输入框工具行一个入口按钮，点击弹 Qoder 式浮层，
@@ -517,6 +568,31 @@ html:not(:has([class*="composerHero"])) .dsh-wb-ov-entry { display: none; }
 }
 .dsh-wb-ov-kv-v small { font-size: 11px; font-weight: 400; color: var(--dsw-alias-label-tertiary); margin-left: 2px; }
 .dsh-wb-ov.game .dsh-wb-ov-stats { display: none; }
+/* 自然周对比节（Tokens/会话页）：卡片固定高 232，拿到周数据后全页签统一撑到 330
+   （bottom 锚定往上长，切页签高度不跳）。 */
+.dsh-wb-ov.has-week { height: 330px; }
+/* 彩蛋页主体原 200：同步 +98 与 330 卡高对齐。 */
+.dsh-wb-ov.has-week.eggs .dsh-wb-ov-body { height: 298px; }
+.dsh-wb-ov-week { margin-top: 10px; position: relative; z-index: 3; }
+.dsh-wb-ov-week-head { display: flex; align-items: baseline; gap: 10px; }
+.dsh-wb-ov-week-title { font-size: 12px; line-height: 15px; color: var(--dsw-alias-label-tertiary); }
+.dsh-wb-ov-week-val {
+  font-size: 15px; line-height: 20px; font-weight: 600;
+  color: var(--dsw-alias-label-primary);
+  font-variant-numeric: tabular-nums;
+}
+.dsh-wb-ov-week-val small { font-size: 11px; font-weight: 400; color: var(--dsw-alias-label-tertiary); margin-left: 2px; }
+.dsh-wb-ov-week-delta { font-size: 12px; line-height: 15px; font-variant-numeric: tabular-nums; }
+.dsh-wb-ov-week-delta.up { color: var(--wb-control-on, var(--wb-pets-fallback-control-on)); }
+.dsh-wb-ov-week-delta.down { color: var(--dsw-alias-label-tertiary); }
+.dsh-wb-ov-week-sub { margin-top: 1px; font-size: 11px; line-height: 14px; color: var(--dsw-alias-label-tertiary); }
+.dsh-wb-ov-week-bars { display: flex; gap: 12px; margin-top: 8px; align-items: flex-end; }
+.dsh-wb-ov-week-col { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.dsh-wb-ov-week-pair { display: flex; align-items: flex-end; gap: 2px; height: 26px; }
+.dsh-wb-ov-week-bar { width: 7px; border-radius: 2px 2px 0 0; }
+.dsh-wb-ov-week-bar.cur { background: var(--wb-control-on, var(--wb-pets-fallback-control-on)); }
+.dsh-wb-ov-week-bar.prev { background: color-mix(in srgb, var(--dsw-alias-label-tertiary) 45%, transparent); }
+.dsh-wb-ov-week-day { font-size: 10px; line-height: 12px; color: var(--dsw-alias-label-tertiary); }
 .dsh-wb-ov-body { position: relative; z-index: 2; margin-top: 8px; height: 122px; }
 .dsh-wb-ov-hm {
   display: grid;
@@ -772,7 +848,63 @@ html:not(:has([class*="composerHero"])) .dsh-wb-ov-entry { display: none; }
   line-height: 20px;
   color: var(--dsw-alias-label-tertiary);
 }
-/* 增强提示词钮：输入卡工具栏（发送钮左侧），ghost 圆钮 */
+/* 增强提示词钮：输入卡工具栏（发送钮左侧），ghost 圆钮；
+   右侧小三角开「风格预设」菜单（fixed 上开，防输入卡 overflow 裁切）。 */
+.dsh-wb-enhance-wrap { position: relative; display: inline-flex; align-items: center; flex: none; }
+.dsh-wb-enhance-caret {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 30px;
+  margin-left: -2px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--dsw-alias-label-tertiary);
+  cursor: pointer;
+  transition: background-color .15s cubic-bezier(.4, 0, .2, 1), color .15s cubic-bezier(.4, 0, .2, 1);
+}
+.dsh-wb-enhance-caret:hover,
+.dsh-wb-enhance-caret[aria-expanded="true"] {
+  background-color: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-primary);
+}
+.dsh-wb-enhance-menu {
+  position: fixed;
+  min-width: 132px;
+  padding: 4px;
+  border: .5px solid var(--dsw-alias-border-l2);
+  border-radius: 10px;
+  background-color: var(--dsw-alias-bg-layer-1);
+  box-shadow: var(--dsh-wb-elevation-panel, 0 8px 24px rgb(0 0 0 / 14%));
+  display: flex;
+  flex-direction: column;
+  z-index: 2147482000;
+}
+.dsh-wb-enhance-menu-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 13px;
+  line-height: 20px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.dsh-wb-enhance-menu-item:hover { background-color: var(--dsw-alias-interactive-bg-hover); }
+.dsh-wb-enhance-menu-check {
+  color: var(--wb-control-on, var(--wb-pets-fallback-control-on));
+  visibility: hidden;
+}
+.dsh-wb-enhance-menu-item.is-on .dsh-wb-enhance-menu-check { visibility: visible; }
 .dsh-wb-enhance {
   display: inline-flex;
   align-items: center;
@@ -1950,10 +2082,22 @@ html[data-dsh-wb-viz="off"] .dsh-wb-viz { display: none !important; }
 
     const SEARCH = (() => {
       const MARK_CLASS = 'dsh-wb-hit'
+      /** 命中范围筛选：全部 / 用户气泡 / 助手正文 / 工具调用。 */
+      const FILTER_OPTIONS = [
+        { id: 'all', label: '全部' },
+        { id: 'user', label: '用户' },
+        { id: 'assistant', label: '助手' },
+        { id: 'tool', label: '工具' },
+      ]
       let root = null
       let input = null
       let count = null
+      let filterWrap = null
+      let filterBtn = null
+      let filterLabel = null
+      let filterMenu = null
       let isOpen = false
+      let filter = 'all'
       let groups = []
       let index = -1
       let observer = null
@@ -1968,7 +2112,18 @@ html[data-dsh-wb-viz="off"] .dsh-wb-viz { display: none !important; }
       let lastScope = null
       let lastText = ''
       let lastQuery = ''
+      let lastFilter = 'all'
       let markTotal = 0
+
+      /** 文本段归属：用户气泡（UserMessageBubble 发的 data-message-bubble）、
+       *  工具行（ToolRow 根的 data-tool），其余会话正文都算助手。 */
+      function roleOfText(node) {
+        const el = node.parentElement
+        if (el === null || typeof el.closest !== 'function') return 'assistant'
+        if (el.closest('[data-message-bubble]') !== null) return 'user'
+        if (el.closest('[data-tool]') !== null) return 'tool'
+        return 'assistant'
+      }
 
 
       /** 搜索范围：页面上可能同时挂着多个会话容器（后台会话），querySelector
@@ -2055,6 +2210,7 @@ html[data-dsh-wb-viz="off"] .dsh-wb-viz { display: none !important; }
         lastScope = null
         lastText = ''
         lastQuery = query
+        lastFilter = filter
         markTotal = 0
         if (query === '') { count.textContent = ''; return }
         const scope = scopeForSearch()
@@ -2082,7 +2238,7 @@ html[data-dsh-wb-viz="off"] .dsh-wb-viz { display: none !important; }
           if (!text) continue
           const last = segments[segments.length - 1]
           if (last !== undefined && last.node.parentElement !== node.parentElement) whole += '\n'
-          segments.push({ node, at: whole.length, len: text.length })
+          segments.push({ node, at: whole.length, len: text.length, role: roleOfText(node) })
           whole += text
         }
         const hits = []
@@ -2096,12 +2252,28 @@ html[data-dsh-wb-viz="off"] .dsh-wb-viz { display: none !important; }
         }
         // 命中按段归组：hits 与 segments 均升序，双指针一遍走完。
         // （旧实现每个命中都倒扫全部段，O(命中数×段数) 且每轮都回读 nodeValue）
+        // 筛选：命中按起始段归属分类（跨段命中归起始段那类），计数与跳转只算留下的。
+        const remap = new Array(hits.length).fill(-1)
+        if (filter !== 'all') {
+          let fi = 0
+          for (let h = 0; h < hits.length; h++) {
+            while (fi < segments.length && segments[fi].at + segments[fi].len <= hits[h][0]) fi++
+            if (fi < segments.length && segments[fi].role === filter) remap[h] = 0
+          }
+        } else {
+          remap.fill(0)
+        }
+        let kept = 0
+        for (let h = 0; h < hits.length; h++) {
+          if (remap[h] === 0) { remap[h] = kept; kept += 1 }
+        }
         const perSeg = []
         let si = 0
         for (let h = 0; h < hits.length; h++) {
           const hitStart = hits[h][0]
           const hitEnd = hits[h][1]
           while (si < segments.length && segments[si].at + segments[si].len <= hitStart) si++
+          if (remap[h] < 0) continue
           for (let k = si; k < segments.length && segments[k].at < hitEnd; k++) {
             const seg = segments[k]
             const s = Math.max(seg.at, hitStart) - seg.at
@@ -2111,7 +2283,8 @@ html[data-dsh-wb-viz="off"] .dsh-wb-viz { display: none !important; }
             arr.push([s, e, h])
           }
         }
-        groups = hits.map(() => [])
+        groups = []
+        for (let h = 0; h < hits.length; h++) { if (remap[h] >= 0) groups.push([]) }
         for (let k = segments.length - 1; k >= 0; k--) {
           const arr = perSeg[k]
           if (arr === undefined) continue
@@ -2124,7 +2297,7 @@ html[data-dsh-wb-viz="off"] .dsh-wb-viz { display: none !important; }
             const mid = seg.node.splitText(s)
             seg.node.parentElement.insertBefore(mark, mid)
             mark.appendChild(mid)
-            groups[h].push(mark)
+            groups[remap[h]].push(mark)
           }
         }
         for (const group of groups) group.reverse()
@@ -2147,6 +2320,7 @@ html[data-dsh-wb-viz="off"] .dsh-wb-viz { display: none !important; }
         // 快路径：作用域/文本/关键词都没变且高亮数量对得上（未被 React 冲掉）就不用重建。
         // 滚动触发的重扫大多落在这里，原来每次滚动停顿都要全量拆 mark 重扫一遍。
         if (scopeForSearch() === lastScope && lastScope !== null && input.value.trim() === lastQuery
+          && filter === lastFilter
           && lastScope.textContent === lastText
           && document.querySelectorAll('mark.' + MARK_CLASS).length === markTotal) return
         run(false)
@@ -2179,6 +2353,41 @@ html[data-dsh-wb-viz="off"] .dsh-wb-viz { display: none !important; }
         jump()
       }
 
+      /** 筛选菜单：按钮常驻显示当前档，菜单点外面或 Esc 收起。 */
+      function syncFilterUi() {
+        if (filterLabel === null || filterMenu === null) return
+        const opt = FILTER_OPTIONS.find((item) => item.id === filter)
+        filterLabel.textContent = opt === undefined ? '全部' : opt.label
+        for (const item of filterMenu.children) {
+          const on = item.getAttribute('data-filter') === filter
+          item.setAttribute('aria-checked', on ? 'true' : 'false')
+          item.classList.toggle('is-on', on)
+        }
+      }
+      function onFilterOutside(event) {
+        if (filterWrap !== null && event.target instanceof Node && filterWrap.contains(event.target)) return
+        closeFilterMenu()
+      }
+      function openFilterMenu() {
+        if (filterMenu === null) return
+        filterMenu.hidden = false
+        filterBtn.setAttribute('aria-expanded', 'true')
+        document.addEventListener('mousedown', onFilterOutside, true)
+      }
+      function closeFilterMenu() {
+        if (filterMenu === null || filterMenu.hidden) return
+        filterMenu.hidden = true
+        filterBtn.setAttribute('aria-expanded', 'false')
+        document.removeEventListener('mousedown', onFilterOutside, true)
+      }
+      function setFilter(id) {
+        filter = id
+        syncFilterUi()
+        closeFilterMenu()
+        if (input.value.trim() !== '') { index = -1; run(true) }
+        input.focus()
+      }
+
       function ensureDom() {
         if (root !== null) return
         root = document.createElement('div')
@@ -2194,6 +2403,46 @@ html[data-dsh-wb-viz="off"] .dsh-wb-viz { display: none !important; }
         input.type = 'text'
         input.placeholder = '在会话中搜索'
         input.spellcheck = false
+        filterWrap = document.createElement('span')
+        filterWrap.className = 'dsh-wb-search-filterwrap'
+        filterBtn = document.createElement('button')
+        filterBtn.type = 'button'
+        filterBtn.className = 'dsh-wb-search-filter'
+        filterBtn.title = '筛选命中范围'
+        filterBtn.setAttribute('aria-label', '筛选命中范围')
+        filterBtn.setAttribute('aria-haspopup', 'menu')
+        filterBtn.setAttribute('aria-expanded', 'false')
+        filterLabel = document.createElement('span')
+        const filterCaret = document.createElement('span')
+        filterCaret.className = 'dsh-wb-search-filter-caret'
+        filterCaret.innerHTML = '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>'
+        filterBtn.append(filterLabel, filterCaret)
+        filterMenu = document.createElement('div')
+        filterMenu.className = 'dsh-wb-search-filter-menu'
+        filterMenu.setAttribute('role', 'menu')
+        filterMenu.hidden = true
+        for (const opt of FILTER_OPTIONS) {
+          const item = document.createElement('button')
+          item.type = 'button'
+          item.className = 'dsh-wb-search-filter-item'
+          item.setAttribute('role', 'menuitemradio')
+          item.setAttribute('data-filter', opt.id)
+          const text = document.createElement('span')
+          text.textContent = opt.label
+          const check = document.createElement('span')
+          check.className = 'dsh-wb-search-filter-check'
+          check.setAttribute('aria-hidden', 'true')
+          check.textContent = '✓'
+          item.append(text, check)
+          item.addEventListener('click', () => setFilter(opt.id))
+          filterMenu.appendChild(item)
+        }
+        filterBtn.addEventListener('click', () => {
+          if (filterMenu.hidden) openFilterMenu()
+          else closeFilterMenu()
+        })
+        filterWrap.append(filterBtn, filterMenu)
+        syncFilterUi()
         count = document.createElement('span')
         count.className = 'dsh-wb-search-count'
         const sep = document.createElement('span')
@@ -2214,7 +2463,7 @@ html[data-dsh-wb-viz="off"] .dsh-wb-viz { display: none !important; }
         const prev = mkBtn('prev', '上一个（Shift+Enter）', '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"/></svg>')
         const next = mkBtn('next', '下一个（Enter）', '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>')
         const closeBtn = mkBtn('close', '关闭（Esc）', '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>')
-        root.append(icon, input, count, sep, prev, next, closeBtn)
+        root.append(icon, input, filterWrap, count, sep, prev, next, closeBtn)
         document.body.appendChild(root)
         let inputTimer = null
         input.addEventListener('input', () => {
@@ -2228,6 +2477,8 @@ html[data-dsh-wb-viz="off"] .dsh-wb-viz { display: none !important; }
           } else if (event.key === 'Escape') {
             event.preventDefault()
             event.stopPropagation()
+            // 菜单开着先收菜单，再按一次才关整个浮层
+            if (filterMenu !== null && !filterMenu.hidden) { closeFilterMenu(); return }
             close()
           }
         })
@@ -2265,6 +2516,7 @@ html[data-dsh-wb-viz="off"] .dsh-wb-viz { display: none !important; }
       function close() {
         if (!isOpen) return
         isOpen = false
+        closeFilterMenu()
         root.hidden = true
         stopWatch()
         unwrapMarks()
@@ -2280,7 +2532,17 @@ html[data-dsh-wb-viz="off"] .dsh-wb-viz { display: none !important; }
 
       function dispose() {
         close()
-        if (root !== null) { root.remove(); root = null; input = null; count = null }
+        document.removeEventListener('mousedown', onFilterOutside, true)
+        if (root !== null) {
+          root.remove()
+          root = null
+          input = null
+          count = null
+          filterWrap = null
+          filterBtn = null
+          filterLabel = null
+          filterMenu = null
+        }
         searchListeners.delete(gateWatcher)
       }
 
@@ -2323,18 +2585,28 @@ html[data-dsh-wb-viz="off"] .dsh-wb-viz { display: none !important; }
 
     /** 会话头「搜索」按钮：点开或 Ctrl+F 唤起会话内搜索浮层（常驻）。 */
     function makeSearchButton(React) {
+      const SEARCH_SVG = React.createElement('svg', {
+        xmlns: 'http://www.w3.org/2000/svg', viewBox: '0 0 24 24',
+        width: 16, height: 16, fill: 'none', 'aria-hidden': 'true',
+        stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round',
+      },
+        React.createElement('circle', { cx: 11, cy: 11, r: 7 }),
+        React.createElement('path', { d: 'm20 20-3.5-3.5' }),
+      )
       return function WorkBuddySearch() {
         return React.createElement('button', {
           type: 'button',
-          className: 'dsh-wb-stat dsh-wb-search-trigger',
+          className: 'dsh-wb-search-trigger',
           'aria-label': '搜索会话（Ctrl+F）',
+          title: '搜索会话（Ctrl+F）',
           onClick: () => SEARCH.open(),
-        }, React.createElement('span', { className: 'dsh-wb-stat-value' }, '搜索'))
+        }, SEARCH_SVG)
       }
     }
 
     /** 设置页页脚数据：版本号与仓库地址由宿主端读本包 package.json 提供。 */
     const FAMILIARS_META_API = '/dsh-familiars/meta/state'
+    const RESTART_ENTRY_API = '/dsh-familiars/restart'
     const FAMILIARS_REPO_URL = 'https://github.com/elegant01/dsh-workbuddy-theme'
 
     /** Buddy 陪伴精灵设置页（settings.section: familiars）。
@@ -2479,7 +2751,11 @@ html[data-dsh-wb-viz="off"] .dsh-wb-viz { display: none !important; }
         const [petOn, setPetOn] = React.useState(petEnabled)
         const [perchAlways, setPerchAlways] = React.useState(perchAlwaysEnabled)
         const [petWindowOn, setPetWindowOn] = React.useState(petWindowEnabled)
+        const [petThinking, setPetThinking] = React.useState(petThinkingEnabled)
         const [petWinError, setPetWinError] = React.useState(petWindowErrorText)
+        const [restartEntry, setRestartEntry] = React.useState('off')
+        const [restartEntryBusy, setRestartEntryBusy] = React.useState(false)
+        const [restartEntryStatus, setRestartEntryStatus] = React.useState('')
         const [petWinScale, setPetWinScale] = React.useState(100)
         const [meta, setMeta] = React.useState(null)
         const scaleBusy = React.useRef(0)
@@ -2488,6 +2764,21 @@ html[data-dsh-wb-viz="off"] .dsh-wb-viz { display: none !important; }
           jsonOrNull(FAMILIARS_META_API).then((info) => {
             if (!live || info === null || typeof info.version !== 'string' || info.version === '') return
             setMeta(info)
+          })
+          return () => { live = false }
+        }, [])
+        React.useEffect(() => {
+          let live = true
+          jsonOrNull(RESTART_ENTRY_API).then((state) => {
+            if (!live || !state) return
+            if (state.pending) {
+              setRestartEntry(state.pending.action === 'install' ? 'on' : 'off')
+              setRestartEntryStatus(state.pending.action === 'install' ? '已安排启用，重启 DSH 后生效。' : '已安排关闭，退出并重启 DSH 后还原。')
+            } else if (state.patched === true || state.patched === false) {
+              setRestartEntry(state.patched ? 'on' : 'off')
+            } else if (state.statusError) {
+              setRestartEntryStatus('状态读取失败：' + state.statusError)
+            }
           })
           return () => { live = false }
         }, [])
@@ -2536,6 +2827,42 @@ html[data-dsh-wb-viz="off"] .dsh-wb-viz { display: none !important; }
             })
             .catch(() => { btn.textContent = '打开失败' })
             .finally(() => { setTimeout(() => { btn.textContent = '打开宠物目录' }, 1600) })
+        }
+        async function toggleRestartEntry(id) {
+          if (restartEntryBusy) return
+          setRestartEntryBusy(true)
+          setRestartEntryStatus('')
+          try {
+            const action = id === 'on' ? 'install' : 'uninstall'
+            const response = await fetch(`${RESTART_ENTRY_API}/${action}`, {
+              method: 'POST',
+              headers: { 'x-dsh-workbuddy': 'dsh' },
+              cache: 'no-store',
+            })
+            const result = await response.json()
+            if (!response.ok || result?.ok !== true) {
+              const messages = {
+                'unsupported-platform': '当前平台暂不支持。',
+                'backup-missing': '找不到原始备份，无法关闭。',
+                'spawn-failed': '后台任务启动失败，未安排。',
+              }
+              throw new Error(messages[result?.code] ?? '操作失败，宿主文件未修改。')
+            }
+            setRestartEntry(id)
+            if (result.already) {
+              setRestartEntryStatus(id === 'on' ? '重启入口已是启用状态。' : '重启入口已是关闭状态。')
+            } else {
+              setRestartEntryStatus(id === 'on'
+                ? '已安排启用：退出并重启 DSH 后，应用菜单和系统托盘会显示重启项。'
+                : '已安排关闭：退出 DSH 时自动还原原始 app.asar，重启后生效。')
+            }
+          } catch (error) {
+            setRestartEntryStatus(error instanceof Error ? error.message : '操作失败。')
+            const state = await jsonOrNull(RESTART_ENTRY_API)
+            if (state) setRestartEntry(state.pending ? (state.pending.action === 'install' ? 'on' : 'off') : (state.patched ? 'on' : 'off'))
+          } finally {
+            setRestartEntryBusy(false)
+          }
         }
         // 总开关/宠物窗状态变化时同步（pets 总开关广播 notifyGate，宠物窗 glue 也走同一把）。
         React.useEffect(() => {
@@ -2589,48 +2916,6 @@ html[data-dsh-wb-viz="off"] .dsh-wb-viz { display: none !important; }
               ),
             ),
           ) : null,
-          h(Row, {
-            label: '总开关',
-            desc: '全部附加功能（每轮模型标签、会话内搜索、概览卡、增强提示词、宠物系）一起停用；各功能的开关与数据保留，重开即恢复。整包卸载请在插件页操作。',
-            control: h(Segmented, {
-              value: master ? 'on' : 'off',
-              options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
-              onChange: (id) => {
-                const next = id === 'on'
-                writePetsEnabled(next)
-                setMaster(next)
-              },
-            }),
-          }),
-          h(Row, {
-            label: '桌面宠物窗',
-            desc: '在应用外开一只独立透明置顶的宠物，可拖到窗口外。单击挥手、双击跳跃、拖动跑动、右键菜单；有进行中的会话时，宠物头顶自动冒出窄卡气泡（进行中在最上，中断/失败的往下堆），全部结束自动消失。右键菜单「关闭宠物窗」后，这个开关会自动回到「关」。默认关。',
-            control: h(Segmented, {
-              value: petWindowOn ? 'on' : 'off',
-              options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
-              onChange: (id) => {
-                const next = id === 'on'
-                writePetWindowEnabled(next)
-                setPetWindowOn(next)
-              },
-            }),
-          }),
-          petWinError ? h('div', { className: 'dsh-wb-pet-warn', role: 'alert' },
-            h('span', { className: 'dsh-wb-pet-warn-icon', 'aria-hidden': 'true' }, '⚠'),
-            h('span', null, petWinError),
-          ) : null,
-          petWindowOn ? h(Row, {
-            label: '宠物大小',
-            desc: '拖动滑块实时调整桌面宠物的大小（75%～150%）；在宠物上右键菜单也能调。',
-            control: h(PetScaleSlider, {
-              value: petWinScale,
-              onChange: (value) => {
-                scaleBusy.current = Date.now() + 700
-                setPetWinScale(value)
-                petWindowScaleRequest(value)
-              },
-            }),
-          }) : null,
           petWindowOn && pets.length > 1 ? h('div', { className: 'dsh-wb-row dsh-wb-row-stack' },
             h('div', { className: 'dsh-wb-row-main' },
               h('div', { className: 'dsh-wb-row-label' }, '桌宠形象'),
@@ -2705,6 +2990,74 @@ html[data-dsh-wb-viz="off"] .dsh-wb-viz { display: none !important; }
               }),
             ),
           ),
+          h(Row, {
+            label: '总开关',
+            desc: '全部附加功能（每轮模型标签、会话内搜索、概览卡、增强提示词、宠物系）一起停用；各功能的开关与数据保留，重开即恢复。整包卸载请在插件页操作。',
+            control: h(Segmented, {
+              value: master ? 'on' : 'off',
+              options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
+              onChange: (id) => {
+                const next = id === 'on'
+                writePetsEnabled(next)
+                setMaster(next)
+              },
+            }),
+          }),
+          h(Row, {
+            label: '应用重启入口',
+            desc: '在应用菜单和系统托盘显示“重启 DeepSeek Harness”，重启沿用宿主任务确认。DSH 运行中改不了 app.asar，开/关都在退出并重启 DSH 后生效；关闭会自动还原原始备份。',
+            control: h(Segmented, {
+              value: restartEntry,
+              options: [
+                { id: 'on', label: '开', disabled: restartEntryBusy },
+                { id: 'off', label: '关', disabled: restartEntryBusy },
+              ],
+              onChange: toggleRestartEntry,
+            }),
+          }),
+          restartEntryStatus ? h('div', { className: 'dsh-wb-pet-warn', role: 'status' }, restartEntryStatus) : null,
+          h(Row, {
+            label: '桌面宠物窗',
+            desc: '在应用外开一只独立透明置顶的宠物，可拖到窗口外。单击挥手、双击跳跃、拖动跑动、右键菜单；有进行中的会话时，宠物头顶自动冒出窄卡气泡（进行中在最上，中断/失败的往下堆），全部结束自动消失。右键菜单「关闭宠物窗」后，这个开关会自动回到「关」。默认关。',
+            control: h(Segmented, {
+              value: petWindowOn ? 'on' : 'off',
+              options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
+              onChange: (id) => {
+                const next = id === 'on'
+                writePetWindowEnabled(next)
+                setPetWindowOn(next)
+              },
+            }),
+          }),
+          petWinError ? h('div', { className: 'dsh-wb-pet-warn', role: 'alert' },
+            h('span', { className: 'dsh-wb-pet-warn-icon', 'aria-hidden': 'true' }, '⚠'),
+            h('span', null, petWinError),
+          ) : null,
+          h(Row, {
+            label: '生成状态提示',
+            desc: '当前会话生成时，在桌宠气泡卡上显示“思考中”；空闲时保持现有待机状态。只读取宿主运行标记，不读取对话内容。默认关。',
+            control: h(Segmented, {
+              value: petThinking ? 'on' : 'off',
+              options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
+              onChange: (id) => {
+                const next = id === 'on'
+                writePetThinkingEnabled(next)
+                setPetThinking(next)
+              },
+            }),
+          }),
+          petWindowOn ? h(Row, {
+            label: '宠物大小',
+            desc: '拖动滑块实时调整桌面宠物的大小（75%～150%）；在宠物上右键菜单也能调。',
+            control: h(PetScaleSlider, {
+              value: petWinScale,
+              onChange: (value) => {
+                scaleBusy.current = Date.now() + 700
+                setPetWinScale(value)
+                petWindowScaleRequest(value)
+              },
+            }),
+          }) : null,
           h(Row, {
             label: '立牌常驻',
             desc: '关：宠物立牌只在新会话的输入卡右上角显示（默认）。开：立牌常驻，所有对话页的输入卡右上角都在；仍受「宠物联动」总控，宠物关时一并隐藏。',
@@ -2816,7 +3169,7 @@ html[data-dsh-wb-viz="off"] .dsh-wb-viz { display: none !important; }
           }),
           h(Row, {
             label: '增强风格',
-            desc: '只改变增强结果的写法，不改变铁律（不回答请求、语言一致、只输出提示词）：精简更短；严谨规格按「目标 / 范围与约束 / 预期输出」分节；头脑风暴引导多方案探索后再收敛。',
+            desc: '只改变增强结果的写法，不改变铁律（不回答请求、语言一致、只输出提示词）：精简更短；严谨规格按「目标 / 范围与约束 / 预期输出」分节；头脑风暴引导多方案探索后再收敛。输入框魔棒旁的小三角也能快速切换。',
             control: h(Segmented, {
               value: enhanceStyle === '' ? 'default' : enhanceStyle,
               options: [
@@ -2917,6 +3270,7 @@ html[data-dsh-wb-viz="off"] .dsh-wb-viz { display: none !important; }
       const WEEK = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
       const MONTH = ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月']
       const OV_FETCH = '/dsh-familiars/usage/heatmap'
+      const WEEK_FETCH = '/dsh-familiars/usage/weekly'
       const BEST_KEY = 'dsh-workbuddy-theme:snake-best'
       const TETRIS_BEST_KEY = 'dsh-workbuddy-theme:tetris-best'
       // 横向俄罗斯方块：方块从左往右落，整列（7 格）填满即消列。
@@ -3058,6 +3412,7 @@ html[data-dsh-wb-viz="off"] .dsh-wb-viz { display: none !important; }
         const [, force] = React.useReducer((x) => x + 1, 0)
         const [phase, setPhase] = React.useState('loading')
         const [payload, setPayload] = React.useState(null)
+        const [weekly, setWeekly] = React.useState(null)
         const [view, setView] = React.useState('tokens')
         const [tip, setTip] = React.useState(null)
         const [inv, setInv] = React.useState(null)
@@ -3093,6 +3448,12 @@ html[data-dsh-wb-viz="off"] .dsh-wb-viz { display: none !important; }
             .then((r) => (r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status))))
             .then((json) => { if (!cancelled) { setPayload(json); setPhase('ready') } })
             .catch(() => { if (!cancelled) setPhase('error') })
+          // 自然周对比独立取数：失败只藏那一节，不拖垮热力图
+          setWeekly(null)
+          fetch(WEEK_FETCH, { headers: { 'x-dsh-workbuddy': 'dsh' }, signal: AbortSignal.timeout(60000) })
+            .then((r) => (r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status))))
+            .then((json) => { if (!cancelled) setWeekly(json) })
+            .catch(() => { if (!cancelled) setWeekly('err') })
           return () => { cancelled = true }
         }, [open])
 
@@ -3466,6 +3827,49 @@ html[data-dsh-wb-viz="off"] .dsh-wb-viz { display: none !important; }
               kv('活跃天数', `${payload.activeDays} 天`),
               kv('连续', `${payload.streak} 天`))
 
+        /* 自然周对比：本周一至今 vs 上周同时段，按会话日志实际记录；
+           Tokens 页比 token、会话页比会话数（按当天活跃会话去重），同一位置切换不跳版；
+           上周同时段一条记录都没有就只说实话，不画假趋势。 */
+        const WEEKDAYS_CN = ['一', '二', '三', '四', '五', '六', '日']
+        const weeklyBlock = (view === 'tokens' || view === 'sessions') && weekly !== null && weekly !== 'err' && typeof weekly === 'object'
+          ? (() => {
+              const cur = weekly.current
+              const prev = weekly.previous
+              const isTokens = view === 'tokens'
+              const metric = isTokens ? 't' : 's'
+              const unit = isTokens ? 'tok' : '个会话'
+              const fmt = isTokens ? fmtNum : (v) => String(v)
+              const maxV = Math.max(1, ...cur.days.map((d) => d[metric]), ...prev.days.map((d) => d[metric]))
+              const curSum = cur[metric] ?? 0
+              const prevSum = prev[metric] ?? 0
+              const prevHas = prevSum > 0
+              const delta = prevHas ? Math.round(((curSum - prevSum) / prevSum) * 100) : null
+              return h('div', { className: 'dsh-wb-ov-week' },
+                h('div', { className: 'dsh-wb-ov-week-head' },
+                  h('span', { className: 'dsh-wb-ov-week-title' }, '本周（周一至今）'),
+                  h('span', { className: 'dsh-wb-ov-week-val' }, fmt(curSum), h('small', null, unit)),
+                  delta !== null
+                    ? h('span', { className: 'dsh-wb-ov-week-delta ' + (delta >= 0 ? 'up' : 'down') }, (delta >= 0 ? '↑ ' : '↓ ') + String(Math.abs(delta)) + '%')
+                    : null),
+                h('div', { className: 'dsh-wb-ov-week-sub' }, prevHas ? `上周同时段 ${fmt(prevSum)} ${unit}` : '上周同时段无记录'),
+                h('div', { className: 'dsh-wb-ov-week-bars' },
+                  cur.days.map((d, i) => {
+                    const pd = prev.days[i]
+                    const curH = Math.round(((d[metric] ?? 0) / maxV) * 26)
+                    const prevH = pd === undefined ? 0 : Math.round(((pd[metric] ?? 0) / maxV) * 26)
+                    return h('div', {
+                      key: d.d,
+                      className: 'dsh-wb-ov-week-col',
+                      title: `${d.d} 本周 ${fmt(d[metric] ?? 0)} ${unit} · 上周同期 ${fmt(pd === undefined ? 0 : (pd[metric] ?? 0))} ${unit}`,
+                    },
+                      h('div', { className: 'dsh-wb-ov-week-pair' },
+                        prevHas ? h('span', { className: 'dsh-wb-ov-week-bar prev', style: { height: prevH + 'px' } }) : null,
+                        h('span', { className: 'dsh-wb-ov-week-bar cur', style: { height: curH + 'px' } })),
+                      h('span', { className: 'dsh-wb-ov-week-day' }, WEEKDAYS_CN[i]))
+                  })))
+            })()
+          : null
+
         const months = []
         let lastMonth = -1
         const year = todayDate.getFullYear()
@@ -3512,7 +3916,8 @@ html[data-dsh-wb-viz="off"] .dsh-wb-viz { display: none !important; }
 
         return h('div', {
           ref: (el) => { cardRef.current = el; if (props.popRef) props.popRef.current = el },
-          className: 'dsh-wb-ov' + (game.active ? ' game' : '') + (view === 'eggs' ? ' eggs' : ''),
+          className: 'dsh-wb-ov' + (game.active ? ' game' : '') + (view === 'eggs' ? ' eggs' : '')
+            + (weekly !== null && weekly !== 'err' && typeof weekly === 'object' ? ' has-week' : ''),
           tabIndex: 0,
           'aria-label': '新会话概览：Tokens 热力图与像素小游戏',
           onClick: (e) => e.stopPropagation(),
@@ -3542,6 +3947,7 @@ html[data-dsh-wb-viz="off"] .dsh-wb-viz { display: none !important; }
               h('button', { type: 'button', className: 'dsh-wb-ov-tab' + (view === 'eggs' ? ' on' : ''), onClick: () => { setView('eggs'); hidePopups() } }, '彩蛋')),
             h('button', { type: 'button', className: 'dsh-wb-ov-close', 'aria-label': '关闭概览', onClick: closeOverview }, CLOSE_SVG)),
           statsBlock,
+          game.active ? null : weeklyBlock,
           h('div', { className: 'dsh-wb-ov-body', ref: bodyRef },
             h('div', { className: 'dsh-wb-ov-hm', onMouseLeave: hidePopups },
               cells.map((c, i) => {
@@ -3741,6 +4147,12 @@ html[data-dsh-wb-viz="off"] .dsh-wb-viz { display: none !important; }
       } catch { /* 隐私模式写不了，忽略 */ }
     }
     /** 增强风格档：'' 默认；可选精简 / 严谨规格 / 头脑风暴。 */
+    const ENHANCE_STYLES = [
+      { id: '', label: '默认' },
+      { id: 'concise', label: '精简' },
+      { id: 'spec', label: '严谨规格' },
+      { id: 'brainstorm', label: '头脑风暴' },
+    ]
     function enhanceStyleChoice() {
       try {
         const v = localStorage.getItem(ENHANCE_STYLE_KEY)
@@ -3807,12 +4219,19 @@ html[data-dsh-wb-viz="off"] .dsh-wb-viz { display: none !important; }
           stroke: 'currentColor', strokeLinecap: 'round', strokeLinejoin: 'round',
         }),
       )
+      const CARET_SVG = React.createElement('svg', {
+        xmlns: 'http://www.w3.org/2000/svg', viewBox: '0 0 24 24',
+        width: 10, height: 10, fill: 'none', 'aria-hidden': 'true',
+        stroke: 'currentColor', strokeWidth: 2.5, strokeLinecap: 'round', strokeLinejoin: 'round',
+      }, React.createElement('path', { d: 'm6 9 6 6 6-6' }))
       return function WorkBuddyEnhance(props) {
         const [tick, setTick] = React.useState(0)
         const [enhancing, setEnhancing] = React.useState(false)
         const [error, setError] = React.useState(null)
+        const [menuOpen, setMenuOpen] = React.useState(false)
         const backupRef = React.useRef(null)
         const abortRef = React.useRef(null)
+        const wrapRef = React.useRef(null)
         const useInput = props.useInput
         const draft = typeof useInput === 'function' ? useInput((state) => state.draft) : ''
         const phase = typeof useInput === 'function' ? useInput((state) => state.phase) : 'plain'
@@ -3829,8 +4248,29 @@ html[data-dsh-wb-viz="off"] .dsh-wb-viz { display: none !important; }
           if (controller !== null) controller.abort()
           setEnhancing(false)
           setError(null)
+          setMenuOpen(false)
           setTick((value) => value + 1)
         }, [props.sessionId])
+        // 风格菜单：点外面或 Esc 收起
+        React.useEffect(() => {
+          if (!menuOpen) return undefined
+          const onDown = (event) => {
+            if (wrapRef.current !== null && event.target instanceof Node && wrapRef.current.contains(event.target)) return
+            setMenuOpen(false)
+          }
+          const onKey = (event) => {
+            if (event.key === 'Escape') {
+              event.stopPropagation()
+              setMenuOpen(false)
+            }
+          }
+          document.addEventListener('mousedown', onDown, true)
+          document.addEventListener('keydown', onKey, true)
+          return () => {
+            document.removeEventListener('mousedown', onDown, true)
+            document.removeEventListener('keydown', onKey, true)
+          }
+        }, [menuOpen])
         // 手改草稿：与增强结果不再一致时撤销钮退掉
         React.useEffect(() => {
           const backup = backupRef.current
@@ -3908,7 +4348,9 @@ html[data-dsh-wb-viz="off"] .dsh-wb-viz { display: none !important; }
             : showRevert
               ? '撤销增强'
               : '增强提示词'
-        return React.createElement('button', {
+        const style = enhanceStyleChoice()
+        const styleOpt = ENHANCE_STYLES.find((item) => item.id === style) ?? ENHANCE_STYLES[0]
+        const mainBtn = React.createElement('button', {
           type: 'button',
           className: 'dsh-wb-enhance' + (showRevert ? ' is-revert' : '') + (error !== null ? ' is-error' : ''),
           title,
@@ -3918,6 +4360,47 @@ html[data-dsh-wb-viz="off"] .dsh-wb-viz { display: none !important; }
         }, enhancing
           ? React.createElement('span', { className: 'dsh-wb-enhance-spin', 'aria-hidden': 'true' })
           : showRevert ? REVERT_SVG : WAND_SVG)
+        // 风格小菜单：fixed 定位贴着按钮上沿，避免被输入卡祖先的 overflow 裁掉
+        let menuStyle
+        if (menuOpen && wrapRef.current !== null) {
+          const rect = wrapRef.current.getBoundingClientRect()
+          menuStyle = {
+            right: Math.max(8, window.innerWidth - rect.right) + 'px',
+            bottom: (window.innerHeight - rect.top + 6) + 'px',
+          }
+        }
+        const caret = React.createElement('button', {
+          type: 'button',
+          className: 'dsh-wb-enhance-caret',
+          title: '增强风格：' + styleOpt.label,
+          'aria-label': '选择增强风格（当前：' + styleOpt.label + '）',
+          'aria-haspopup': 'menu',
+          'aria-expanded': menuOpen ? 'true' : 'false',
+          onClick: () => setMenuOpen((open) => !open),
+        }, CARET_SVG)
+        const menu = menuOpen
+          ? React.createElement('div', {
+              className: 'dsh-wb-enhance-menu',
+              role: 'menu',
+              'aria-label': '增强风格',
+              style: menuStyle,
+            }, ENHANCE_STYLES.map((item) => React.createElement('button', {
+              key: item.id === '' ? 'default' : item.id,
+              type: 'button',
+              className: 'dsh-wb-enhance-menu-item' + (item.id === style ? ' is-on' : ''),
+              role: 'menuitemradio',
+              'aria-checked': item.id === style ? 'true' : 'false',
+              onClick: () => {
+                writeEnhanceStyle(item.id)
+                setMenuOpen(false)
+                setTick((value) => value + 1)
+              },
+            },
+              React.createElement('span', null, item.label),
+              React.createElement('span', { className: 'dsh-wb-enhance-menu-check', 'aria-hidden': 'true' }, '✓'),
+            )))
+          : null
+        return React.createElement('span', { className: 'dsh-wb-enhance-wrap', ref: wrapRef }, mainBtn, caret, menu)
       }
     }
 
@@ -4856,8 +5339,52 @@ html[data-dsh-wb-viz="off"] .dsh-wb-viz { display: none !important; }
     /** 桌面宠物窗：应用外独立透明置顶宠物（可拖出窗口），点气泡里的会话回主窗。
      *  窗口由宿主拉起；主窗只负责开关、把当前宠物告诉窗口、轮询会话跳转队列。 */
     const PET_WINDOW_SWITCH_KEY = 'dsh-workbuddy-theme:pet-window'
+    const PET_THINKING_KEY = 'dsh-workbuddy-theme:pet-thinking'
     const PET_WINDOW_API = '/dsh-familiars/deskpet'
     const ACTIVITY_PENDING_API = '/dsh-familiars/activity/pending'
+    function petThinkingEnabled() {
+      try { return localStorage.getItem(PET_THINKING_KEY) === '1' } catch { return false }
+    }
+    function writePetThinkingEnabled(on) {
+      try { localStorage.setItem(PET_THINKING_KEY, on ? '1' : '0') } catch { /* 忽略 */ }
+      notifyGate()
+    }
+    function installPetThinkingWatch() {
+      let lastSignature = ''
+      let lastSentAt = 0
+      let timer = null
+      const publish = (force) => {
+        const row = document.querySelector('[data-row-key^="session:"][aria-selected="true"]')
+        const sessionId = row === null ? '' : row.getAttribute('data-row-key').slice(8)
+        const running = sessionId !== ''
+          && Array.from(document.querySelectorAll('[data-chat-running]')).some((el) => el.getClientRects().length > 0)
+        const signature = sessionId + ':' + (running ? '1' : '0')
+        const now = Date.now()
+        if (!force && signature === lastSignature && now - lastSentAt < 3000) return
+        lastSignature = signature
+        lastSentAt = now
+        void petWindowRequest('thinking', { sessionId, thinking: running })
+      }
+      const update = () => {
+        const enabled = petThinkingEnabled() && petsEnabled() && petWindowEnabled()
+        if (!enabled) {
+          if (timer !== null) clearInterval(timer)
+          timer = null
+          lastSignature = ''
+          void petWindowRequest('thinking', { sessionId: '', thinking: false })
+          return
+        }
+        publish(true)
+        if (timer === null) timer = setInterval(() => publish(false), 1000)
+      }
+      gateListeners.add(update)
+      update()
+      return () => {
+        gateListeners.delete(update)
+        if (timer !== null) clearInterval(timer)
+        void petWindowRequest('thinking', { sessionId: '', thinking: false })
+      }
+    }
     let petWindowErrorText = ''
     let pendingTimer = null
     let pendingTick = 0
@@ -6130,6 +6657,7 @@ html[data-dsh-wb-viz="off"] .dsh-wb-viz { display: none !important; }
       track(installVizObserver())
       track(installTableToolsObserver())
       track(installPetHooks())
+      track(installPetThinkingWatch())
       track(installEggHooks())
       track(watchPendingSessions())
       // 0.3.0：改写进行中上报 running 岛 + 其它会话完成时桌宠播报。

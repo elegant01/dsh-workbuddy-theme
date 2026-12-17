@@ -26,6 +26,7 @@
       const WEEK = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
       const MONTH = ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月']
       const OV_FETCH = '/dsh-familiars/usage/heatmap'
+      const WEEK_FETCH = '/dsh-familiars/usage/weekly'
       const BEST_KEY = 'dsh-workbuddy-theme:snake-best'
       const TETRIS_BEST_KEY = 'dsh-workbuddy-theme:tetris-best'
       // 横向俄罗斯方块：方块从左往右落，整列（7 格）填满即消列。
@@ -167,6 +168,7 @@
         const [, force] = React.useReducer((x) => x + 1, 0)
         const [phase, setPhase] = React.useState('loading')
         const [payload, setPayload] = React.useState(null)
+        const [weekly, setWeekly] = React.useState(null)
         const [view, setView] = React.useState('tokens')
         const [tip, setTip] = React.useState(null)
         const [inv, setInv] = React.useState(null)
@@ -202,6 +204,12 @@
             .then((r) => (r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status))))
             .then((json) => { if (!cancelled) { setPayload(json); setPhase('ready') } })
             .catch(() => { if (!cancelled) setPhase('error') })
+          // 自然周对比独立取数：失败只藏那一节，不拖垮热力图
+          setWeekly(null)
+          fetch(WEEK_FETCH, { headers: { 'x-dsh-workbuddy': 'dsh' }, signal: AbortSignal.timeout(60000) })
+            .then((r) => (r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status))))
+            .then((json) => { if (!cancelled) setWeekly(json) })
+            .catch(() => { if (!cancelled) setWeekly('err') })
           return () => { cancelled = true }
         }, [open])
 
@@ -575,6 +583,49 @@
               kv('活跃天数', `${payload.activeDays} 天`),
               kv('连续', `${payload.streak} 天`))
 
+        /* 自然周对比：本周一至今 vs 上周同时段，按会话日志实际记录；
+           Tokens 页比 token、会话页比会话数（按当天活跃会话去重），同一位置切换不跳版；
+           上周同时段一条记录都没有就只说实话，不画假趋势。 */
+        const WEEKDAYS_CN = ['一', '二', '三', '四', '五', '六', '日']
+        const weeklyBlock = (view === 'tokens' || view === 'sessions') && weekly !== null && weekly !== 'err' && typeof weekly === 'object'
+          ? (() => {
+              const cur = weekly.current
+              const prev = weekly.previous
+              const isTokens = view === 'tokens'
+              const metric = isTokens ? 't' : 's'
+              const unit = isTokens ? 'tok' : '个会话'
+              const fmt = isTokens ? fmtNum : (v) => String(v)
+              const maxV = Math.max(1, ...cur.days.map((d) => d[metric]), ...prev.days.map((d) => d[metric]))
+              const curSum = cur[metric] ?? 0
+              const prevSum = prev[metric] ?? 0
+              const prevHas = prevSum > 0
+              const delta = prevHas ? Math.round(((curSum - prevSum) / prevSum) * 100) : null
+              return h('div', { className: 'dsh-wb-ov-week' },
+                h('div', { className: 'dsh-wb-ov-week-head' },
+                  h('span', { className: 'dsh-wb-ov-week-title' }, '本周（周一至今）'),
+                  h('span', { className: 'dsh-wb-ov-week-val' }, fmt(curSum), h('small', null, unit)),
+                  delta !== null
+                    ? h('span', { className: 'dsh-wb-ov-week-delta ' + (delta >= 0 ? 'up' : 'down') }, (delta >= 0 ? '↑ ' : '↓ ') + String(Math.abs(delta)) + '%')
+                    : null),
+                h('div', { className: 'dsh-wb-ov-week-sub' }, prevHas ? `上周同时段 ${fmt(prevSum)} ${unit}` : '上周同时段无记录'),
+                h('div', { className: 'dsh-wb-ov-week-bars' },
+                  cur.days.map((d, i) => {
+                    const pd = prev.days[i]
+                    const curH = Math.round(((d[metric] ?? 0) / maxV) * 26)
+                    const prevH = pd === undefined ? 0 : Math.round(((pd[metric] ?? 0) / maxV) * 26)
+                    return h('div', {
+                      key: d.d,
+                      className: 'dsh-wb-ov-week-col',
+                      title: `${d.d} 本周 ${fmt(d[metric] ?? 0)} ${unit} · 上周同期 ${fmt(pd === undefined ? 0 : (pd[metric] ?? 0))} ${unit}`,
+                    },
+                      h('div', { className: 'dsh-wb-ov-week-pair' },
+                        prevHas ? h('span', { className: 'dsh-wb-ov-week-bar prev', style: { height: prevH + 'px' } }) : null,
+                        h('span', { className: 'dsh-wb-ov-week-bar cur', style: { height: curH + 'px' } })),
+                      h('span', { className: 'dsh-wb-ov-week-day' }, WEEKDAYS_CN[i]))
+                  })))
+            })()
+          : null
+
         const months = []
         let lastMonth = -1
         const year = todayDate.getFullYear()
@@ -621,7 +672,8 @@
 
         return h('div', {
           ref: (el) => { cardRef.current = el; if (props.popRef) props.popRef.current = el },
-          className: 'dsh-wb-ov' + (game.active ? ' game' : '') + (view === 'eggs' ? ' eggs' : ''),
+          className: 'dsh-wb-ov' + (game.active ? ' game' : '') + (view === 'eggs' ? ' eggs' : '')
+            + (weekly !== null && weekly !== 'err' && typeof weekly === 'object' ? ' has-week' : ''),
           tabIndex: 0,
           'aria-label': '新会话概览：Tokens 热力图与像素小游戏',
           onClick: (e) => e.stopPropagation(),
@@ -651,6 +703,7 @@
               h('button', { type: 'button', className: 'dsh-wb-ov-tab' + (view === 'eggs' ? ' on' : ''), onClick: () => { setView('eggs'); hidePopups() } }, '彩蛋')),
             h('button', { type: 'button', className: 'dsh-wb-ov-close', 'aria-label': '关闭概览', onClick: closeOverview }, CLOSE_SVG)),
           statsBlock,
+          game.active ? null : weeklyBlock,
           h('div', { className: 'dsh-wb-ov-body', ref: bodyRef },
             h('div', { className: 'dsh-wb-ov-hm', onMouseLeave: hidePopups },
               cells.map((c, i) => {

@@ -16,10 +16,22 @@
 
     const SEARCH = (() => {
       const MARK_CLASS = 'dsh-wb-hit'
+      /** 命中范围筛选：全部 / 用户气泡 / 助手正文 / 工具调用。 */
+      const FILTER_OPTIONS = [
+        { id: 'all', label: '全部' },
+        { id: 'user', label: '用户' },
+        { id: 'assistant', label: '助手' },
+        { id: 'tool', label: '工具' },
+      ]
       let root = null
       let input = null
       let count = null
+      let filterWrap = null
+      let filterBtn = null
+      let filterLabel = null
+      let filterMenu = null
       let isOpen = false
+      let filter = 'all'
       let groups = []
       let index = -1
       let observer = null
@@ -34,7 +46,18 @@
       let lastScope = null
       let lastText = ''
       let lastQuery = ''
+      let lastFilter = 'all'
       let markTotal = 0
+
+      /** 文本段归属：用户气泡（UserMessageBubble 发的 data-message-bubble）、
+       *  工具行（ToolRow 根的 data-tool），其余会话正文都算助手。 */
+      function roleOfText(node) {
+        const el = node.parentElement
+        if (el === null || typeof el.closest !== 'function') return 'assistant'
+        if (el.closest('[data-message-bubble]') !== null) return 'user'
+        if (el.closest('[data-tool]') !== null) return 'tool'
+        return 'assistant'
+      }
 
 
       /** 搜索范围：页面上可能同时挂着多个会话容器（后台会话），querySelector
@@ -121,6 +144,7 @@
         lastScope = null
         lastText = ''
         lastQuery = query
+        lastFilter = filter
         markTotal = 0
         if (query === '') { count.textContent = ''; return }
         const scope = scopeForSearch()
@@ -148,7 +172,7 @@
           if (!text) continue
           const last = segments[segments.length - 1]
           if (last !== undefined && last.node.parentElement !== node.parentElement) whole += '\n'
-          segments.push({ node, at: whole.length, len: text.length })
+          segments.push({ node, at: whole.length, len: text.length, role: roleOfText(node) })
           whole += text
         }
         const hits = []
@@ -162,12 +186,28 @@
         }
         // 命中按段归组：hits 与 segments 均升序，双指针一遍走完。
         // （旧实现每个命中都倒扫全部段，O(命中数×段数) 且每轮都回读 nodeValue）
+        // 筛选：命中按起始段归属分类（跨段命中归起始段那类），计数与跳转只算留下的。
+        const remap = new Array(hits.length).fill(-1)
+        if (filter !== 'all') {
+          let fi = 0
+          for (let h = 0; h < hits.length; h++) {
+            while (fi < segments.length && segments[fi].at + segments[fi].len <= hits[h][0]) fi++
+            if (fi < segments.length && segments[fi].role === filter) remap[h] = 0
+          }
+        } else {
+          remap.fill(0)
+        }
+        let kept = 0
+        for (let h = 0; h < hits.length; h++) {
+          if (remap[h] === 0) { remap[h] = kept; kept += 1 }
+        }
         const perSeg = []
         let si = 0
         for (let h = 0; h < hits.length; h++) {
           const hitStart = hits[h][0]
           const hitEnd = hits[h][1]
           while (si < segments.length && segments[si].at + segments[si].len <= hitStart) si++
+          if (remap[h] < 0) continue
           for (let k = si; k < segments.length && segments[k].at < hitEnd; k++) {
             const seg = segments[k]
             const s = Math.max(seg.at, hitStart) - seg.at
@@ -177,7 +217,8 @@
             arr.push([s, e, h])
           }
         }
-        groups = hits.map(() => [])
+        groups = []
+        for (let h = 0; h < hits.length; h++) { if (remap[h] >= 0) groups.push([]) }
         for (let k = segments.length - 1; k >= 0; k--) {
           const arr = perSeg[k]
           if (arr === undefined) continue
@@ -190,7 +231,7 @@
             const mid = seg.node.splitText(s)
             seg.node.parentElement.insertBefore(mark, mid)
             mark.appendChild(mid)
-            groups[h].push(mark)
+            groups[remap[h]].push(mark)
           }
         }
         for (const group of groups) group.reverse()
@@ -213,6 +254,7 @@
         // 快路径：作用域/文本/关键词都没变且高亮数量对得上（未被 React 冲掉）就不用重建。
         // 滚动触发的重扫大多落在这里，原来每次滚动停顿都要全量拆 mark 重扫一遍。
         if (scopeForSearch() === lastScope && lastScope !== null && input.value.trim() === lastQuery
+          && filter === lastFilter
           && lastScope.textContent === lastText
           && document.querySelectorAll('mark.' + MARK_CLASS).length === markTotal) return
         run(false)
@@ -245,6 +287,41 @@
         jump()
       }
 
+      /** 筛选菜单：按钮常驻显示当前档，菜单点外面或 Esc 收起。 */
+      function syncFilterUi() {
+        if (filterLabel === null || filterMenu === null) return
+        const opt = FILTER_OPTIONS.find((item) => item.id === filter)
+        filterLabel.textContent = opt === undefined ? '全部' : opt.label
+        for (const item of filterMenu.children) {
+          const on = item.getAttribute('data-filter') === filter
+          item.setAttribute('aria-checked', on ? 'true' : 'false')
+          item.classList.toggle('is-on', on)
+        }
+      }
+      function onFilterOutside(event) {
+        if (filterWrap !== null && event.target instanceof Node && filterWrap.contains(event.target)) return
+        closeFilterMenu()
+      }
+      function openFilterMenu() {
+        if (filterMenu === null) return
+        filterMenu.hidden = false
+        filterBtn.setAttribute('aria-expanded', 'true')
+        document.addEventListener('mousedown', onFilterOutside, true)
+      }
+      function closeFilterMenu() {
+        if (filterMenu === null || filterMenu.hidden) return
+        filterMenu.hidden = true
+        filterBtn.setAttribute('aria-expanded', 'false')
+        document.removeEventListener('mousedown', onFilterOutside, true)
+      }
+      function setFilter(id) {
+        filter = id
+        syncFilterUi()
+        closeFilterMenu()
+        if (input.value.trim() !== '') { index = -1; run(true) }
+        input.focus()
+      }
+
       function ensureDom() {
         if (root !== null) return
         root = document.createElement('div')
@@ -260,6 +337,46 @@
         input.type = 'text'
         input.placeholder = '在会话中搜索'
         input.spellcheck = false
+        filterWrap = document.createElement('span')
+        filterWrap.className = 'dsh-wb-search-filterwrap'
+        filterBtn = document.createElement('button')
+        filterBtn.type = 'button'
+        filterBtn.className = 'dsh-wb-search-filter'
+        filterBtn.title = '筛选命中范围'
+        filterBtn.setAttribute('aria-label', '筛选命中范围')
+        filterBtn.setAttribute('aria-haspopup', 'menu')
+        filterBtn.setAttribute('aria-expanded', 'false')
+        filterLabel = document.createElement('span')
+        const filterCaret = document.createElement('span')
+        filterCaret.className = 'dsh-wb-search-filter-caret'
+        filterCaret.innerHTML = '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>'
+        filterBtn.append(filterLabel, filterCaret)
+        filterMenu = document.createElement('div')
+        filterMenu.className = 'dsh-wb-search-filter-menu'
+        filterMenu.setAttribute('role', 'menu')
+        filterMenu.hidden = true
+        for (const opt of FILTER_OPTIONS) {
+          const item = document.createElement('button')
+          item.type = 'button'
+          item.className = 'dsh-wb-search-filter-item'
+          item.setAttribute('role', 'menuitemradio')
+          item.setAttribute('data-filter', opt.id)
+          const text = document.createElement('span')
+          text.textContent = opt.label
+          const check = document.createElement('span')
+          check.className = 'dsh-wb-search-filter-check'
+          check.setAttribute('aria-hidden', 'true')
+          check.textContent = '✓'
+          item.append(text, check)
+          item.addEventListener('click', () => setFilter(opt.id))
+          filterMenu.appendChild(item)
+        }
+        filterBtn.addEventListener('click', () => {
+          if (filterMenu.hidden) openFilterMenu()
+          else closeFilterMenu()
+        })
+        filterWrap.append(filterBtn, filterMenu)
+        syncFilterUi()
         count = document.createElement('span')
         count.className = 'dsh-wb-search-count'
         const sep = document.createElement('span')
@@ -280,7 +397,7 @@
         const prev = mkBtn('prev', '上一个（Shift+Enter）', '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"/></svg>')
         const next = mkBtn('next', '下一个（Enter）', '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>')
         const closeBtn = mkBtn('close', '关闭（Esc）', '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>')
-        root.append(icon, input, count, sep, prev, next, closeBtn)
+        root.append(icon, input, filterWrap, count, sep, prev, next, closeBtn)
         document.body.appendChild(root)
         let inputTimer = null
         input.addEventListener('input', () => {
@@ -294,6 +411,8 @@
           } else if (event.key === 'Escape') {
             event.preventDefault()
             event.stopPropagation()
+            // 菜单开着先收菜单，再按一次才关整个浮层
+            if (filterMenu !== null && !filterMenu.hidden) { closeFilterMenu(); return }
             close()
           }
         })
@@ -331,6 +450,7 @@
       function close() {
         if (!isOpen) return
         isOpen = false
+        closeFilterMenu()
         root.hidden = true
         stopWatch()
         unwrapMarks()
@@ -346,7 +466,17 @@
 
       function dispose() {
         close()
-        if (root !== null) { root.remove(); root = null; input = null; count = null }
+        document.removeEventListener('mousedown', onFilterOutside, true)
+        if (root !== null) {
+          root.remove()
+          root = null
+          input = null
+          count = null
+          filterWrap = null
+          filterBtn = null
+          filterLabel = null
+          filterMenu = null
+        }
         searchListeners.delete(gateWatcher)
       }
 
@@ -389,12 +519,21 @@
 
     /** 会话头「搜索」按钮：点开或 Ctrl+F 唤起会话内搜索浮层（常驻）。 */
     function makeSearchButton(React) {
+      const SEARCH_SVG = React.createElement('svg', {
+        xmlns: 'http://www.w3.org/2000/svg', viewBox: '0 0 24 24',
+        width: 16, height: 16, fill: 'none', 'aria-hidden': 'true',
+        stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round',
+      },
+        React.createElement('circle', { cx: 11, cy: 11, r: 7 }),
+        React.createElement('path', { d: 'm20 20-3.5-3.5' }),
+      )
       return function WorkBuddySearch() {
         return React.createElement('button', {
           type: 'button',
-          className: 'dsh-wb-stat dsh-wb-search-trigger',
+          className: 'dsh-wb-search-trigger',
           'aria-label': '搜索会话（Ctrl+F）',
+          title: '搜索会话（Ctrl+F）',
           onClick: () => SEARCH.open(),
-        }, React.createElement('span', { className: 'dsh-wb-stat-value' }, '搜索'))
+        }, SEARCH_SVG)
       }
     }

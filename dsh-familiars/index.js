@@ -3,13 +3,14 @@
 // 浏览器侧效果全在 client.js（独立包，不依赖 dsh-workbuddy-theme）。
 // 宿主端当前挂：用量聚合（概览卡数据源）+ 增强提示词（ctx.llm 副调用）。
 // 宠物目录、活动框、桌宠窗等路由随拆分批次后续迁入。
-import { mkdir, readdir, readFile, rename, stat, unlink, writeFile, open as fsOpen } from 'node:fs/promises'
+import { appendFile, mkdir, readdir, readFile, rename, stat, unlink, writeFile, open as fsOpen } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawn } from 'node:child_process'
 import { zstdDecompressSync } from 'node:zlib'
+import { restartMenuStatus } from './restart-patch.js'
 
 export const name = 'dsh-familiars'
 export const inject = ['webServer']
@@ -22,6 +23,123 @@ const PET_WINDOW_BASE = '/dsh-familiars/deskpet'
 const ENHANCE_BASE = '/dsh-familiars/enhance'
 const META_BASE = '/dsh-familiars/meta'
 const EGGS_BASE = '/dsh-familiars/eggs'
+const RESTART_BASE = '/dsh-familiars/restart'
+
+/* 运行中的 DSH 把 app.asar 锁死（rename EPERM，实测），开关只能登记意图：
+   写 pending 文件 + 拉起独立守候进程，宿主退出后再换 asar，结果写 result 文件。 */
+const restartStateDir = () => join(process.env.DSH_HOME ?? join(homedir(), '.dsh'), 'workbuddy-theme')
+const restartPendingPath = () => join(restartStateDir(), 'restart-entry-pending.json')
+const restartResultPath = () => join(restartStateDir(), 'restart-entry-result.json')
+const restartLogPath = () => join(restartStateDir(), 'restart-entry.log')
+
+function nodeRuntimePath() {
+  const candidates = []
+  try {
+    if (typeof process.resourcesPath === 'string' && process.resourcesPath) {
+      candidates.push(join(process.resourcesPath, 'runtime', 'primary-runtime', 'dependencies', 'node', 'bin', 'node.exe'))
+    }
+  } catch { /* 非 Electron 环境 */ }
+  candidates.push('E:\\DeepSeek Harness\\resources\\runtime\\primary-runtime\\dependencies\\node\\bin\\node.exe')
+  for (const candidate of candidates) {
+    try { if (existsSync(candidate)) return candidate } catch { /* 忽略 */ }
+  }
+  return null
+}
+
+function spawnRestartWatcher(action, generation, asarPath) {
+  const runtime = nodeRuntimePath()
+  const script = join(dirname(fileURLToPath(import.meta.url)), 'restart-watch.js')
+  const args = [
+    script,
+    '--action', action,
+    '--generation', generation,
+    '--pids', [process.pid, process.ppid].filter(Boolean).join(','),
+    '--pending', restartPendingPath(),
+    '--result', restartResultPath(),
+    '--log', restartLogPath(),
+  ]
+  if (asarPath) args.push('--asar', asarPath)
+  // 找不到独立 node 时用宿主自己（Electron 配 ELECTRON_RUN_AS_NODE 即纯 node）
+  const command = runtime ?? process.execPath
+  const child = spawn(command, args, {
+    detached: true,
+    stdio: 'ignore',
+    windowsHide: true,
+    env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
+  })
+  return new Promise((resolve) => {
+    child.once('error', (error) => resolve({ ok: false, code: 'spawn-failed', detail: String(error?.message ?? error) }))
+    child.once('spawn', () => {
+      child.unref()
+      resolve({ ok: true })
+    })
+  })
+}
+
+async function scheduleRestartEntry(action) {
+  if (process.platform !== 'win32') return { ok: false, code: 'unsupported-platform' }
+  // 状态探测失败（宿主内读 asar 被拦）不阻断登记，守候进程在宿主外重试
+  const status = await restartEntryStatusSafe()
+  if (status.ok) {
+    if (action === 'install' && status.patched) return { ok: true, already: true, patched: true }
+    if (action === 'uninstall' && !status.patched) return { ok: true, already: true, patched: false }
+    if (action === 'uninstall' && !status.backupAvailable) return { ok: false, code: 'backup-missing' }
+  }
+  await mkdir(restartStateDir(), { recursive: true })
+  const generation = Date.now().toString(36) + Math.random().toString(36).slice(2, 8)
+  await writeFile(restartPendingPath(), JSON.stringify({ action, generation, at: new Date().toISOString() }))
+  const watcher = await spawnRestartWatcher(action, generation, status.ok ? status.asar : null)
+  if (!watcher.ok) return watcher
+  return { ok: true, scheduled: true }
+}
+
+async function probeStatusExternal() {
+  // 宿主进程内读 asar 可能被拦（设置页曾因此误报未找到）：改起外部 node 探测
+  const runtime = nodeRuntimePath() ?? process.execPath
+  const script = join(dirname(fileURLToPath(import.meta.url)), 'restart-watch.js')
+  return new Promise((resolve) => {
+    const child = spawn(runtime, [script, '--probe'], {
+      windowsHide: true,
+      env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
+    })
+    let out = ''
+    const timer = setTimeout(() => { try { child.kill() } catch { /* 忽略 */ } }, 15_000)
+    child.stdout.on('data', (chunk) => { out += chunk })
+    child.on('error', () => { clearTimeout(timer); resolve(null) })
+    child.on('close', () => {
+      clearTimeout(timer)
+      try { resolve(JSON.parse(out)) } catch { resolve(null) }
+    })
+  })
+}
+
+async function restartEntryStatusSafe() {
+  const direct = await restartMenuStatus()
+  if (direct.ok) return direct
+  const probed = await probeStatusExternal()
+  if (probed?.ok) return probed
+  return { ...direct, detail: `${direct.detail ?? direct.code}；外部探测${probed ? `也失败：${probed.detail ?? probed.code}` : '无输出'}` }
+}
+
+async function restartEntryState() {
+  const status = await restartEntryStatusSafe()
+  const readJson = async (path) => {
+    try { return JSON.parse(await readFile(path, 'utf8')) } catch { return null }
+  }
+  const state = {
+    ok: true,
+    patched: status.ok ? status.patched : null,
+    backupAvailable: status.ok ? status.backupAvailable : null,
+    statusError: status.ok ? null : (status.detail ?? status.code),
+    pending: await readJson(restartPendingPath()),
+    result: await readJson(restartResultPath()),
+  }
+  try {
+    await mkdir(restartStateDir(), { recursive: true })
+    await appendFile(restartLogPath(), `${new Date().toISOString()} status: ${JSON.stringify({ patched: state.patched, statusError: state.statusError })}\n`)
+  } catch { /* 日志失败不影响返回 */ }
+  return state
+}
 
 const ENHANCE_MAX_INPUT = 20_000
 const ENHANCE_TIMEOUT_MS = 60_000
@@ -338,6 +456,12 @@ let petWindowPendingToast = null
    主题包 client 在 followingTail 变化时 POST /deskpet/shade，
    宠物页 300ms 轮询 state 取走这个值，给精灵加/去 .shade-dim。 */
 let petWindowShadeDim = false
+let petThinkingState = { sessionId: '', thinking: false, at: 0 }
+
+function currentPetThinkingState() {
+  if (Date.now() - petThinkingState.at > 10_000) return { sessionId: '', thinking: false }
+  return { sessionId: petThinkingState.sessionId, thinking: petThinkingState.thinking }
+}
 
 function clampPetScale(value) {
   const n = Number(value)
@@ -890,6 +1014,53 @@ async function usageHeatmapScan(ctx) {
   return { total, fresh, streak, activeDays, days }
 }
 
+/* ---- 自然周对比：本周一 00:00（本地）至今 vs 上周同一时段。
+   复用热力图扫描结果（按文件缓存，重复请求只重扫改动文件）。
+   上周同时段一条记录都没有时 hasData=false：客户端要明说「无记录」，
+   不能把 0 包装成可对比的趋势。 ---- */
+async function usageWeekly(ctx) {
+  const scan = await usageHeatmapScan(ctx)
+  const byKey = new Map(scan.days.map((d) => [d.d, d]))
+  const now = new Date()
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  const dow = (today.getDay() + 6) % 7 // 周一=0 … 周日=6
+  const daysElapsed = dow + 1
+  const current = []
+  const previous = []
+  let curT = 0
+  let curF = 0
+  let curS = 0
+  let curR = 0
+  let prevT = 0
+  let prevF = 0
+  let prevS = 0
+  let prevR = 0
+  for (let i = 0; i < daysElapsed; i++) {
+    const cd = new Date(today)
+    cd.setDate(today.getDate() - dow + i)
+    const pd = new Date(cd)
+    pd.setDate(cd.getDate() - 7)
+    const cr = byKey.get(dayKeyOf(cd.getTime()))
+    const pr = byKey.get(dayKeyOf(pd.getTime()))
+    current.push({ d: dayKeyOf(cd.getTime()), t: cr?.t ?? 0, f: cr?.f ?? 0, s: cr?.s ?? 0, r: cr?.r ?? 0 })
+    previous.push({ d: dayKeyOf(pd.getTime()), t: pr?.t ?? 0, f: pr?.f ?? 0, s: pr?.s ?? 0, r: pr?.r ?? 0 })
+    curT += cr?.t ?? 0
+    curF += cr?.f ?? 0
+    curS += cr?.s ?? 0
+    curR += cr?.r ?? 0
+    prevT += pr?.t ?? 0
+    prevF += pr?.f ?? 0
+    prevS += pr?.s ?? 0
+    prevR += pr?.r ?? 0
+  }
+  return {
+    weekStart: current.length > 0 ? current[0].d : null,
+    daysElapsed,
+    current: { t: curT, f: curF, s: curS, r: curR, days: current },
+    previous: { t: prevT, f: prevF, s: prevS, r: prevR, days: previous },
+  }
+}
+
 async function listModelCatalog(llm, ctx) {
   const providers = []
   for (const provider of llm.listProviders()) {
@@ -991,6 +1162,31 @@ export function apply(ctx) {
     }
     add({
       kind: 'prefix',
+      path: RESTART_BASE,
+      handler: (req, res) => {
+        void (async () => {
+          const url = new URL(req.url ?? '/', 'http://localhost')
+          if (req.method === 'GET' && url.pathname === RESTART_BASE) {
+            if (!guarded(req, res)) return
+            sendJson(res, 200, await restartEntryState())
+            return
+          }
+          if (req.method === 'POST' && (url.pathname === `${RESTART_BASE}/install` || url.pathname === `${RESTART_BASE}/uninstall`)) {
+            if (!guarded(req, res)) return
+            const action = url.pathname.endsWith('/uninstall') ? 'uninstall' : 'install'
+            const result = await scheduleRestartEntry(action)
+            sendJson(res, result.ok ? 200 : 503, result)
+            return
+          }
+          sendJson(res, 404, { error: 'not found' })
+        })().catch(() => {
+          if (!res.headersSent) sendJson(res, 500, { ok: false, code: 'patch-failed' })
+          else res.end()
+        })
+      },
+    })
+    add({
+      kind: 'prefix',
       path: USAGE_BASE,
       handler: (req, res) => {
         void (async () => {
@@ -998,6 +1194,11 @@ export function apply(ctx) {
           if (req.method === 'GET' && url.pathname === `${USAGE_BASE}/heatmap`) {
             if (!guarded(req, res)) return
             sendJson(res, 200, await usageHeatmap(ctx))
+            return
+          }
+          if (req.method === 'GET' && url.pathname === `${USAGE_BASE}/weekly`) {
+            if (!guarded(req, res)) return
+            sendJson(res, 200, await usageWeekly(ctx))
             return
           }
           sendJson(res, 404, { error: 'not found' })
@@ -1270,7 +1471,20 @@ export function apply(ctx) {
               problem: petWindowReadyProblem,
               action: petWindowPendingAction, toast: petWindowPendingToast,
               shadeDim: petWindowShadeDim,
+              ...currentPetThinkingState(),
             })
+            return
+          }
+          if (req.method === 'POST' && path === `${PET_WINDOW_BASE}/thinking`) {
+            if (!guarded(req, res)) return
+            let payload
+            try { payload = await readJsonBody(req, 4096) } catch { payload = null }
+            if (typeof payload?.sessionId !== 'string' || payload.sessionId.length > 256 || typeof payload?.thinking !== 'boolean') {
+              sendJson(res, 400, { error: 'sessionId and thinking required' })
+              return
+            }
+            petThinkingState = { sessionId: payload.sessionId, thinking: payload.thinking, at: Date.now() }
+            sendJson(res, 200, { ok: true })
             return
           }
           /* 宠物页报到：页面（含精灵图）真的画出来了才回调这里。页面若被准入拦住，

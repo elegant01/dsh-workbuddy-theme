@@ -39,6 +39,12 @@
       } catch { /* 隐私模式写不了，忽略 */ }
     }
     /** 增强风格档：'' 默认；可选精简 / 严谨规格 / 头脑风暴。 */
+    const ENHANCE_STYLES = [
+      { id: '', label: '默认' },
+      { id: 'concise', label: '精简' },
+      { id: 'spec', label: '严谨规格' },
+      { id: 'brainstorm', label: '头脑风暴' },
+    ]
     function enhanceStyleChoice() {
       try {
         const v = localStorage.getItem(ENHANCE_STYLE_KEY)
@@ -105,12 +111,19 @@
           stroke: 'currentColor', strokeLinecap: 'round', strokeLinejoin: 'round',
         }),
       )
+      const CARET_SVG = React.createElement('svg', {
+        xmlns: 'http://www.w3.org/2000/svg', viewBox: '0 0 24 24',
+        width: 10, height: 10, fill: 'none', 'aria-hidden': 'true',
+        stroke: 'currentColor', strokeWidth: 2.5, strokeLinecap: 'round', strokeLinejoin: 'round',
+      }, React.createElement('path', { d: 'm6 9 6 6 6-6' }))
       return function WorkBuddyEnhance(props) {
         const [tick, setTick] = React.useState(0)
         const [enhancing, setEnhancing] = React.useState(false)
         const [error, setError] = React.useState(null)
+        const [menuOpen, setMenuOpen] = React.useState(false)
         const backupRef = React.useRef(null)
         const abortRef = React.useRef(null)
+        const wrapRef = React.useRef(null)
         const useInput = props.useInput
         const draft = typeof useInput === 'function' ? useInput((state) => state.draft) : ''
         const phase = typeof useInput === 'function' ? useInput((state) => state.phase) : 'plain'
@@ -127,8 +140,29 @@
           if (controller !== null) controller.abort()
           setEnhancing(false)
           setError(null)
+          setMenuOpen(false)
           setTick((value) => value + 1)
         }, [props.sessionId])
+        // 风格菜单：点外面或 Esc 收起
+        React.useEffect(() => {
+          if (!menuOpen) return undefined
+          const onDown = (event) => {
+            if (wrapRef.current !== null && event.target instanceof Node && wrapRef.current.contains(event.target)) return
+            setMenuOpen(false)
+          }
+          const onKey = (event) => {
+            if (event.key === 'Escape') {
+              event.stopPropagation()
+              setMenuOpen(false)
+            }
+          }
+          document.addEventListener('mousedown', onDown, true)
+          document.addEventListener('keydown', onKey, true)
+          return () => {
+            document.removeEventListener('mousedown', onDown, true)
+            document.removeEventListener('keydown', onKey, true)
+          }
+        }, [menuOpen])
         // 手改草稿：与增强结果不再一致时撤销钮退掉
         React.useEffect(() => {
           const backup = backupRef.current
@@ -206,7 +240,9 @@
             : showRevert
               ? '撤销增强'
               : '增强提示词'
-        return React.createElement('button', {
+        const style = enhanceStyleChoice()
+        const styleOpt = ENHANCE_STYLES.find((item) => item.id === style) ?? ENHANCE_STYLES[0]
+        const mainBtn = React.createElement('button', {
           type: 'button',
           className: 'dsh-wb-enhance' + (showRevert ? ' is-revert' : '') + (error !== null ? ' is-error' : ''),
           title,
@@ -216,5 +252,46 @@
         }, enhancing
           ? React.createElement('span', { className: 'dsh-wb-enhance-spin', 'aria-hidden': 'true' })
           : showRevert ? REVERT_SVG : WAND_SVG)
+        // 风格小菜单：fixed 定位贴着按钮上沿，避免被输入卡祖先的 overflow 裁掉
+        let menuStyle
+        if (menuOpen && wrapRef.current !== null) {
+          const rect = wrapRef.current.getBoundingClientRect()
+          menuStyle = {
+            right: Math.max(8, window.innerWidth - rect.right) + 'px',
+            bottom: (window.innerHeight - rect.top + 6) + 'px',
+          }
+        }
+        const caret = React.createElement('button', {
+          type: 'button',
+          className: 'dsh-wb-enhance-caret',
+          title: '增强风格：' + styleOpt.label,
+          'aria-label': '选择增强风格（当前：' + styleOpt.label + '）',
+          'aria-haspopup': 'menu',
+          'aria-expanded': menuOpen ? 'true' : 'false',
+          onClick: () => setMenuOpen((open) => !open),
+        }, CARET_SVG)
+        const menu = menuOpen
+          ? React.createElement('div', {
+              className: 'dsh-wb-enhance-menu',
+              role: 'menu',
+              'aria-label': '增强风格',
+              style: menuStyle,
+            }, ENHANCE_STYLES.map((item) => React.createElement('button', {
+              key: item.id === '' ? 'default' : item.id,
+              type: 'button',
+              className: 'dsh-wb-enhance-menu-item' + (item.id === style ? ' is-on' : ''),
+              role: 'menuitemradio',
+              'aria-checked': item.id === style ? 'true' : 'false',
+              onClick: () => {
+                writeEnhanceStyle(item.id)
+                setMenuOpen(false)
+                setTick((value) => value + 1)
+              },
+            },
+              React.createElement('span', null, item.label),
+              React.createElement('span', { className: 'dsh-wb-enhance-menu-check', 'aria-hidden': 'true' }, '✓'),
+            )))
+          : null
+        return React.createElement('span', { className: 'dsh-wb-enhance-wrap', ref: wrapRef }, mainBtn, caret, menu)
       }
     }

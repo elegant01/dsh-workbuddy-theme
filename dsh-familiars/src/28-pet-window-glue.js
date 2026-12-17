@@ -1,8 +1,52 @@
     /** 桌面宠物窗：应用外独立透明置顶宠物（可拖出窗口），点气泡里的会话回主窗。
      *  窗口由宿主拉起；主窗只负责开关、把当前宠物告诉窗口、轮询会话跳转队列。 */
     const PET_WINDOW_SWITCH_KEY = 'dsh-workbuddy-theme:pet-window'
+    const PET_THINKING_KEY = 'dsh-workbuddy-theme:pet-thinking'
     const PET_WINDOW_API = '/dsh-familiars/deskpet'
     const ACTIVITY_PENDING_API = '/dsh-familiars/activity/pending'
+    function petThinkingEnabled() {
+      try { return localStorage.getItem(PET_THINKING_KEY) === '1' } catch { return false }
+    }
+    function writePetThinkingEnabled(on) {
+      try { localStorage.setItem(PET_THINKING_KEY, on ? '1' : '0') } catch { /* 忽略 */ }
+      notifyGate()
+    }
+    function installPetThinkingWatch() {
+      let lastSignature = ''
+      let lastSentAt = 0
+      let timer = null
+      const publish = (force) => {
+        const row = document.querySelector('[data-row-key^="session:"][aria-selected="true"]')
+        const sessionId = row === null ? '' : row.getAttribute('data-row-key').slice(8)
+        const running = sessionId !== ''
+          && Array.from(document.querySelectorAll('[data-chat-running]')).some((el) => el.getClientRects().length > 0)
+        const signature = sessionId + ':' + (running ? '1' : '0')
+        const now = Date.now()
+        if (!force && signature === lastSignature && now - lastSentAt < 3000) return
+        lastSignature = signature
+        lastSentAt = now
+        void petWindowRequest('thinking', { sessionId, thinking: running })
+      }
+      const update = () => {
+        const enabled = petThinkingEnabled() && petsEnabled() && petWindowEnabled()
+        if (!enabled) {
+          if (timer !== null) clearInterval(timer)
+          timer = null
+          lastSignature = ''
+          void petWindowRequest('thinking', { sessionId: '', thinking: false })
+          return
+        }
+        publish(true)
+        if (timer === null) timer = setInterval(() => publish(false), 1000)
+      }
+      gateListeners.add(update)
+      update()
+      return () => {
+        gateListeners.delete(update)
+        if (timer !== null) clearInterval(timer)
+        void petWindowRequest('thinking', { sessionId: '', thinking: false })
+      }
+    }
     let petWindowErrorText = ''
     let pendingTimer = null
     let pendingTick = 0

@@ -1,6 +1,7 @@
 
     /** 设置页页脚数据：版本号与仓库地址由宿主端读本包 package.json 提供。 */
     const FAMILIARS_META_API = '/dsh-familiars/meta/state'
+    const RESTART_ENTRY_API = '/dsh-familiars/restart'
     const FAMILIARS_REPO_URL = 'https://github.com/elegant01/dsh-workbuddy-theme'
 
     /** Buddy 陪伴精灵设置页（settings.section: familiars）。
@@ -145,7 +146,11 @@
         const [petOn, setPetOn] = React.useState(petEnabled)
         const [perchAlways, setPerchAlways] = React.useState(perchAlwaysEnabled)
         const [petWindowOn, setPetWindowOn] = React.useState(petWindowEnabled)
+        const [petThinking, setPetThinking] = React.useState(petThinkingEnabled)
         const [petWinError, setPetWinError] = React.useState(petWindowErrorText)
+        const [restartEntry, setRestartEntry] = React.useState('off')
+        const [restartEntryBusy, setRestartEntryBusy] = React.useState(false)
+        const [restartEntryStatus, setRestartEntryStatus] = React.useState('')
         const [petWinScale, setPetWinScale] = React.useState(100)
         const [meta, setMeta] = React.useState(null)
         const scaleBusy = React.useRef(0)
@@ -154,6 +159,21 @@
           jsonOrNull(FAMILIARS_META_API).then((info) => {
             if (!live || info === null || typeof info.version !== 'string' || info.version === '') return
             setMeta(info)
+          })
+          return () => { live = false }
+        }, [])
+        React.useEffect(() => {
+          let live = true
+          jsonOrNull(RESTART_ENTRY_API).then((state) => {
+            if (!live || !state) return
+            if (state.pending) {
+              setRestartEntry(state.pending.action === 'install' ? 'on' : 'off')
+              setRestartEntryStatus(state.pending.action === 'install' ? '已安排启用，重启 DSH 后生效。' : '已安排关闭，退出并重启 DSH 后还原。')
+            } else if (state.patched === true || state.patched === false) {
+              setRestartEntry(state.patched ? 'on' : 'off')
+            } else if (state.statusError) {
+              setRestartEntryStatus('状态读取失败：' + state.statusError)
+            }
           })
           return () => { live = false }
         }, [])
@@ -202,6 +222,42 @@
             })
             .catch(() => { btn.textContent = '打开失败' })
             .finally(() => { setTimeout(() => { btn.textContent = '打开宠物目录' }, 1600) })
+        }
+        async function toggleRestartEntry(id) {
+          if (restartEntryBusy) return
+          setRestartEntryBusy(true)
+          setRestartEntryStatus('')
+          try {
+            const action = id === 'on' ? 'install' : 'uninstall'
+            const response = await fetch(`${RESTART_ENTRY_API}/${action}`, {
+              method: 'POST',
+              headers: { 'x-dsh-workbuddy': 'dsh' },
+              cache: 'no-store',
+            })
+            const result = await response.json()
+            if (!response.ok || result?.ok !== true) {
+              const messages = {
+                'unsupported-platform': '当前平台暂不支持。',
+                'backup-missing': '找不到原始备份，无法关闭。',
+                'spawn-failed': '后台任务启动失败，未安排。',
+              }
+              throw new Error(messages[result?.code] ?? '操作失败，宿主文件未修改。')
+            }
+            setRestartEntry(id)
+            if (result.already) {
+              setRestartEntryStatus(id === 'on' ? '重启入口已是启用状态。' : '重启入口已是关闭状态。')
+            } else {
+              setRestartEntryStatus(id === 'on'
+                ? '已安排启用：退出并重启 DSH 后，应用菜单和系统托盘会显示重启项。'
+                : '已安排关闭：退出 DSH 时自动还原原始 app.asar，重启后生效。')
+            }
+          } catch (error) {
+            setRestartEntryStatus(error instanceof Error ? error.message : '操作失败。')
+            const state = await jsonOrNull(RESTART_ENTRY_API)
+            if (state) setRestartEntry(state.pending ? (state.pending.action === 'install' ? 'on' : 'off') : (state.patched ? 'on' : 'off'))
+          } finally {
+            setRestartEntryBusy(false)
+          }
         }
         // 总开关/宠物窗状态变化时同步（pets 总开关广播 notifyGate，宠物窗 glue 也走同一把）。
         React.useEffect(() => {
@@ -255,48 +311,6 @@
               ),
             ),
           ) : null,
-          h(Row, {
-            label: '总开关',
-            desc: '全部附加功能（每轮模型标签、会话内搜索、概览卡、增强提示词、宠物系）一起停用；各功能的开关与数据保留，重开即恢复。整包卸载请在插件页操作。',
-            control: h(Segmented, {
-              value: master ? 'on' : 'off',
-              options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
-              onChange: (id) => {
-                const next = id === 'on'
-                writePetsEnabled(next)
-                setMaster(next)
-              },
-            }),
-          }),
-          h(Row, {
-            label: '桌面宠物窗',
-            desc: '在应用外开一只独立透明置顶的宠物，可拖到窗口外。单击挥手、双击跳跃、拖动跑动、右键菜单；有进行中的会话时，宠物头顶自动冒出窄卡气泡（进行中在最上，中断/失败的往下堆），全部结束自动消失。右键菜单「关闭宠物窗」后，这个开关会自动回到「关」。默认关。',
-            control: h(Segmented, {
-              value: petWindowOn ? 'on' : 'off',
-              options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
-              onChange: (id) => {
-                const next = id === 'on'
-                writePetWindowEnabled(next)
-                setPetWindowOn(next)
-              },
-            }),
-          }),
-          petWinError ? h('div', { className: 'dsh-wb-pet-warn', role: 'alert' },
-            h('span', { className: 'dsh-wb-pet-warn-icon', 'aria-hidden': 'true' }, '⚠'),
-            h('span', null, petWinError),
-          ) : null,
-          petWindowOn ? h(Row, {
-            label: '宠物大小',
-            desc: '拖动滑块实时调整桌面宠物的大小（75%～150%）；在宠物上右键菜单也能调。',
-            control: h(PetScaleSlider, {
-              value: petWinScale,
-              onChange: (value) => {
-                scaleBusy.current = Date.now() + 700
-                setPetWinScale(value)
-                petWindowScaleRequest(value)
-              },
-            }),
-          }) : null,
           petWindowOn && pets.length > 1 ? h('div', { className: 'dsh-wb-row dsh-wb-row-stack' },
             h('div', { className: 'dsh-wb-row-main' },
               h('div', { className: 'dsh-wb-row-label' }, '桌宠形象'),
@@ -371,6 +385,74 @@
               }),
             ),
           ),
+          h(Row, {
+            label: '总开关',
+            desc: '全部附加功能（每轮模型标签、会话内搜索、概览卡、增强提示词、宠物系）一起停用；各功能的开关与数据保留，重开即恢复。整包卸载请在插件页操作。',
+            control: h(Segmented, {
+              value: master ? 'on' : 'off',
+              options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
+              onChange: (id) => {
+                const next = id === 'on'
+                writePetsEnabled(next)
+                setMaster(next)
+              },
+            }),
+          }),
+          h(Row, {
+            label: '应用重启入口',
+            desc: '在应用菜单和系统托盘显示“重启 DeepSeek Harness”，重启沿用宿主任务确认。DSH 运行中改不了 app.asar，开/关都在退出并重启 DSH 后生效；关闭会自动还原原始备份。',
+            control: h(Segmented, {
+              value: restartEntry,
+              options: [
+                { id: 'on', label: '开', disabled: restartEntryBusy },
+                { id: 'off', label: '关', disabled: restartEntryBusy },
+              ],
+              onChange: toggleRestartEntry,
+            }),
+          }),
+          restartEntryStatus ? h('div', { className: 'dsh-wb-pet-warn', role: 'status' }, restartEntryStatus) : null,
+          h(Row, {
+            label: '桌面宠物窗',
+            desc: '在应用外开一只独立透明置顶的宠物，可拖到窗口外。单击挥手、双击跳跃、拖动跑动、右键菜单；有进行中的会话时，宠物头顶自动冒出窄卡气泡（进行中在最上，中断/失败的往下堆），全部结束自动消失。右键菜单「关闭宠物窗」后，这个开关会自动回到「关」。默认关。',
+            control: h(Segmented, {
+              value: petWindowOn ? 'on' : 'off',
+              options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
+              onChange: (id) => {
+                const next = id === 'on'
+                writePetWindowEnabled(next)
+                setPetWindowOn(next)
+              },
+            }),
+          }),
+          petWinError ? h('div', { className: 'dsh-wb-pet-warn', role: 'alert' },
+            h('span', { className: 'dsh-wb-pet-warn-icon', 'aria-hidden': 'true' }, '⚠'),
+            h('span', null, petWinError),
+          ) : null,
+          h(Row, {
+            label: '生成状态提示',
+            desc: '当前会话生成时，在桌宠气泡卡上显示“思考中”；空闲时保持现有待机状态。只读取宿主运行标记，不读取对话内容。默认关。',
+            control: h(Segmented, {
+              value: petThinking ? 'on' : 'off',
+              options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
+              onChange: (id) => {
+                const next = id === 'on'
+                writePetThinkingEnabled(next)
+                setPetThinking(next)
+              },
+            }),
+          }),
+          petWindowOn ? h(Row, {
+            label: '宠物大小',
+            desc: '拖动滑块实时调整桌面宠物的大小（75%～150%）；在宠物上右键菜单也能调。',
+            control: h(PetScaleSlider, {
+              value: petWinScale,
+              onChange: (value) => {
+                scaleBusy.current = Date.now() + 700
+                setPetWinScale(value)
+                petWindowScaleRequest(value)
+              },
+            }),
+          }) : null,
           h(Row, {
             label: '立牌常驻',
             desc: '关：宠物立牌只在新会话的输入卡右上角显示（默认）。开：立牌常驻，所有对话页的输入卡右上角都在；仍受「宠物联动」总控，宠物关时一并隐藏。',
@@ -482,7 +564,7 @@
           }),
           h(Row, {
             label: '增强风格',
-            desc: '只改变增强结果的写法，不改变铁律（不回答请求、语言一致、只输出提示词）：精简更短；严谨规格按「目标 / 范围与约束 / 预期输出」分节；头脑风暴引导多方案探索后再收敛。',
+            desc: '只改变增强结果的写法，不改变铁律（不回答请求、语言一致、只输出提示词）：精简更短；严谨规格按「目标 / 范围与约束 / 预期输出」分节；头脑风暴引导多方案探索后再收敛。输入框魔棒旁的小三角也能快速切换。',
             control: h(Segmented, {
               value: enhanceStyle === '' ? 'default' : enhanceStyle,
               options: [
