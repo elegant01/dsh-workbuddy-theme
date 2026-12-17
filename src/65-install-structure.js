@@ -1,11 +1,13 @@
     function installStructure() {
       const removeStyle = installStyle()
       const stopProbe = probe()
+      applySessionListDensity()
       return () => {
         stopProbe()
         removeStyle()
         document.documentElement.removeAttribute('data-dsh-wb')
         document.documentElement.removeAttribute('data-dsh-wb-density')
+        document.documentElement.removeAttribute('data-dsh-wb-session-density')
       }
     }
 
@@ -42,6 +44,29 @@
         if (id === 'standard') localStorage.removeItem(DENSITY_KEY)
         else localStorage.setItem(DENSITY_KEY, id)
       } catch { /* 隐私模式写不了，忽略 */ }
+    }
+
+    const SESSION_DENSITY_KEY = 'dsh-workbuddy-theme:session-density'
+
+    function sessionListDensityChoice() {
+      try {
+        const value = localStorage.getItem(SESSION_DENSITY_KEY)
+        return value === 'compact' || value === 'roomy' ? value : 'standard'
+      } catch { return 'standard' }
+    }
+
+    function writeSessionListDensity(id) {
+      try {
+        if (id === 'standard') localStorage.removeItem(SESSION_DENSITY_KEY)
+        else localStorage.setItem(SESSION_DENSITY_KEY, id)
+      } catch { /* 隐私模式写不了，忽略 */ }
+      applySessionListDensity()
+    }
+
+    function applySessionListDensity() {
+      const value = sessionListDensityChoice()
+      if (value === 'standard') document.documentElement.removeAttribute('data-dsh-wb-session-density')
+      else document.documentElement.setAttribute('data-dsh-wb-session-density', value)
     }
 
     /** 外观皮肤：空字符串 = 系统（插件默认的 WorkBuddy 外观）。 */

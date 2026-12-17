@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>自动化任务列表 A/B 对照</title>
+<style>
+  :root {
+    --wb-border: #e6e6e6;
+    --wb-border-solid: #dedede;
+    --wb-bg: #ffffff;
+    --wb-bg-hover: #f7f7f7;
+    --wb-text-1: #1a1a1a;
+    --wb-text-2: #5f5f5f;
+    --wb-text-3: #8a8a8a;
+    --wb-text-disabled: #bdbdbd;
+    --wb-green: #00c29a;
+    --wb-green-dark: #009273;
+    --wb-control-on: #00c29a;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "PingFang SC", "Microsoft YaHei", -apple-system, "Segoe UI", sans-serif;
+    background: #f3f4f4;
+    color: var(--wb-text-1);
+    padding: 24px;
+    -webkit-font-smoothing: antialiased;
+  }
+  .page { max-width: 1180px; margin: 0 auto; }
+  .ab-wrap { display: flex; flex-direction: column; gap: 32px; }
+
+  .col-label {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-size: 15px; font-weight: 700; margin-bottom: 4px;
+  }
+  .col-label .tag {
+    font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px;
+    background: #e2e4e4; color: var(--wb-text-2);
+  }
+  .col-label .tag.b { background: rgb(0 194 154 / 14%); color: var(--wb-green-dark); }
+  .col-note { font-size: 12.5px; color: var(--wb-text-3); margin-bottom: 14px; line-height: 1.6; }
+
+  .panel {
+    background: var(--wb-bg); border-radius: 14px; padding: 20px 16px;
+    outline: 1px solid var(--wb-border);
+  }
+  .panel-title { font-size: 15px; font-weight: 600; padding: 0 8px 12px; }
+
+  /* ================= A：现状（0.4.1 卡片化单列） ================= */
+  .a-list { display: flex; flex-direction: column; gap: 16px; list-style: none; }
+  .a-row {
+    display: flex; align-items: flex-start; gap: 12px; width: 100%;
+    padding: 16px 20px; border-radius: 16px; text-align: left;
+    outline: 1px solid var(--wb-border); outline-offset: -1px;
+    background: var(--wb-bg); cursor: pointer; transition: background .15s;
+    font: inherit; color: inherit; border: 0;
+  }
+  .a-row:hover { background: var(--wb-bg-hover); }
+  .a-row.selected { outline-color: #c9c9c9; background: var(--wb-bg-hover); }
+  .a-glyph { flex: none; width: 16px; height: 16px; color: var(--wb-text-3); margin-top: 4px; }
+  .a-content { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+  .a-title {
+    font-size: 16px; font-weight: 600; line-height: 24px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .a-summary {
+    margin-top: 8px; padding-top: 12px;
+    border-top: 1px solid #ececec;
+    font-size: 14px; line-height: 22px; color: var(--wb-text-3);
+    display: flex; align-items: center; gap: 8px; min-width: 0;
+  }
+  .a-meta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .a-meta.push { margin-left: auto; flex: none; max-width: 55%; }
+  .a-row.ended .a-title { color: var(--wb-text-3); }
+
+  /* ================= B：WorkBuddy 定时任务卡片（网格版） ================= */
+  .b-grid {
+    display: grid; grid-template-columns: repeat(2, 1fr);
+    gap: 16px; list-style: none;
+  }
+  @media (max-width: 680px) { .b-grid { grid-template-columns: 1fr; } }
+  .b-card {
+    box-sizing: border-box; position: relative;
+    height: 154px; border-radius: 16px;
+    outline: 1px solid var(--wb-border); outline-offset: -1px;
+    background: var(--wb-bg);
+    box-shadow: 0 4px 12px rgb(26 26 26 / 3%);
+    display: flex; flex-direction: column; gap: 12px;
+    padding: 20px 20px 16px; cursor: pointer;
+    transition: background .15s, outline-color .15s;
+    font: inherit; color: inherit; border: 0; text-align: left;
+  }
+  .b-card:hover { outline-color: var(--wb-border-solid); background: var(--wb-bg-hover); }
+  .b-head { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .b-state-ic { flex: none; display: inline-flex; align-items: center; margin-left: -4px; color: var(--wb-text-2); }
+  .b-state-ic.fail { color: #d0453e; }
+  .b-name {
+    font-size: 16px; font-weight: 600; line-height: 24px; min-width: 0;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .b-actions { flex: none; display: inline-flex; align-items: center; gap: 12px; margin-left: auto; }
+  .b-more {
+    width: 24px; height: 24px; border: 0; border-radius: 6px; padding: 0;
+    background: transparent; color: var(--wb-text-2); cursor: pointer;
+    display: none; align-items: center; justify-content: center;
+  }
+  .b-card:hover .b-more { display: inline-flex; }
+  .b-more:hover { color: var(--wb-text-1); background: #efefef; }
+
+  /* WorkBuddy 绿开关（对照 wb Switch 家族） */
+  .b-switch {
+    position: relative; width: 36px; height: 20px; flex: none;
+    border-radius: 999px; border: 0; padding: 0; cursor: pointer;
+    background: #d5d8d8; transition: background .2s;
+  }
+  .b-switch::after {
+    content: ""; position: absolute; top: 2px; left: 2px;
+    width: 16px; height: 16px; border-radius: 50%;
+    background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / 18%);
+    transition: transform .2s;
+  }
+  .b-switch.on { background: var(--wb-control-on); }
+  .b-switch.on::after { transform: translateX(16px); }
+  .b-switch:disabled { cursor: default; opacity: .55; }
+
+  .b-body { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .b-desc {
+    height: 44px; font-size: 14px; line-height: 22px; color: var(--wb-text-3);
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .b-divider { height: 0; box-shadow: 0 0 0 .5px var(--wb-border); }
+  .b-foot { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .b-schedule {
+    flex: 1; min-width: 0; display: inline-flex; align-items: center; gap: 4px;
+    font-size: 14px; line-height: 22px; color: var(--wb-text-3);
+  }
+  .b-schedule svg { flex: none; }
+  .b-schedule span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .b-status { flex: none; font-size: 14px; line-height: 22px; color: var(--wb-text-3); }
+  .b-status.ok { color: var(--wb-green-dark); }
+  .b-status.err { color: #d0453e; }
+
+  /* paused / ended：整卡降灰、去阴影（对应 WB --paused / --expired） */
+  .b-card.dim { box-shadow: none; }
+  .b-card.dim .b-name { color: var(--wb-text-3); }
+  .b-card.dim .b-desc,
+  .b-card.dim .b-schedule,
+  .b-card.dim .b-status { color: var(--wb-text-disabled); }
+
+  .legend {
+    margin-top: 18px; font-size: 12.5px; color: var(--wb-text-3); line-height: 1.8;
+    border-top: 1px dashed #d8d8d8; padding-top: 12px;
+  }
+  .legend b { color: var(--wb-text-2); }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="ab-wrap">
+
+    <!-- ============ A：现状 ============ -->
+    <section>
+      <div class="col-label">A · 现状 <span class="tag">0.4.1 卡片化 · 单列</span></div>
+      <div class="col-note">只换了卡片观感，布局没动：无描述、无开关，元数据一串挤在底部。</div>
+      <div class="panel">
+        <div class="panel-title">自动化任务</div>
+        <ul class="a-list">
+          <li>
+            <button class="a-row">
+              <svg class="a-glyph" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="6.4" stroke="currentColor" stroke-width="1.2"/><path d="M8 4.8V8l2.2 1.4" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+              <span class="a-content">
+                <span class="a-title">每日晨会纪要整理</span>
+                <span class="a-summary">
+                  <span class="a-meta">每天 09:00</span>
+                  <span class="a-meta push">下次运行 明天 09:00（18 小时后）</span>
+                </span>
+              </span>
+            </button>
+          </li>
+          <li>
+            <button class="a-row selected">
+              <svg class="a-glyph" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="6.4" stroke="currentColor" stroke-width="1.2"/><path d="M8 4.8V8l2.2 1.4" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+              <span class="a-content">
+                <span class="a-title">周报汇总并发送到群里</span>
+                <span class="a-summary">
+                  <span class="a-meta">每周五 17:30</span>
+                  <span class="a-meta push">下次运行 12月19日 17:30（2 天后）</span>
+                </span>
+              </span>
+            </button>
+          </li>
+          <li>
+            <button class="a-row">
+              <svg class="a-glyph" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="6.4" stroke="currentColor" stroke-width="1.2"/><path d="M8 4.8V8l2.2 1.4" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+              <span class="a-content">
+                <span class="a-title">竞品动态监控</span>
+                <span class="a-summary">
+                  <span class="a-meta">已暂停</span>
+                  <span class="a-meta push">每 6 小时</span>
+                </span>
+              </span>
+            </button>
+          </li>
+          <li>
+            <button class="a-row ended">
+              <svg class="a-glyph" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="6.4" stroke="currentColor" stroke-width="1.2"/><path d="M8 4.8V8l2.2 1.4" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+              <span class="a-content">
+                <span class="a-title">双十一活动数据复盘</span>
+                <span class="a-summary">
+                  <span class="a-meta">已结束</span>
+                  <span class="a-meta push">一次性 · 11月12日 10:00</span>
+                </span>
+              </span>
+            </button>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ============ B：WorkBuddy 定时任务卡片 ============ -->
+    <section>
+      <div class="col-label">B · 提案 <span class="tag b">WorkBuddy 定时任务网格卡片</span></div>
+      <div class="col-note">网格卡片 · 描述行（取 prompt 两行）· 头部启用开关 · 底部左排期右状态 · 悬停出 ⋯。</div>
+      <div class="panel">
+        <div class="panel-title">自动化任务</div>
+        <ul class="b-grid">
+
+          <li><button class="b-card">
+            <span class="b-head">
+              <span class="b-name">每日晨会纪要整理</span>
+              <span class="b-actions">
+                <span class="b-more" title="更多"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><circle cx="3.2" cy="8" r="1.3"/><circle cx="8" cy="8" r="1.3"/><circle cx="12.8" cy="8" r="1.3"/></svg></span>
+                <span class="b-switch on" role="switch" aria-checked="true"></span>
+              </span>
+            </span>
+            <span class="b-body"><span class="b-desc">汇总昨晚到今天早上的问题列表，按优先级排序，输出一页会议纪要发到晨会群。</span></span>
+            <span class="b-divider"></span>
+            <span class="b-foot">
+              <span class="b-schedule">
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="6.4" stroke="currentColor" stroke-width="1.2"/><path d="M8 4.8V8l2.2 1.4" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+                <span>每天 09:00 · 明天 09:00（18 小时后）</span>
+              </span>
+              <span class="b-status ok">运行中</span>
+            </span>
+          </button></li>
+
+          <li><button class="b-card">
+            <span class="b-head">
+              <span class="b-name">周报汇总并发送到群里</span>
+              <span class="b-actions">
+                <span class="b-more" title="更多"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><circle cx="3.2" cy="8" r="1.3"/><circle cx="8" cy="8" r="1.3"/><circle cx="12.8" cy="8" r="1.3"/></svg></span>
+                <span class="b-switch on" role="switch" aria-checked="true"></span>
+              </span>
+            </span>
+            <span class="b-body"><span class="b-desc">读取本周所有项目会话，汇总进度、风险与下周计划，生成周报 Markdown 并发送到「项目同步」群。</span></span>
+            <span class="b-divider"></span>
+            <span class="b-foot">
+              <span class="b-schedule">
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="6.4" stroke="currentColor" stroke-width="1.2"/><path d="M8 4.8V8l2.2 1.4" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+                <span>每周五 17:30 · 12月19日（2 天后）</span>
+              </span>
+              <span class="b-status ok">运行中</span>
+            </span>
+          </button></li>
+
+          <li><button class="b-card dim">
+            <span class="b-head">
+              <span class="b-name">竞品动态监控</span>
+              <span class="b-actions">
+                <span class="b-more" title="更多"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><circle cx="3.2" cy="8" r="1.3"/><circle cx="8" cy="8" r="1.3"/><circle cx="12.8" cy="8" r="1.3"/></svg></span>
+                <span class="b-switch" role="switch" aria-checked="false"></span>
+              </span>
+            </span>
+            <span class="b-body"><span class="b-desc">抓取三家竞品官网 changelog 与招聘页，发现更新就汇总差异并提醒。</span></span>
+            <span class="b-divider"></span>
+            <span class="b-foot">
+              <span class="b-schedule">
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="6.4" stroke="currentColor" stroke-width="1.2"/><path d="M8 4.8V8l2.2 1.4" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+                <span>每 6 小时</span>
+              </span>
+              <span class="b-status">已暂停</span>
+            </span>
+          </button></li>
+
+          <li><button class="b-card dim">
+            <span class="b-head">
+              <span class="b-state-ic fail"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="6.6" stroke="currentColor" stroke-width="1.3"/><path d="M8 4.6v4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><circle cx="8" cy="11.2" r=".9" fill="currentColor"/></svg></span>
+              <span class="b-name">双十一活动数据复盘</span>
+              <span class="b-actions">
+                <span class="b-more" title="更多"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><circle cx="3.2" cy="8" r="1.3"/><circle cx="8" cy="8" r="1.3"/><circle cx="12.8" cy="8" r="1.3"/></svg></span>
+                <span class="b-switch" role="switch" aria-checked="false" disabled></span>
+              </span>
+            </span>
+            <span class="b-body"><span class="b-desc">拉取活动期间的销售与流量数据，输出复盘报告。（已结束的一次性任务）</span></span>
+            <span class="b-divider"></span>
+            <span class="b-foot">
+              <span class="b-schedule">
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="6.4" stroke="currentColor" stroke-width="1.2"/><path d="M8 4.8V8l2.2 1.4" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+                <span>一次性 · 11月12日 10:00</span>
+              </span>
+              <span class="b-status">已结束</span>
+            </span>
+          </button></li>
+
+        </ul>
+      </div>
+    </section>
+  </div>
+
+  <div class="legend">
+    <b>B 版实现要点：</b>网格 minmax(360px,1fr) 自适应列数；卡片 154px 定高（描述撑出）；
+    描述行 = fiber 取 record.prompt 两行截断；开关点击直调宿主 remote.schedule.edit（同详情页暂停/恢复接口）；
+    已暂停 / 已结束整卡降灰去阴影，开关置灰；⋯ 菜单悬停才显示。
+  </div>
+</div>
+</body>
+</html>

@@ -11,6 +11,29 @@
 [data-dsh-wb][data-dsh-wb-density="compact"] { --wb-fs-body: 13px; --wb-lh-body: 21px; }
 [data-dsh-wb][data-dsh-wb-density="roomy"] { --wb-fs-body: 15px; --wb-lh-body: 23px; }
 
+html[data-dsh-wb-session-density="compact"][data-dsh-wb] [data-row-key^="session:"] {
+  height: 28px;
+  min-height: 28px;
+  padding: 0 8px;
+  font-size: 12px;
+  line-height: 18px;
+}
+html[data-dsh-wb-session-density="compact"][data-dsh-wb] [data-row-key^="session:"] span {
+  font-size: 12px;
+  line-height: 18px;
+}
+html[data-dsh-wb-session-density="roomy"][data-dsh-wb] [data-row-key^="session:"] {
+  height: 40px;
+  min-height: 40px;
+  padding: 0 8px;
+  font-size: 15px;
+  line-height: 23px;
+}
+html[data-dsh-wb-session-density="roomy"][data-dsh-wb] [data-row-key^="session:"] span {
+  font-size: 15px;
+  line-height: 23px;
+}
+
 /* ============ 1. 对话区正文 ============ */
 [class*="_markdown"] { letter-spacing: 0.1px; }
 
@@ -113,7 +136,19 @@
 }
 
 /* ============ 5. 代码块 ============ */
-[data-dsh-wb] [class*="_markdown"] pre { border-radius: 8px; }
+html[data-dsh-wb-codehl="on"][data-dsh-wb] [class*="_markdown"] pre {
+  border-radius: 8px;
+  background-color: var(--dsw-static-neutral-bluish-50, #f7f7f7);
+}
+html[data-dsh-wb-codehl="on"][data-dsh-wb] [class*="_markdown"] [class*="_block"] {
+  --dsl-code-block-border-radius: 8px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  background-color: var(--dsw-static-neutral-bluish-50, #f7f7f7);
+}
+html[data-dsh-wb-codehl="on"][data-dsh-wb]:has(body[data-ds-dark-theme]) [class*="_markdown"] pre,
+html[data-dsh-wb-codehl="on"][data-dsh-wb]:has(body[data-ds-dark-theme]) [class*="_markdown"] [class*="_block"] {
+  background-color: var(--dsw-static-neutral-bluish-900, #141518);
+}
 
 /* ============ 6. 正文排版 ============ */
 /* WorkBuddy 正文行高 22px（DSH 是 24px），段间距 12px（DSH 16px），
@@ -148,20 +183,20 @@
    全部走宿主自己的 --dsl-code-block-* 变量，不改类名。
    WorkBuddy 的代码块：8px 圆角、标题栏与正文同底色但有一条分隔线、
    标题栏 12px、正文 13px/22px。 */
-[data-dsh-wb] [class*="_block_7gxqk"] {
+html[data-dsh-wb-codehl="on"][data-dsh-wb] [class*="_block_7gxqk"] {
   --dsl-code-block-border-radius: 8px;
   --dsl-code-block-banner-font: 12px/20px var(--dsw-font-family);
 }
-[data-dsh-wb] [class*="_block_7gxqk"] [class*="_banner_7gxqk"] {
+html[data-dsh-wb-codehl="on"][data-dsh-wb] [class*="_block_7gxqk"] [class*="_banner_7gxqk"] {
   padding: 8px 14px;
   border-bottom: 1px solid var(--dsw-alias-border-l2);
   color: var(--dsw-alias-label-secondary);
 }
-[data-dsh-wb] [class*="_block_7gxqk"] [class*="_infostring_7gxqk"] {
+html[data-dsh-wb-codehl="on"][data-dsh-wb] [class*="_block_7gxqk"] [class*="_infostring_7gxqk"] {
   color: var(--dsw-alias-label-secondary);
   font-size: 12px;
 }
-[data-dsh-wb] [class*="_block_7gxqk"] pre {
+html[data-dsh-wb-codehl="on"][data-dsh-wb] [class*="_block_7gxqk"] pre {
   padding: 14px 16px;
   font-size: 13px;
   line-height: 22px;
@@ -343,90 +378,123 @@ html[data-dsh-wb-motion="on"] :is([data-tool][data-state="running"], [data-tool]
   text-underline-offset: 3px;
 }
 
-/* ============ 17. 自动化任务列表 ============
-   照 WorkBuddy 定时任务卡片的观感，但保持 DSH 的单列列表结构（不动布局）。
-   来源：WorkBuddy /renderer/assets/automation-Osg-EzsL.css 的 .atm-task-card
+/* ============ 17. 自动化任务卡片 ============
+   WorkBuddy 定时任务卡片镜像：网格卡片（154px 定高、描述行、头部启用开关、
+   底部左排期右侧下次执行时间）。来源：WorkBuddy 5.13.1 automation-ob_QSg_Y.css 的 .atm-task-card。
+   开关属性见 applyAutomationCardsGate()：关掉恢复宿主单列列表原样。
 
    宿主行结构（dsh-client-ui-schedule，TaskManagerPage_module_css_default）：
      ul.olCj9W_listRows > li > button.olCj9W_row
-       > svg.olCj9W_rowGlyph
-       + span.olCj9W_rowContent
-           > span.olCj9W_rowTitle
-           + span.olCj9W_rowSummary > span.olCj9W_metadata × 1~3
-             顺序（由 TaskManagerPage.jsx 决定）：
-               非 active 任务：  [状态] [频率]              （1~2 段）
-               active 任务：     [频率] [下次运行]           （2 段）
-             即「频率」永远存在且永远不是最后一段之外的东西，
-             最后一段永远是「下次运行」；非 active 时第一段是状态。
+       > svg.olCj9W_rowGlyph + span.olCj9W_rowContent
+           > span.olCj9W_rowTitle + span.olCj9W_rowSummary > span.olCj9W_metadata × 1~3
+   JS 增强（27-automation-cards.js）从 React fiber 的 record/宿主回调补充：
+     .dsh-wb-auto-desc    描述（record.prompt 两行截断，插在标题后）
+     .dsh-wb-auto-switch  启用开关（暂停/恢复走宿主注入回调）
+     .dsh-wb-auto-run     立即执行（仅悬停/聚焦显示，走宿主注入回调）
+   补不齐的行（fiber 读不到 record）保持卡片观感、不定高，等下一轮扫描。 */
 
-   本节的思路：
-     1. 卡片外观（描边 / 16px 圆角 / 20px 内边距）照搬 WorkBuddy。
-     2. WorkBuddy 底部是「🕐 排期 …… 状态」，DSH 的元数据是一串用 · 分隔的 span。
-        用 flex + :last-child 把最后一段（下次运行）推到右边，前面几段（状态/频率）留在左边，
-        视觉上就等价于 WorkBuddy 的 __foot。 */
-
-/* 行与行之间从 2px 缝隙改成 16px，对应 WorkBuddy .atm-task-card-grid 的 gap */
-[data-dsh-wb] .olCj9W_listRows {
+/* 列表从单列改成网格：列宽机制照 WorkBuddy auto-fit minmax(360px,1fr)，
+   常规窗口一行两张，详情面板挤窄或窗口变小时自动塌成一列 */
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .olCj9W_listPane {
+  position: relative;
+  container-type: inline-size;
+}
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .olCj9W_listRows {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
 }
+@container (max-width: 600px) {
+  [data-dsh-wb][data-dsh-wb-automation-cards="on"] .olCj9W_listRows {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .olCj9W_listRows > li {
+  position: relative;
+  min-width: 0;
+}
 
-/* 一行 = 一张卡片：16px 圆角、20px 内边距。
-   高度不强制 154px：WorkBuddy 卡片的 154px 是「名字 + 两行描述(prompt)」撑出来的，
-   而 DSH 的列表行里没有描述字段，照搬定高只会空出一大块。 */
-[data-dsh-wb] .olCj9W_row {
+/* 一行 = 一张卡片：16px 圆角、描边、浅阴影、20px 内边距（WorkBuddy 20/20/16） */
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .olCj9W_row {
   box-sizing: border-box;
+  position: relative;
   border-radius: 16px;
   outline: 1px solid var(--wb-border);
   outline-offset: -1px;
-  padding: 16px 20px;
+  padding: 20px 20px 16px;
   gap: 12px;
-  align-items: flex-start;
-  transition: background-color 0.15s;
+  align-items: stretch;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 3%);
+  transition: background-color 0.15s, outline-color 0.15s, box-shadow 0.15s;
 }
-
-/* 选中态：WorkBuddy 卡片被点开时描边加深，底色不变（宿主用 hover 态底色，这里保留） */
-[data-dsh-wb] .olCj9W_row.olCj9W_selectedRow {
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .olCj9W_row:hover {
   outline-color: var(--dsw-alias-border-l3);
 }
+/* 选中态：描边加深，底色沿用宿主选中 */
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .olCj9W_row.olCj9W_selectedRow {
+  outline-color: var(--dsw-alias-border-l3);
+}
+/* 增强成功（描述/开关补齐）的卡片才定 154px */
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .olCj9W_row.dsh-wb-auto-card {
+  height: 154px;
+}
 
-/* 图标改为 WorkBuddy __foot 里的 14px 时钟观感（宿主是 16×20） */
-[data-dsh-wb] .olCj9W_rowGlyph {
+/* 图标：WorkBuddy __head 的状态图标观感 */
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .olCj9W_rowGlyph {
   width: 16px;
   height: 16px;
-  margin-top: 0;
-  align-self: flex-start;
+  margin-top: 4px;
+  flex: none;
   color: var(--dsw-alias-label-tertiary);
 }
 
-/* 内容区竖向铺满卡片高度：标题在上、元数据贴底 */
-[data-dsh-wb] .olCj9W_rowContent {
+/* 内容区竖向铺满：标题在上、底部条贴底 */
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .olCj9W_rowContent {
   gap: 0;
+  min-height: 0;
 }
 
-/* 标题 16px / 600，与 WorkBuddy 的 .atm-task-card__name 一致 */
-[data-dsh-wb] .olCj9W_rowTitle {
+/* 任务名称加深加粗；右侧为悬停操作与开关预留空间 */
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .olCj9W_row.dsh-wb-auto-card .olCj9W_rowTitle {
+  color: var(--dsw-alias-label-primary);
   font-size: 16px;
-  font-weight: 600;
+  font-weight: 700;
   line-height: 24px;
+  padding-right: 96px;
 }
 
-/* 元数据条 = WorkBuddy 的 __foot：居中于卡片下半区，上下留白，贴底 */
-[data-dsh-wb] .olCj9W_rowSummary {
-  margin-top: 8px;
-  padding-top: 12px;
-  border-top: 1px solid var(--dsw-alias-border-l2);
+/* 描述行 = WorkBuddy __desc：14px 两行截断，固定 44px 撑起卡片高度 */
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .dsh-wb-auto-desc {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  height: 44px;
+  margin-top: 4px;
   font-size: 14px;
   line-height: 22px;
   color: var(--dsw-alias-label-tertiary);
+  overflow-wrap: anywhere;
+}
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .dsh-wb-auto-desc:empty {
+  display: none;
+}
+
+/* 底部条 = WorkBuddy __foot：贴底、分隔线、垂直居中 */
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .olCj9W_rowSummary {
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--dsw-alias-border-l2);
   display: flex;
   align-items: center;
   gap: 8px;
   min-width: 0;
   margin-bottom: 0;
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--dsw-alias-label-tertiary);
 }
-
-/* 把「下次运行」推到右边，等价于 WorkBuddy 的左排期右状态 */
-[data-dsh-wb] .olCj9W_rowSummary .olCj9W_metadata {
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .olCj9W_rowSummary .olCj9W_metadata {
   font-size: 14px;
   line-height: 22px;
   color: inherit;
@@ -435,28 +503,240 @@ html[data-dsh-wb-motion="on"] :is([data-tool][data-state="running"], [data-tool]
   text-overflow: ellipsis;
   min-width: 0;
 }
-[data-dsh-wb] .olCj9W_rowSummary .olCj9W_metadata:last-child {
+/* Keep the absolute next-run stamp, but omit its redundant relative status phrase (e.g. “进行中”). */
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .olCj9W_rowSummary [class*="_nextRunRelative"] {
+  display: none;
+}
+/* Active rows end with next-run details; paused/ended rows end with their cadence. */
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .olCj9W_rowSummary .olCj9W_metadata:last-child {
   margin-left: auto;
   flex: none;
-  max-width: 55%;
+  max-width: 62%;
+  text-align: right;
 }
-/* 段之间的 · 分隔符：flex 布局下宿主用 ::before 加的「 · 」会紧贴，改成小间隔 */
-[data-dsh-wb] .olCj9W_rowSummary .olCj9W_metadata + .olCj9W_metadata:before {
+/* 段之间的 · 分隔符：flex 布局下改成小间隔 */
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .olCj9W_rowSummary .olCj9W_metadata + .olCj9W_metadata::before {
   content: "";
   padding: 0;
 }
-[data-dsh-wb] .olCj9W_rowSummary .olCj9W_metadata + .olCj9W_metadata {
-  position: relative;
+
+/* 启用开关：WorkBuddy __switch 观感（36×20 轨道 + 16px 滑块，与宿主 Switch 同尺寸），
+   点击直调宿主 remote.schedule.edit，与详情页暂停/恢复同一接口 */
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .olCj9W_listRows > li > .dsh-wb-auto-switch {
+  position: absolute;
+  z-index: 2;
+  top: 20px;
+  right: 20px;
+  width: 36px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background-color: var(--dsw-static-neutral-bluish-200);
+  cursor: pointer;
+  transition: background-color 0.15s ease, opacity 0.15s ease;
+}
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .olCj9W_listRows > li > .dsh-wb-auto-switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 18%);
+  transition: transform 0.15s ease;
+}
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .dsh-wb-auto-switch[aria-checked="true"] {
+  background-color: var(--wb-control-on) !important;
+}
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .dsh-wb-auto-switch[aria-checked="true"]::after {
+  transform: translateX(16px);
+}
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .dsh-wb-auto-switch:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .dsh-wb-auto-switch.is-pending {
+  opacity: 0.6;
+  pointer-events: none;
 }
 
-/* 已结束的任务：标题降一级灰（对应 WorkBuddy --paused / --expired 的观感） */
-[data-dsh-wb] .olCj9W_endedRow .olCj9W_rowTitle {
-  color: var(--dsw-alias-label-tertiary);
+/* 立即执行：仅卡片悬停/键盘聚焦时，在启停开关左侧露出播放图标 */
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .olCj9W_listRows > li > .dsh-wb-auto-run {
+  position: absolute;
+  z-index: 2;
+  top: 16px;
+  right: 64px;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  pointer-events: none;
+  cursor: pointer;
+  transition: opacity 0.15s, color 0.15s, background-color 0.15s;
+}
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .olCj9W_listRows > li:hover > .dsh-wb-auto-run,
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .olCj9W_listRows > li:focus-within > .dsh-wb-auto-run {
+  opacity: 1;
+  pointer-events: auto;
+}
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .olCj9W_listRows > li > .dsh-wb-auto-run:hover:not(:disabled) {
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--wb-control-on);
+}
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .olCj9W_listRows > li > .dsh-wb-auto-run.is-pending {
+  opacity: 0.55;
+  cursor: progress;
+}
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .olCj9W_listPane.dsh-wb-auto-bulk-mode .dsh-wb-auto-run {
+  display: none;
+}
+
+/* 暂停 / 已结束：内容降灰但任务名仍保持高对比度 */
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .olCj9W_endedRow.dsh-wb-auto-card {
+  box-shadow: none;
+}
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .olCj9W_endedRow.dsh-wb-auto-card .dsh-wb-auto-desc {
+  color: var(--dsw-alias-label-caption);
 }
 
 /* 列表底部留一点呼吸 */
-[data-dsh-wb] .olCj9W_listPane {
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .olCj9W_listPane {
   padding-bottom: 8px;
+}
+
+/* 批量管理入口：插在新建操作左侧，默认只出现文字按钮 */
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .dsh-wb-auto-manage {
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-md);
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 13px;
+  line-height: 20px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .dsh-wb-auto-manage:hover,
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .dsh-wb-auto-manage.is-active {
+  border-color: var(--wb-control-on);
+  color: var(--wb-control-on);
+}
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .dsh-wb-auto-manage:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+/* 批量选择：checkbox 放在卡片左缘，与行按钮同级，避免嵌套交互控件 */
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .dsh-wb-auto-checkbox {
+  display: none;
+  position: absolute;
+  z-index: 3;
+  top: 20px;
+  left: 18px;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--wb-control-on);
+  cursor: pointer;
+}
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .olCj9W_listPane.dsh-wb-auto-bulk-mode .dsh-wb-auto-checkbox {
+  display: block;
+}
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .olCj9W_listPane.dsh-wb-auto-bulk-mode .olCj9W_row {
+  padding-left: 44px;
+}
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .olCj9W_listPane.dsh-wb-auto-bulk-mode .olCj9W_rowGlyph {
+  display: none;
+}
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .olCj9W_listPane.dsh-wb-auto-bulk-mode .olCj9W_rowTitle {
+  padding-right: 48px;
+}
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .olCj9W_listPane.dsh-wb-auto-bulk-mode {
+  padding-bottom: 68px;
+}
+
+/* 底部批量操作栏：固定在任务列表窗格底部；禁用态明确不可点，启用态红色 */
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .dsh-wb-auto-toolbar {
+  position: absolute;
+  z-index: 5;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  min-height: 60px;
+  padding: 10px 20px;
+  border-top: 1px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-bg-base);
+  box-shadow: 0 -4px 14px rgb(0 0 0 / 4%);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .dsh-wb-auto-toolbar[hidden] {
+  display: none;
+}
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .dsh-wb-auto-select-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--dsw-alias-label-primary);
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .dsh-wb-auto-select-all input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--wb-control-on);
+}
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .dsh-wb-auto-count {
+  margin-right: auto;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 13px;
+  white-space: nowrap;
+}
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .dsh-wb-auto-count b {
+  color: var(--wb-control-on);
+  font-weight: 600;
+}
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .dsh-wb-auto-delete {
+  height: 32px;
+  min-width: 64px;
+  padding: 0 14px;
+  border: 1px solid #c63737;
+  border-radius: var(--dsw-radius-md);
+  background: #c63737;
+  color: #fff;
+  font: inherit;
+  font-size: 13px;
+  line-height: 20px;
+  cursor: pointer;
+}
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .dsh-wb-auto-delete:hover:not(:disabled) {
+  border-color: #a92d2d;
+  background: #a92d2d;
+}
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .dsh-wb-auto-delete:disabled {
+  border-color: var(--dsw-alias-border-l2);
+  background: var(--dsw-static-neutral-bluish-100, #f1f2f2);
+  color: var(--dsw-alias-label-caption);
+  cursor: not-allowed;
+}
+@media (max-width: 680px) {
+  [data-dsh-wb][data-dsh-wb-automation-cards="on"] .dsh-wb-auto-toolbar { padding-inline: 12px; gap: 10px; }
+  [data-dsh-wb][data-dsh-wb-automation-cards="on"] .dsh-wb-auto-count { font-size: 12px; }
 }
 
 /* ============ 18. 表单控件 ============

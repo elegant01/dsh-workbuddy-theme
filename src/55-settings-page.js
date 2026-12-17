@@ -94,11 +94,15 @@
         const [fontStatus, setFontStatus] = React.useState('')
         const [accent, setAccent] = React.useState(accentChoice)
         const [density, setDensity] = React.useState(densityChoice)
+        const [sessionDensity, setSessionDensity] = React.useState(sessionListDensityChoice)
         const [skin, setSkin] = React.useState(skinChoice)
         const [drift, setDriftState] = React.useState(DRIFT.active)
         const [codehl, setCodehl] = React.useState(codehlEnabled)
         const [surface, setSurface] = React.useState(surfaceEnabled)
         const [historyNav, setHistoryNav] = React.useState(historyNavEnabled)
+        const [contextCard, setContextCard] = React.useState(contextCardEnabled)
+        const [modelSwitch, setModelSwitch] = React.useState(modelSwitchEnabled)
+        const [automationCards, setAutomationCards] = React.useState(automationCardsEnabled)
         const [placeholder, setPlaceholderState] = React.useState(placeholderEnabled)
         const [menuEntry, setMenuEntry] = React.useState(menuEntryEnabled)
         const [advanced, setAdvanced] = React.useState(advancedOpen)
@@ -267,6 +271,33 @@
         return h('div', { className: 'dsh-wb-panel' },
           h('div', { className: 'dsh-wb-panel-title' }, 'WorkBuddy 外观'),
           h('div', { className: 'dsh-wb-panel-hint' }, '复刻自 WorkBuddy 的设计令牌：中性灰底 + 薄荷绿交互色，正文 14/22，对话栏 848px。'),
+          h('div', { className: 'dsh-wb-footer dsh-wb-footer--top' },
+            h('div', { className: 'dsh-wb-footer-meta' },
+              h('span', { className: 'dsh-wb-footer-name' }, 'WorkBuddy 主题'),
+              meta !== null && meta.version !== ''
+                ? h('span', { className: 'dsh-wb-footer-version' }, 'v' + meta.version)
+                : null,
+            ),
+            h('div', { className: 'dsh-wb-footer-actions' },
+              h('a', {
+                className: 'dsh-wb-github',
+                href: meta !== null && meta.repo !== '' ? meta.repo : REPO_URL,
+                target: '_blank',
+                rel: 'noreferrer noopener',
+                title: '打开 GitHub 仓库，点个 Star 支持一下',
+              },
+                h('svg', { viewBox: '0 0 16 16', width: 14, height: 14, 'aria-hidden': 'true', style: { fill: 'currentColor' } },
+                  h('path', { d: 'M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.42 7.42 0 0 1 2-.27c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z' }),
+                ),
+                'GitHub',
+                h('span', { className: 'dsh-wb-github-sep', 'aria-hidden': 'true' }, '·'),
+                h('svg', { className: 'dsh-wb-github-star', viewBox: '0 0 24 24', width: 14, height: 14, 'aria-hidden': 'true', style: { fill: 'currentColor' } },
+                  h('path', { d: 'M12 17.27 18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z' }),
+                ),
+                'Star',
+              ),
+            ),
+          ),
           !familiarsPresent && !guideHidden ? h('div', { className: 'dsh-wb-guide', role: 'note' },
             h('div', { className: 'dsh-wb-guide-main' },
               h('div', { className: 'dsh-wb-guide-title' }, '装上「Buddy 陪伴精灵」，功能才齐全'),
@@ -437,8 +468,20 @@
             }),
           }),
           h(Row, {
-            label: '代码高亮',
-            desc: '代码块语法色换成 WorkBuddy/GitHub 浅色系：关键字深蓝、字符串藏青、数字橙棕、注释灰色斜体。',
+            label: '会话列表密度',
+            desc: '只调整侧栏会话行高度、内边距和文字字号，不影响正文密度。',
+            control: h(Segmented, {
+              value: sessionDensity,
+              options: [{ id: 'compact', label: '紧凑' }, { id: 'standard', label: '标准' }, { id: 'roomy', label: '宽松' }],
+              onChange: (id) => {
+                writeSessionListDensity(id)
+                setSessionDensity(id)
+              },
+            }),
+          }),
+          h(Row, {
+            label: '代码块外观',
+            desc: '代码块使用圆角、浅灰底和细边框，并切换 WorkBuddy 深浅色语法色板。',
             control: h(Segmented, {
               value: codehl ? 'on' : 'off',
               options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
@@ -511,6 +554,45 @@
                 const next = id === 'on'
                 writeHistoryNav(next)
                 setHistoryNav(next)
+              },
+            }),
+          }),
+          h(Row, {
+            label: '上下文卡片',
+            desc: '输入区左侧换用 WorkBuddy 风格圆环卡片：常驻显示上下文占用百分比，点击弹出分类明细（系统提示词/工具/对话消息/MCP/技能）；宿主原生圆环隐藏，关掉恢复宿主原样。',
+            control: h(Segmented, {
+              value: contextCard ? 'on' : 'off',
+              options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
+              onChange: (id) => {
+                const next = id === 'on'
+                writeContextCard(next)
+                setContextCard(next)
+              },
+            }),
+          }),
+          h(Row, {
+            label: '模型切换提示',
+            desc: '对话中途换模型时，会话流末尾插一条「模型已从 A 更换为 B」分隔线，并弹出全局提示（降低性能/积分消耗增加的警示）；空会话换模型不提示。关掉后不插线、不弹窗。',
+            control: h(Segmented, {
+              value: modelSwitch ? 'on' : 'off',
+              options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
+              onChange: (id) => {
+                const next = id === 'on'
+                writeModelSwitch(next)
+                setModelSwitch(next)
+              },
+            }),
+          }),
+          h(Row, {
+            label: '自动化任务卡片',
+            desc: '自动化任务改为 WorkBuddy 定时任务的双列卡片：显示任务描述和启用开关；关闭后恢复宿主原样。',
+            control: h(Segmented, {
+              value: automationCards ? 'on' : 'off',
+              options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
+              onChange: (id) => {
+                const next = id === 'on'
+                writeAutomationCards(next)
+                setAutomationCards(next)
               },
             }),
           }),
@@ -706,12 +788,15 @@
                   removeFontFace()
                   setAccent(accentChoice())
                   setDensity(densityChoice())
+                  setSessionDensity(sessionListDensityChoice())
+                  applySessionListDensity()
                   setSkin(skinChoice())
                   setCodehl(codehlEnabled())
                   setMotion(motionEnabled())
                   setIcons(iconsEnabled())
                   setKunGif(kunGifEnabled())
                   setSurface(true)
+                  setAutomationCards(automationCardsEnabled())
                   setBootSplash(bootSplashEnabled())
                   setBootSvg(customBootSvg())
                   setBootSvgOpen(false)
@@ -751,8 +836,8 @@
                     return
                   }
                   const IMPORT_KEYS = [
-                    'enabled', 'bundled-font', 'accent', 'density', 'skin',
-                    'codehl', 'motion', 'icons', 'kun-gif', 'surface', 'history-nav', 'boot-splash', 'boot-svg',
+                    'enabled', 'bundled-font', 'accent', 'density', 'session-density', 'skin',
+                    'codehl', 'motion', 'icons', 'kun-gif', 'surface', 'history-nav', 'automation-cards', 'boot-splash', 'boot-svg',
                   ]
                   let applied = 0
                   try {
@@ -770,6 +855,7 @@
                   // 即时生效：令牌/密度/皮肤走 REAPPLY，其余开关走各自 gate。
                   try { ON_SWITCH.call(isEnabled()) } catch { /* 忽略 */ }
                   try { REAPPLY.call() } catch { /* 忽略 */ }
+                  try { applySessionListDensity() } catch { /* 忽略 */ }
                   try {
                     applyCodehlGate()
                     applySurfaceGate()
@@ -777,6 +863,7 @@
                     applyIconsGate()
                     applyKunGifGate()
                     applyHistoryNavGate()
+                    applyAutomationCardsGate()
                     notifyGate()
                   } catch { /* 单个 gate 失败不影响其余 */ }
                   try {
@@ -787,6 +874,8 @@
                   setBundledFont(bundledFontEnabled())
                   setAccent(accentChoice())
                   setDensity(densityChoice())
+                  setSessionDensity(sessionListDensityChoice())
+                  applySessionListDensity()
                   setSkin(skinChoice())
                   setCodehl(codehlEnabled())
                   setMotion(motionEnabled())
@@ -843,33 +932,6 @@
               h('span', { style: { color: 'var(--dsw-alias-label-primary)' } }, '一'),
               h('span', { style: { color: 'var(--dsw-alias-label-secondary)' } }, '二'),
               h('span', { style: { color: 'var(--dsw-alias-label-tertiary)' } }, '三'),
-            ),
-          ),
-          h('div', { className: 'dsh-wb-footer' },
-            h('div', { className: 'dsh-wb-footer-meta' },
-              h('span', { className: 'dsh-wb-footer-name' }, 'WorkBuddy 主题'),
-              meta !== null && meta.version !== ''
-                ? h('span', { className: 'dsh-wb-footer-version' }, 'v' + meta.version)
-                : null,
-            ),
-            h('div', { className: 'dsh-wb-footer-actions' },
-              h('a', {
-                className: 'dsh-wb-github',
-                href: meta !== null && meta.repo !== '' ? meta.repo : REPO_URL,
-                target: '_blank',
-                rel: 'noreferrer noopener',
-                title: '打开 GitHub 仓库，点个 Star 支持一下',
-              },
-                h('svg', { viewBox: '0 0 16 16', width: 14, height: 14, 'aria-hidden': 'true', style: { fill: 'currentColor' } },
-                  h('path', { d: 'M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.42 7.42 0 0 1 2-.27c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z' }),
-                ),
-                'GitHub',
-                h('span', { className: 'dsh-wb-github-sep', 'aria-hidden': 'true' }, '·'),
-                h('svg', { className: 'dsh-wb-github-star', viewBox: '0 0 24 24', width: 14, height: 14, 'aria-hidden': 'true', style: { fill: 'currentColor' } },
-                  h('path', { d: 'M12 17.27 18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z' }),
-                ),
-                'Star',
-              ),
             ),
           ),
           ),

@@ -375,6 +375,12 @@ html[data-dsh-wb] [data-row-key^="session:"]:has([data-state="warning"]) .dsh-wb
   padding-top: 16px;
   border-top: .5px solid var(--dsw-alias-border-l2);
 }
+.dsh-wb-footer--top {
+  margin: 6px 0 14px;
+  padding: 0 0 14px;
+  border-top: none;
+  border-bottom: .5px solid var(--dsw-alias-border-l2);
+}
 .dsh-wb-footer-meta { display: flex; align-items: center; gap: 8px; min-width: 0; flex-wrap: wrap; }
 .dsh-wb-footer-name { font-size: 13px; line-height: 20px; color: var(--dsw-alias-label-secondary); }
 .dsh-wb-footer-version {
@@ -707,6 +713,13 @@ html[data-dsh-wb-icons="on"] svg[data-icon="dsw-icon-loading-outline-regular"],
 html[data-dsh-wb-icons="on"] svg[data-icon="dsw-icon-loading-outline-medium"] { --dsh-wb-tool-icon: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik0yMiAxMmExIDEgMCAwIDEtMTAgMCAxIDEgMCAwIDAtMTAgMCIvPjxwYXRoIGQ9Ik03IDIwLjdhMSAxIDAgMSAxIDUtOC43IDEgMSAwIDEgMCA1LTguNiIvPjxwYXRoIGQ9Ik03IDMuM2ExIDEgMCAxIDEgNSA4LjYgMSAxIDAgMSAwIDUgOC42Ii8+PGNpcmNsZSBjeD0iMTIiIGN5PSIxMiIgcj0iMTAiLz48L3N2Zz4="); background-color: currentColor; -webkit-mask: var(--dsh-wb-tool-icon) center / contain no-repeat; mask: var(--dsh-wb-tool-icon) center / contain no-repeat; }
 html[data-dsh-wb-icons="on"] svg[data-icon="dsw-icon-loading-outline-regular"] > use,
 html[data-dsh-wb-icons="on"] svg[data-icon="dsw-icon-loading-outline-medium"] > use { display: none; }
+/* 会话列表行首的运行中加载：宿主 StateDot 是纯 CSS 圆环（span[data-state="ongoing"]，
+   无 data-icon，图标映射够不着）。风车 mask 罩在转子上、随宿主 1.5s 旋转动画一起转，
+   轨道与两端呼吸弧片藏掉。只放行会话行（data-row-key="session:"），终端块等其他
+   StateDot 保持原样。 */
+html[data-dsh-wb-icons="on"] [data-row-key^="session:"] span[data-state="ongoing"] > span:first-child,
+html[data-dsh-wb-icons="on"] [data-row-key^="session:"] span[data-state="ongoing"] > span:last-child > span { display: none; }
+html[data-dsh-wb-icons="on"] [data-row-key^="session:"] span[data-state="ongoing"] > span:last-child { background-color: var(--wb-control-on, var(--wb-pets-fallback-control-on)); -webkit-mask: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik0yMiAxMmExIDEgMCAwIDEtMTAgMCAxIDEgMCAwIDAtMTAgMCIvPjxwYXRoIGQ9Ik03IDIwLjdhMSAxIDAgMSAxIDUtOC43IDEgMSAwIDEgMCA1LTguNiIvPjxwYXRoIGQ9Ik03IDMuM2ExIDEgMCAxIDEgNSA4LjYgMSAxIDAgMSAwIDUgOC42Ii8+PGNpcmNsZSBjeD0iMTIiIGN5PSIxMiIgcj0iMTAiLz48L3N2Zz4=") center / contain no-repeat; mask: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik0yMiAxMmExIDEgMCAwIDEtMTAgMCAxIDEgMCAwIDAtMTAgMCIvPjxwYXRoIGQ9Ik03IDIwLjdhMSAxIDAgMSAxIDUtOC43IDEgMSAwIDEgMCA1LTguNiIvPjxwYXRoIGQ9Ik03IDMuM2ExIDEgMCAxIDEgNSA4LjYgMSAxIDAgMSAwIDUgOC42Ii8+PGNpcmNsZSBjeD0iMTIiIGN5PSIxMiIgcj0iMTAiLz48L3N2Zz4=") center / contain no-repeat; }
 html[data-dsh-wb-icons="on"] svg[data-icon="dsw-icon-download-outline-regular"],
 html[data-dsh-wb-icons="on"] svg[data-icon="dsw-icon-download-outline-medium"] { --dsh-wb-tool-icon: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik0xMiAxNVYzIi8+PHBhdGggZD0iTTIxIDE1djRhMiAyIDAgMCAxLTIgMkg1YTIgMiAwIDAgMS0yLTJ2LTQiLz48cGF0aCBkPSJtNyAxMCA1IDUgNS01Ii8+PC9zdmc+"); background-color: currentColor; -webkit-mask: var(--dsh-wb-tool-icon) center / contain no-repeat; mask: var(--dsh-wb-tool-icon) center / contain no-repeat; }
 html[data-dsh-wb-icons="on"] svg[data-icon="dsw-icon-download-outline-regular"] > use,
@@ -1442,6 +1455,236 @@ html[data-dsh-wb-kun-gif="on"] [data-streaming] > div > *:last-child::after {
   background: var(--wb-kun-gif) center / contain no-repeat;
   margin-left: 3px;
   vertical-align: -4px;
+}
+
+/* ---------------- 35. 上下文卡片（WorkBuddy 风） ---------------- */
+/* 宿主原生 ContextMeter 硬编码不占槽，开关打开时用 CSS 藏掉：
+   锚点 = dock 里的 span 容器里有 _trigger 类且内含 circle._fill（哈希类名随宿主版本变，用后缀匹配）。 */
+html[data-dsh-wb-context-card="on"] [data-composer-dock] > span[class$="_root"]:has([class$="_trigger"] circle[class$="_fill"]) {
+  display: none;
+}
+
+.dsh-wb-ctxcard-trigger {
+  height: 32px;
+  padding: 0 8px;
+  border-radius: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  flex-shrink: 0;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color .2s;
+  outline: none;
+}
+.dsh-wb-ctxcard-trigger:hover {
+  background: var(--dsw-alias-bg-hover, rgba(128,128,128,.08));
+}
+.dsh-wb-ctxcard-trigger.is-open {
+  background: var(--dsw-alias-bg-active, rgba(128,128,128,.12));
+}
+.dsh-wb-ctxcard-trigger:focus-visible {
+  box-shadow: 0 0 0 2px var(--dsw-alias-focus-ring, rgba(0,194,154,.45));
+}
+.dsh-wb-ctxcard-track {
+  fill: none;
+  stroke: rgba(128, 128, 128, .2);
+}
+.dsh-wb-ctxcard-progress {
+  fill: none;
+  stroke: var(--wb-control-on, #9ca3af);
+  transition: stroke-dasharray .3s;
+}
+.dsh-wb-ctxcard-reading {
+  font-size: 12px;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+  color: var(--dsw-alias-label-tertiary, #9ca3af);
+}
+
+.dsh-wb-ctxcard-pop {
+  position: fixed;
+  z-index: 9999;
+  width: 280px;
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--dsw-specific-menu, var(--dsw-alias-bg-layer-1, #fff));
+  border: 1px solid var(--dsw-alias-line, rgba(128,128,128,.16));
+  box-shadow: var(--dsw-elevation-prominent, 0 8px 28px rgba(0,0,0,.14));
+  font-size: 12px;
+  color: var(--dsw-alias-label-primary, #333);
+}
+.dsh-wb-ctxcard-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.dsh-wb-ctxcard-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary, #333);
+}
+.dsh-wb-ctxcard-close {
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: 6px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  color: var(--dsw-alias-label-tertiary, #9ca3af);
+  cursor: pointer;
+  transition: background-color .2s;
+}
+.dsh-wb-ctxcard-close:hover {
+  background: var(--dsw-alias-bg-hover, rgba(128,128,128,.08));
+  color: var(--dsw-alias-label-primary, #333);
+}
+.dsh-wb-ctxcard-stats {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.dsh-wb-ctxcard-pc {
+  font-size: 20px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--dsw-alias-label-primary, #333);
+}
+.dsh-wb-ctxcard-used {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  line-height: 20px;
+  color: var(--dsw-alias-label-tertiary, #9ca3af);
+}
+.dsh-wb-ctxcard-used > span:last-child {
+  font-variant-numeric: tabular-nums;
+}
+.dsh-wb-ctxcard-bartrack {
+  height: 8px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: rgba(128,128,128,.12);
+  margin-bottom: 12px;
+}
+.dsh-wb-ctxcard-barfill {
+  height: 100%;
+  display: flex;
+  border-radius: 4px;
+  overflow: hidden;
+  transition: width .3s;
+}
+.dsh-wb-ctxcard-barfill .seg-sp { background: var(--wb-control-on, #00c29a); }
+.dsh-wb-ctxcard-barfill .seg-tools { background: #e7b86d; }
+.dsh-wb-ctxcard-barfill .seg-conv { background: #835cff; }
+.dsh-wb-ctxcard-barfill .seg-rest { background: rgba(128,128,128,.25); }
+.dsh-wb-ctxcard-legend {
+  display: flex;
+  flex-direction: column;
+}
+.dsh-wb-ctxcard-lrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 0;
+  font-variant-numeric: tabular-nums;
+}
+.dsh-wb-ctxcard-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.dsh-wb-ctxcard-dot.seg-sp { background: var(--wb-control-on, #00c29a); }
+.dsh-wb-ctxcard-dot.seg-tools { background: #e7b86d; }
+.dsh-wb-ctxcard-dot.seg-conv { background: #835cff; }
+.dsh-wb-ctxcard-ico {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+  display: inline-flex;
+  color: var(--dsw-alias-label-tertiary, #9ca3af);
+}
+.dsh-wb-ctxcard-lname {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--dsw-alias-label-secondary, #666);
+}
+.dsh-wb-ctxcard-lval {
+  color: var(--dsw-alias-label-tertiary, #9ca3af);
+  flex-shrink: 0;
+}
+
+/* ============ 36. 模型切换提示 ============
+   分隔线插在 [data-chat-flow] 末尾；toast 挂 body 顶部居中。
+   文字色对齐 WorkBuddy 的 cb-text-tertiary（亮 #a0a0a0 / 暗 #ffffff73）。
+   都套门控属性：开关关掉时已有分隔线也一并隐藏。 */
+html[data-dsh-wb-model-switch="on"] .dsh-wb-model-switch {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 16px 24px calc(var(--dsh-composer-height, 152px) + 16px);
+  font-size: 12px;
+  line-height: 20px;
+  color: #a0a0a0;
+  user-select: none;
+}
+html[data-dsh-wb-model-switch="on"] body[data-ds-dark-theme] .dsh-wb-model-switch {
+  color: rgba(255, 255, 255, .45);
+}
+html[data-dsh-wb-model-switch="on"] .dsh-wb-model-switch::before,
+html[data-dsh-wb-model-switch="on"] .dsh-wb-model-switch::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--dsw-alias-line, rgba(128,128,128,.16));
+}
+html[data-dsh-wb-model-switch="off"] .dsh-wb-model-switch {
+  display: none;
+}
+.dsh-wb-model-switch-toast {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(420px, calc(100vw - 48px));
+  padding: 10px 14px;
+  border-radius: 12px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-primary, #333);
+  background: var(--dsw-specific-menu, var(--dsw-alias-bg-layer-1, #fff));
+  border: 1px solid var(--dsw-alias-line, rgba(128,128,128,.16));
+  box-shadow: var(--dsw-elevation-prominent, 0 8px 28px rgba(0,0,0,.14));
+  animation: dsh-wb-model-switch-toast-in .2s ease-out;
+  transition: opacity .3s, transform .3s;
+}
+.dsh-wb-model-switch-toast.is-hide {
+  opacity: 0;
+  transform: translateX(-50%) translateY(-6px);
+}
+.dsh-wb-model-switch-toast-ico {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: #d97706;
+}
+@keyframes dsh-wb-model-switch-toast-in {
+  from { opacity: 0; transform: translateX(-50%) translateY(-6px); }
+  to { opacity: 1; transform: translateX(-50%) translateY(0); }
 }
 
 `

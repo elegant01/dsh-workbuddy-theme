@@ -3,7 +3,34 @@
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 本插件只做视觉，不以破坏性方式改变结构，因此主版本号的变化只代表「选择器策略或视觉规范的整体换代」。
 
-## 2.4.4 — 2026-12-16
+## 2.5.0 — 2026-12-17
+
+新增「洞察」pill：会话输入框底部一粒胶囊，实时显示上下文占用、
+MCP 服务器与 Skills 概况；点开弹窗看明细。
+
+### 新增
+
+- **洞察 pill（`conversation.composer.dock` 槽位，order 2）**：
+  按在官方上下文用量胶囊旁边，聚合四路数据——
+  - **上下文占用**：官方 `contextPressure` 投影的 `projectedTokens /
+    contextWindow` 百分比；
+  - **工具定义体积**：官方 `contextBreakdown` 的 `toolsTokens`；
+  - **MCP 服务器**：`mcpManager.watch` 实时流，显示「已连接数/总数」，
+    弹窗里逐台列出状态（已连接 N 工具 / 等待凭据 / 授权被拒 / 重连中
+    / 失败，含 lastError 摘要）；
+  - **Skills**：`skills.list({ sessionId })`，显示可调用数量，弹窗里
+    逐个列出名称（modelInvocable 标注）。
+  弹窗经 `useDocumentPortal` 挂 document 层（fixed 右下角，320px），
+  Escape 可关；只在弹窗打开时拉数据，关闭即 abort + dispose。
+  上部附四段式上下文构成条（系统/工具/消息/剩余），全部颜色走
+  `--dsw-alias-*` 别名令牌，明暗主题自动跟随。
+- 新文件 `src/56-insight-pill.js`（组件）、`04-css-widget.js` 尾部
+  「27. Composer dock 洞察 pill」样式段、`01-header.js` 声明
+  `HOST_CTX`、`60-register-surfaces.js` 注册槽位。
+- 冒烟测试 `scripts/tmp-smoke-insight.mjs`：mock 模块加载器/React/
+  remote（MCP 流 + skills.list），6 项断言覆盖注册、渲染、Portal
+  缺席降级与空数据路径。
+
 
 两处图标对齐 WorkBuddy：会话运行中的 loading 换成风车，排队条「插话
 发送」换成尖朝上三角。
@@ -58,6 +85,78 @@
     `.343s cubic-bezier(.45,0,.3,1)`（WorkBuddy 5.13.1 原值），落定后
     行内过渡切 `.18s` standard；收起期间列表冻结在展开位置，收完再回到
     紧凑位置，不再来回滚。
+
+
+新增会话列表密度三档切换与代码块外观开关；洞察 pill 撤除、上下文卡片
+恢复；跟随系统的自动明暗经真机验证整套令牌随系统切换。
+
+### 新增
+
+- **会话列表密度三档**（紧凑 / 标准 / 宽松，默认标准）：设置页新增
+  「会话列表密度」行，只调整侧栏会话行——紧凑 28px、宽松 40px
+  （宿主 `.sessionRow` 写死 32px），同步改内边距与字号行距
+  （12/18、15/23），不影响正文密度。锚点是
+  `[data-row-key^="session:"]`（挂在 dsh-client-ui-workspace 的
+  `.sessionRow` 上），不是侧栏 PanelRow。独立开关
+  `dsh-workbuddy-theme:session-density` + html
+  `data-dsh-wb-session-density` 属性门控，标准档不写键、移除属性，
+  重置 / 导入配置一并还原。
+- **代码块外观**（默认开，沿用原「代码高亮」开关，设置行改名
+  「代码块外观」）：代码块圆角 8px、细边框
+  `var(--dsw-alias-border-l2)`、浅灰底
+  `var(--dsw-static-neutral-bluish-50)`，暗色换
+  `neutral-bluish-900`；纯 CSS，并入 `codehl` 门控
+  （`html[data-dsh-wb-codehl="on"]`），暗色走
+  `:has(body[data-ds-dark-theme])` 分支。
+- **模型切换提示**（默认开，`src/62-model-switch.js`）：会话中途换模型
+  时插入一条 DOM 分隔线（色取 WorkBuddy cb-text-tertiary），并弹自绘
+  全局 toast（宿主 notify 只有按会话的口子，没有全局口）；分隔线不持久、
+  同会话只留一条；插入前量贴底距离直写 `scrollTop` 跟随，不用
+  `scrollIntoView`（会拽动外层容器）。
+
+### 变更
+
+- **洞察 pill 撤除，上下文卡片恢复**：`conversation.composer.dock`
+  槽位改回上下文卡片（`src/57-context-card.js`），洞察 pill
+  （`src/56-insight-pill.js`）删除；根因链是 inject 未声明 remote →
+  render 抛错 → abdication 终身剔除。
+- **跟随系统自动明暗 + WorkBuddy 深色微调**：非新代码——全部令牌自
+  `overrideTokens()` 起就带 light/dark 双值（124 对，含 ACCENTS 三档
+  与字体），宿主切暗色自动换 WorkBuddy 深色色板。本次真机验证：
+  系统切暗色后正文 `#141414`、侧栏 `#141518`（WorkBuddy 深色值，非宿主
+  默认 `#1b1b1c`），恢复浅色后像素回到基线 `#f7f7f7` / `#ffffff`。
+
+自动化任务列表重排成 WorkBuddy 定时任务卡片，并补卡片级快捷操作与
+批量管理。
+
+### 新增
+
+- **自动化任务卡片**（默认开，`src/27-automation-cards.js` + 结构层
+  CSS 第 17 节；独立开关 `dsh-workbuddy-theme:automation-cards` +
+  `data-dsh-wb-automation-cards` 属性门控，设置页新增「自动化任务卡片」
+  行，关掉恢复宿主单列列表原样；导入配置白名单同步收录）
+  - **网格卡片**：列表改两列网格（容器查询，列表被详情面板挤窄时自动
+    塌回单列），卡片 154px 定高、16px 圆角、描边浅阴影，观感镜像
+    WorkBuddy 5.13.1 的 `.atm-task-card`。
+  - **描述行与排版**：任务 prompt 两行截断显示在标题下（WorkBuddy
+    `__desc` 位）；任务名称加深加粗；底部条左排期、右下角放下次执行的
+    绝对时间，不再用文字重复表达「运行中」（启停状态由开关表达）。
+  - **启停开关**：卡片右上角 36×20 开关（宿主 Switch 同尺寸，开启态
+    跟随交互色令牌 `--wb-control-on`）；暂停/结束任务整卡降灰去阴影。
+  - **悬停「立即执行」**：鼠标悬停或键盘聚焦卡片时，开关左侧浮出
+    28px 播放图标钮，点击立即排队执行一次。
+  - **实现手法**：描述 / 开关 / 立即执行按钮都由
+    `27-automation-cards.js` 从行元素沿 `__reactFiber$` 读取宿主
+    `ScheduleCatalogEntry`（id / status / updatedAt / prompt）注入；
+    启停、立即执行与删除**复用任务页 fiber 上的宿主注入回调**
+    （`hostActions.edit/run` 与 `onDelete`），授权、结果提示与目录刷新
+    全部走宿主正式路径；宿主重渲染后由 MutationObserver + 2s 慢轮询
+    补回注入节点。
+- **批量管理**：页头「新建」左侧新增「批量管理」入口，进入后卡片左侧
+  出现复选框（点击卡片本体只切换勾选、不打开详情），列表底部固定操作栏
+  ——全选（作用于当前筛选/搜索后的可见任务）、「已选中 N 项」与删除
+  按钮；未选中时删除禁用，选中后变红，删除前弹确认框，逐项走宿主删除
+  回调并汇总报告成功/失败数；「完成管理」退出并清空选择。
 
 ## 2.4.2 — 2026-12-14
 

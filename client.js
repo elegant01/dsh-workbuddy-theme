@@ -31,6 +31,17 @@ window.__ModuleLoader__.load({
       console.info('[dsh-workbuddy-theme] require("react") 失败，设置页入口跳过：', error)
     }
 
+    /** 宿主 apply(ctx) 存下的上下文：槽位组件从这里取 ctx.remote 等服务。 */
+    let HOST_CTX = null
+
+    /** 宿主 ctx 上的 remote 服务：未注入或宿主缺该服务时读属性会被 cordis 代理
+     *  直接抛「cannot get property "remote" without inject」，这里统一软着陆。 */
+    function hostRemote() {
+      try {
+        return HOST_CTX !== null && HOST_CTX !== undefined && HOST_CTX.remote ? HOST_CTX.remote : null
+      } catch { return null }
+    }
+
     /** 覆盖层来源标识（同名再调用即整层替换并置顶）。 */
     const SOURCE = 'dsh-workbuddy-theme'
     const STYLE_ID = 'dsh-workbuddy-theme-css'
@@ -858,6 +869,29 @@ window.__ModuleLoader__.load({
 [data-dsh-wb][data-dsh-wb-density="compact"] { --wb-fs-body: 13px; --wb-lh-body: 21px; }
 [data-dsh-wb][data-dsh-wb-density="roomy"] { --wb-fs-body: 15px; --wb-lh-body: 23px; }
 
+html[data-dsh-wb-session-density="compact"][data-dsh-wb] [data-row-key^="session:"] {
+  height: 28px;
+  min-height: 28px;
+  padding: 0 8px;
+  font-size: 12px;
+  line-height: 18px;
+}
+html[data-dsh-wb-session-density="compact"][data-dsh-wb] [data-row-key^="session:"] span {
+  font-size: 12px;
+  line-height: 18px;
+}
+html[data-dsh-wb-session-density="roomy"][data-dsh-wb] [data-row-key^="session:"] {
+  height: 40px;
+  min-height: 40px;
+  padding: 0 8px;
+  font-size: 15px;
+  line-height: 23px;
+}
+html[data-dsh-wb-session-density="roomy"][data-dsh-wb] [data-row-key^="session:"] span {
+  font-size: 15px;
+  line-height: 23px;
+}
+
 /* ============ 1. 对话区正文 ============ */
 [class*="_markdown"] { letter-spacing: 0.1px; }
 
@@ -960,7 +994,19 @@ window.__ModuleLoader__.load({
 }
 
 /* ============ 5. 代码块 ============ */
-[data-dsh-wb] [class*="_markdown"] pre { border-radius: 8px; }
+html[data-dsh-wb-codehl="on"][data-dsh-wb] [class*="_markdown"] pre {
+  border-radius: 8px;
+  background-color: var(--dsw-static-neutral-bluish-50, #f7f7f7);
+}
+html[data-dsh-wb-codehl="on"][data-dsh-wb] [class*="_markdown"] [class*="_block"] {
+  --dsl-code-block-border-radius: 8px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  background-color: var(--dsw-static-neutral-bluish-50, #f7f7f7);
+}
+html[data-dsh-wb-codehl="on"][data-dsh-wb]:has(body[data-ds-dark-theme]) [class*="_markdown"] pre,
+html[data-dsh-wb-codehl="on"][data-dsh-wb]:has(body[data-ds-dark-theme]) [class*="_markdown"] [class*="_block"] {
+  background-color: var(--dsw-static-neutral-bluish-900, #141518);
+}
 
 /* ============ 6. 正文排版 ============ */
 /* WorkBuddy 正文行高 22px（DSH 是 24px），段间距 12px（DSH 16px），
@@ -995,20 +1041,20 @@ window.__ModuleLoader__.load({
    全部走宿主自己的 --dsl-code-block-* 变量，不改类名。
    WorkBuddy 的代码块：8px 圆角、标题栏与正文同底色但有一条分隔线、
    标题栏 12px、正文 13px/22px。 */
-[data-dsh-wb] [class*="_block_7gxqk"] {
+html[data-dsh-wb-codehl="on"][data-dsh-wb] [class*="_block_7gxqk"] {
   --dsl-code-block-border-radius: 8px;
   --dsl-code-block-banner-font: 12px/20px var(--dsw-font-family);
 }
-[data-dsh-wb] [class*="_block_7gxqk"] [class*="_banner_7gxqk"] {
+html[data-dsh-wb-codehl="on"][data-dsh-wb] [class*="_block_7gxqk"] [class*="_banner_7gxqk"] {
   padding: 8px 14px;
   border-bottom: 1px solid var(--dsw-alias-border-l2);
   color: var(--dsw-alias-label-secondary);
 }
-[data-dsh-wb] [class*="_block_7gxqk"] [class*="_infostring_7gxqk"] {
+html[data-dsh-wb-codehl="on"][data-dsh-wb] [class*="_block_7gxqk"] [class*="_infostring_7gxqk"] {
   color: var(--dsw-alias-label-secondary);
   font-size: 12px;
 }
-[data-dsh-wb] [class*="_block_7gxqk"] pre {
+html[data-dsh-wb-codehl="on"][data-dsh-wb] [class*="_block_7gxqk"] pre {
   padding: 14px 16px;
   font-size: 13px;
   line-height: 22px;
@@ -1190,90 +1236,123 @@ html[data-dsh-wb-motion="on"] :is([data-tool][data-state="running"], [data-tool]
   text-underline-offset: 3px;
 }
 
-/* ============ 17. 自动化任务列表 ============
-   照 WorkBuddy 定时任务卡片的观感，但保持 DSH 的单列列表结构（不动布局）。
-   来源：WorkBuddy /renderer/assets/automation-Osg-EzsL.css 的 .atm-task-card
+/* ============ 17. 自动化任务卡片 ============
+   WorkBuddy 定时任务卡片镜像：网格卡片（154px 定高、描述行、头部启用开关、
+   底部左排期右侧下次执行时间）。来源：WorkBuddy 5.13.1 automation-ob_QSg_Y.css 的 .atm-task-card。
+   开关属性见 applyAutomationCardsGate()：关掉恢复宿主单列列表原样。
 
    宿主行结构（dsh-client-ui-schedule，TaskManagerPage_module_css_default）：
      ul.olCj9W_listRows > li > button.olCj9W_row
-       > svg.olCj9W_rowGlyph
-       + span.olCj9W_rowContent
-           > span.olCj9W_rowTitle
-           + span.olCj9W_rowSummary > span.olCj9W_metadata × 1~3
-             顺序（由 TaskManagerPage.jsx 决定）：
-               非 active 任务：  [状态] [频率]              （1~2 段）
-               active 任务：     [频率] [下次运行]           （2 段）
-             即「频率」永远存在且永远不是最后一段之外的东西，
-             最后一段永远是「下次运行」；非 active 时第一段是状态。
+       > svg.olCj9W_rowGlyph + span.olCj9W_rowContent
+           > span.olCj9W_rowTitle + span.olCj9W_rowSummary > span.olCj9W_metadata × 1~3
+   JS 增强（27-automation-cards.js）从 React fiber 的 record/宿主回调补充：
+     .dsh-wb-auto-desc    描述（record.prompt 两行截断，插在标题后）
+     .dsh-wb-auto-switch  启用开关（暂停/恢复走宿主注入回调）
+     .dsh-wb-auto-run     立即执行（仅悬停/聚焦显示，走宿主注入回调）
+   补不齐的行（fiber 读不到 record）保持卡片观感、不定高，等下一轮扫描。 */
 
-   本节的思路：
-     1. 卡片外观（描边 / 16px 圆角 / 20px 内边距）照搬 WorkBuddy。
-     2. WorkBuddy 底部是「🕐 排期 …… 状态」，DSH 的元数据是一串用 · 分隔的 span。
-        用 flex + :last-child 把最后一段（下次运行）推到右边，前面几段（状态/频率）留在左边，
-        视觉上就等价于 WorkBuddy 的 __foot。 */
-
-/* 行与行之间从 2px 缝隙改成 16px，对应 WorkBuddy .atm-task-card-grid 的 gap */
-[data-dsh-wb] .olCj9W_listRows {
+/* 列表从单列改成网格：列宽机制照 WorkBuddy auto-fit minmax(360px,1fr)，
+   常规窗口一行两张，详情面板挤窄或窗口变小时自动塌成一列 */
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .olCj9W_listPane {
+  position: relative;
+  container-type: inline-size;
+}
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .olCj9W_listRows {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
 }
+@container (max-width: 600px) {
+  [data-dsh-wb][data-dsh-wb-automation-cards="on"] .olCj9W_listRows {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .olCj9W_listRows > li {
+  position: relative;
+  min-width: 0;
+}
 
-/* 一行 = 一张卡片：16px 圆角、20px 内边距。
-   高度不强制 154px：WorkBuddy 卡片的 154px 是「名字 + 两行描述(prompt)」撑出来的，
-   而 DSH 的列表行里没有描述字段，照搬定高只会空出一大块。 */
-[data-dsh-wb] .olCj9W_row {
+/* 一行 = 一张卡片：16px 圆角、描边、浅阴影、20px 内边距（WorkBuddy 20/20/16） */
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .olCj9W_row {
   box-sizing: border-box;
+  position: relative;
   border-radius: 16px;
   outline: 1px solid var(--wb-border);
   outline-offset: -1px;
-  padding: 16px 20px;
+  padding: 20px 20px 16px;
   gap: 12px;
-  align-items: flex-start;
-  transition: background-color 0.15s;
+  align-items: stretch;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 3%);
+  transition: background-color 0.15s, outline-color 0.15s, box-shadow 0.15s;
 }
-
-/* 选中态：WorkBuddy 卡片被点开时描边加深，底色不变（宿主用 hover 态底色，这里保留） */
-[data-dsh-wb] .olCj9W_row.olCj9W_selectedRow {
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .olCj9W_row:hover {
   outline-color: var(--dsw-alias-border-l3);
 }
+/* 选中态：描边加深，底色沿用宿主选中 */
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .olCj9W_row.olCj9W_selectedRow {
+  outline-color: var(--dsw-alias-border-l3);
+}
+/* 增强成功（描述/开关补齐）的卡片才定 154px */
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .olCj9W_row.dsh-wb-auto-card {
+  height: 154px;
+}
 
-/* 图标改为 WorkBuddy __foot 里的 14px 时钟观感（宿主是 16×20） */
-[data-dsh-wb] .olCj9W_rowGlyph {
+/* 图标：WorkBuddy __head 的状态图标观感 */
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .olCj9W_rowGlyph {
   width: 16px;
   height: 16px;
-  margin-top: 0;
-  align-self: flex-start;
+  margin-top: 4px;
+  flex: none;
   color: var(--dsw-alias-label-tertiary);
 }
 
-/* 内容区竖向铺满卡片高度：标题在上、元数据贴底 */
-[data-dsh-wb] .olCj9W_rowContent {
+/* 内容区竖向铺满：标题在上、底部条贴底 */
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .olCj9W_rowContent {
   gap: 0;
+  min-height: 0;
 }
 
-/* 标题 16px / 600，与 WorkBuddy 的 .atm-task-card__name 一致 */
-[data-dsh-wb] .olCj9W_rowTitle {
+/* 任务名称加深加粗；右侧为悬停操作与开关预留空间 */
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .olCj9W_row.dsh-wb-auto-card .olCj9W_rowTitle {
+  color: var(--dsw-alias-label-primary);
   font-size: 16px;
-  font-weight: 600;
+  font-weight: 700;
   line-height: 24px;
+  padding-right: 96px;
 }
 
-/* 元数据条 = WorkBuddy 的 __foot：居中于卡片下半区，上下留白，贴底 */
-[data-dsh-wb] .olCj9W_rowSummary {
-  margin-top: 8px;
-  padding-top: 12px;
-  border-top: 1px solid var(--dsw-alias-border-l2);
+/* 描述行 = WorkBuddy __desc：14px 两行截断，固定 44px 撑起卡片高度 */
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .dsh-wb-auto-desc {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  height: 44px;
+  margin-top: 4px;
   font-size: 14px;
   line-height: 22px;
   color: var(--dsw-alias-label-tertiary);
+  overflow-wrap: anywhere;
+}
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .dsh-wb-auto-desc:empty {
+  display: none;
+}
+
+/* 底部条 = WorkBuddy __foot：贴底、分隔线、垂直居中 */
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .olCj9W_rowSummary {
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--dsw-alias-border-l2);
   display: flex;
   align-items: center;
   gap: 8px;
   min-width: 0;
   margin-bottom: 0;
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--dsw-alias-label-tertiary);
 }
-
-/* 把「下次运行」推到右边，等价于 WorkBuddy 的左排期右状态 */
-[data-dsh-wb] .olCj9W_rowSummary .olCj9W_metadata {
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .olCj9W_rowSummary .olCj9W_metadata {
   font-size: 14px;
   line-height: 22px;
   color: inherit;
@@ -1282,28 +1361,240 @@ html[data-dsh-wb-motion="on"] :is([data-tool][data-state="running"], [data-tool]
   text-overflow: ellipsis;
   min-width: 0;
 }
-[data-dsh-wb] .olCj9W_rowSummary .olCj9W_metadata:last-child {
+/* Keep the absolute next-run stamp, but omit its redundant relative status phrase (e.g. “进行中”). */
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .olCj9W_rowSummary [class*="_nextRunRelative"] {
+  display: none;
+}
+/* Active rows end with next-run details; paused/ended rows end with their cadence. */
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .olCj9W_rowSummary .olCj9W_metadata:last-child {
   margin-left: auto;
   flex: none;
-  max-width: 55%;
+  max-width: 62%;
+  text-align: right;
 }
-/* 段之间的 · 分隔符：flex 布局下宿主用 ::before 加的「 · 」会紧贴，改成小间隔 */
-[data-dsh-wb] .olCj9W_rowSummary .olCj9W_metadata + .olCj9W_metadata:before {
+/* 段之间的 · 分隔符：flex 布局下改成小间隔 */
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .olCj9W_rowSummary .olCj9W_metadata + .olCj9W_metadata::before {
   content: "";
   padding: 0;
 }
-[data-dsh-wb] .olCj9W_rowSummary .olCj9W_metadata + .olCj9W_metadata {
-  position: relative;
+
+/* 启用开关：WorkBuddy __switch 观感（36×20 轨道 + 16px 滑块，与宿主 Switch 同尺寸），
+   点击直调宿主 remote.schedule.edit，与详情页暂停/恢复同一接口 */
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .olCj9W_listRows > li > .dsh-wb-auto-switch {
+  position: absolute;
+  z-index: 2;
+  top: 20px;
+  right: 20px;
+  width: 36px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background-color: var(--dsw-static-neutral-bluish-200);
+  cursor: pointer;
+  transition: background-color 0.15s ease, opacity 0.15s ease;
+}
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .olCj9W_listRows > li > .dsh-wb-auto-switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 18%);
+  transition: transform 0.15s ease;
+}
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .dsh-wb-auto-switch[aria-checked="true"] {
+  background-color: var(--wb-control-on) !important;
+}
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .dsh-wb-auto-switch[aria-checked="true"]::after {
+  transform: translateX(16px);
+}
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .dsh-wb-auto-switch:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .dsh-wb-auto-switch.is-pending {
+  opacity: 0.6;
+  pointer-events: none;
 }
 
-/* 已结束的任务：标题降一级灰（对应 WorkBuddy --paused / --expired 的观感） */
-[data-dsh-wb] .olCj9W_endedRow .olCj9W_rowTitle {
-  color: var(--dsw-alias-label-tertiary);
+/* 立即执行：仅卡片悬停/键盘聚焦时，在启停开关左侧露出播放图标 */
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .olCj9W_listRows > li > .dsh-wb-auto-run {
+  position: absolute;
+  z-index: 2;
+  top: 16px;
+  right: 64px;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  pointer-events: none;
+  cursor: pointer;
+  transition: opacity 0.15s, color 0.15s, background-color 0.15s;
+}
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .olCj9W_listRows > li:hover > .dsh-wb-auto-run,
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .olCj9W_listRows > li:focus-within > .dsh-wb-auto-run {
+  opacity: 1;
+  pointer-events: auto;
+}
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .olCj9W_listRows > li > .dsh-wb-auto-run:hover:not(:disabled) {
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--wb-control-on);
+}
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .olCj9W_listRows > li > .dsh-wb-auto-run.is-pending {
+  opacity: 0.55;
+  cursor: progress;
+}
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .olCj9W_listPane.dsh-wb-auto-bulk-mode .dsh-wb-auto-run {
+  display: none;
+}
+
+/* 暂停 / 已结束：内容降灰但任务名仍保持高对比度 */
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .olCj9W_endedRow.dsh-wb-auto-card {
+  box-shadow: none;
+}
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .olCj9W_endedRow.dsh-wb-auto-card .dsh-wb-auto-desc {
+  color: var(--dsw-alias-label-caption);
 }
 
 /* 列表底部留一点呼吸 */
-[data-dsh-wb] .olCj9W_listPane {
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .olCj9W_listPane {
   padding-bottom: 8px;
+}
+
+/* 批量管理入口：插在新建操作左侧，默认只出现文字按钮 */
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .dsh-wb-auto-manage {
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-md);
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 13px;
+  line-height: 20px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .dsh-wb-auto-manage:hover,
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .dsh-wb-auto-manage.is-active {
+  border-color: var(--wb-control-on);
+  color: var(--wb-control-on);
+}
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .dsh-wb-auto-manage:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+/* 批量选择：checkbox 放在卡片左缘，与行按钮同级，避免嵌套交互控件 */
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .dsh-wb-auto-checkbox {
+  display: none;
+  position: absolute;
+  z-index: 3;
+  top: 20px;
+  left: 18px;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--wb-control-on);
+  cursor: pointer;
+}
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .olCj9W_listPane.dsh-wb-auto-bulk-mode .dsh-wb-auto-checkbox {
+  display: block;
+}
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .olCj9W_listPane.dsh-wb-auto-bulk-mode .olCj9W_row {
+  padding-left: 44px;
+}
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .olCj9W_listPane.dsh-wb-auto-bulk-mode .olCj9W_rowGlyph {
+  display: none;
+}
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .olCj9W_listPane.dsh-wb-auto-bulk-mode .olCj9W_rowTitle {
+  padding-right: 48px;
+}
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .olCj9W_listPane.dsh-wb-auto-bulk-mode {
+  padding-bottom: 68px;
+}
+
+/* 底部批量操作栏：固定在任务列表窗格底部；禁用态明确不可点，启用态红色 */
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .dsh-wb-auto-toolbar {
+  position: absolute;
+  z-index: 5;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  min-height: 60px;
+  padding: 10px 20px;
+  border-top: 1px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-bg-base);
+  box-shadow: 0 -4px 14px rgb(0 0 0 / 4%);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .dsh-wb-auto-toolbar[hidden] {
+  display: none;
+}
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .dsh-wb-auto-select-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--dsw-alias-label-primary);
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .dsh-wb-auto-select-all input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--wb-control-on);
+}
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .dsh-wb-auto-count {
+  margin-right: auto;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 13px;
+  white-space: nowrap;
+}
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .dsh-wb-auto-count b {
+  color: var(--wb-control-on);
+  font-weight: 600;
+}
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .dsh-wb-auto-delete {
+  height: 32px;
+  min-width: 64px;
+  padding: 0 14px;
+  border: 1px solid #c63737;
+  border-radius: var(--dsw-radius-md);
+  background: #c63737;
+  color: #fff;
+  font: inherit;
+  font-size: 13px;
+  line-height: 20px;
+  cursor: pointer;
+}
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .dsh-wb-auto-delete:hover:not(:disabled) {
+  border-color: #a92d2d;
+  background: #a92d2d;
+}
+[data-dsh-wb][data-dsh-wb-automation-cards="on"] .dsh-wb-auto-delete:disabled {
+  border-color: var(--dsw-alias-border-l2);
+  background: var(--dsw-static-neutral-bluish-100, #f1f2f2);
+  color: var(--dsw-alias-label-caption);
+  cursor: not-allowed;
+}
+@media (max-width: 680px) {
+  [data-dsh-wb][data-dsh-wb-automation-cards="on"] .dsh-wb-auto-toolbar { padding-inline: 12px; gap: 10px; }
+  [data-dsh-wb][data-dsh-wb-automation-cards="on"] .dsh-wb-auto-count { font-size: 12px; }
 }
 
 /* ============ 18. 表单控件 ============
@@ -2271,6 +2562,12 @@ html[data-dsh-wb] [data-row-key^="session:"]:has([data-state="warning"]) .dsh-wb
   padding-top: 16px;
   border-top: .5px solid var(--dsw-alias-border-l2);
 }
+.dsh-wb-footer--top {
+  margin: 6px 0 14px;
+  padding: 0 0 14px;
+  border-top: none;
+  border-bottom: .5px solid var(--dsw-alias-border-l2);
+}
 .dsh-wb-footer-meta { display: flex; align-items: center; gap: 8px; min-width: 0; flex-wrap: wrap; }
 .dsh-wb-footer-name { font-size: 13px; line-height: 20px; color: var(--dsw-alias-label-secondary); }
 .dsh-wb-footer-version {
@@ -2603,6 +2900,13 @@ html[data-dsh-wb-icons="on"] svg[data-icon="dsw-icon-loading-outline-regular"],
 html[data-dsh-wb-icons="on"] svg[data-icon="dsw-icon-loading-outline-medium"] { --dsh-wb-tool-icon: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik0yMiAxMmExIDEgMCAwIDEtMTAgMCAxIDEgMCAwIDAtMTAgMCIvPjxwYXRoIGQ9Ik03IDIwLjdhMSAxIDAgMSAxIDUtOC43IDEgMSAwIDEgMCA1LTguNiIvPjxwYXRoIGQ9Ik03IDMuM2ExIDEgMCAxIDEgNSA4LjYgMSAxIDAgMSAwIDUgOC42Ii8+PGNpcmNsZSBjeD0iMTIiIGN5PSIxMiIgcj0iMTAiLz48L3N2Zz4="); background-color: currentColor; -webkit-mask: var(--dsh-wb-tool-icon) center / contain no-repeat; mask: var(--dsh-wb-tool-icon) center / contain no-repeat; }
 html[data-dsh-wb-icons="on"] svg[data-icon="dsw-icon-loading-outline-regular"] > use,
 html[data-dsh-wb-icons="on"] svg[data-icon="dsw-icon-loading-outline-medium"] > use { display: none; }
+/* 会话列表行首的运行中加载：宿主 StateDot 是纯 CSS 圆环（span[data-state="ongoing"]，
+   无 data-icon，图标映射够不着）。风车 mask 罩在转子上、随宿主 1.5s 旋转动画一起转，
+   轨道与两端呼吸弧片藏掉。只放行会话行（data-row-key="session:"），终端块等其他
+   StateDot 保持原样。 */
+html[data-dsh-wb-icons="on"] [data-row-key^="session:"] span[data-state="ongoing"] > span:first-child,
+html[data-dsh-wb-icons="on"] [data-row-key^="session:"] span[data-state="ongoing"] > span:last-child > span { display: none; }
+html[data-dsh-wb-icons="on"] [data-row-key^="session:"] span[data-state="ongoing"] > span:last-child { background-color: var(--wb-control-on, var(--wb-pets-fallback-control-on)); -webkit-mask: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik0yMiAxMmExIDEgMCAwIDEtMTAgMCAxIDEgMCAwIDAtMTAgMCIvPjxwYXRoIGQ9Ik03IDIwLjdhMSAxIDAgMSAxIDUtOC43IDEgMSAwIDEgMCA1LTguNiIvPjxwYXRoIGQ9Ik03IDMuM2ExIDEgMCAxIDEgNSA4LjYgMSAxIDAgMSAwIDUgOC42Ii8+PGNpcmNsZSBjeD0iMTIiIGN5PSIxMiIgcj0iMTAiLz48L3N2Zz4=") center / contain no-repeat; mask: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik0yMiAxMmExIDEgMCAwIDEtMTAgMCAxIDEgMCAwIDAtMTAgMCIvPjxwYXRoIGQ9Ik03IDIwLjdhMSAxIDAgMSAxIDUtOC43IDEgMSAwIDEgMCA1LTguNiIvPjxwYXRoIGQ9Ik03IDMuM2ExIDEgMCAxIDEgNSA4LjYgMSAxIDAgMSAwIDUgOC42Ii8+PGNpcmNsZSBjeD0iMTIiIGN5PSIxMiIgcj0iMTAiLz48L3N2Zz4=") center / contain no-repeat; }
 html[data-dsh-wb-icons="on"] svg[data-icon="dsw-icon-download-outline-regular"],
 html[data-dsh-wb-icons="on"] svg[data-icon="dsw-icon-download-outline-medium"] { --dsh-wb-tool-icon: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik0xMiAxNVYzIi8+PHBhdGggZD0iTTIxIDE1djRhMiAyIDAgMCAxLTIgMkg1YTIgMiAwIDAgMS0yLTJ2LTQiLz48cGF0aCBkPSJtNyAxMCA1IDUgNS01Ii8+PC9zdmc+"); background-color: currentColor; -webkit-mask: var(--dsh-wb-tool-icon) center / contain no-repeat; mask: var(--dsh-wb-tool-icon) center / contain no-repeat; }
 html[data-dsh-wb-icons="on"] svg[data-icon="dsw-icon-download-outline-regular"] > use,
@@ -3340,6 +3644,236 @@ html[data-dsh-wb-kun-gif="on"] [data-streaming] > div > *:last-child::after {
   vertical-align: -4px;
 }
 
+/* ---------------- 35. 上下文卡片（WorkBuddy 风） ---------------- */
+/* 宿主原生 ContextMeter 硬编码不占槽，开关打开时用 CSS 藏掉：
+   锚点 = dock 里的 span 容器里有 _trigger 类且内含 circle._fill（哈希类名随宿主版本变，用后缀匹配）。 */
+html[data-dsh-wb-context-card="on"] [data-composer-dock] > span[class$="_root"]:has([class$="_trigger"] circle[class$="_fill"]) {
+  display: none;
+}
+
+.dsh-wb-ctxcard-trigger {
+  height: 32px;
+  padding: 0 8px;
+  border-radius: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  flex-shrink: 0;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color .2s;
+  outline: none;
+}
+.dsh-wb-ctxcard-trigger:hover {
+  background: var(--dsw-alias-bg-hover, rgba(128,128,128,.08));
+}
+.dsh-wb-ctxcard-trigger.is-open {
+  background: var(--dsw-alias-bg-active, rgba(128,128,128,.12));
+}
+.dsh-wb-ctxcard-trigger:focus-visible {
+  box-shadow: 0 0 0 2px var(--dsw-alias-focus-ring, rgba(0,194,154,.45));
+}
+.dsh-wb-ctxcard-track {
+  fill: none;
+  stroke: rgba(128, 128, 128, .2);
+}
+.dsh-wb-ctxcard-progress {
+  fill: none;
+  stroke: var(--wb-control-on, #9ca3af);
+  transition: stroke-dasharray .3s;
+}
+.dsh-wb-ctxcard-reading {
+  font-size: 12px;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+  color: var(--dsw-alias-label-tertiary, #9ca3af);
+}
+
+.dsh-wb-ctxcard-pop {
+  position: fixed;
+  z-index: 9999;
+  width: 280px;
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--dsw-specific-menu, var(--dsw-alias-bg-layer-1, #fff));
+  border: 1px solid var(--dsw-alias-line, rgba(128,128,128,.16));
+  box-shadow: var(--dsw-elevation-prominent, 0 8px 28px rgba(0,0,0,.14));
+  font-size: 12px;
+  color: var(--dsw-alias-label-primary, #333);
+}
+.dsh-wb-ctxcard-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.dsh-wb-ctxcard-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary, #333);
+}
+.dsh-wb-ctxcard-close {
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: 6px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  color: var(--dsw-alias-label-tertiary, #9ca3af);
+  cursor: pointer;
+  transition: background-color .2s;
+}
+.dsh-wb-ctxcard-close:hover {
+  background: var(--dsw-alias-bg-hover, rgba(128,128,128,.08));
+  color: var(--dsw-alias-label-primary, #333);
+}
+.dsh-wb-ctxcard-stats {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.dsh-wb-ctxcard-pc {
+  font-size: 20px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--dsw-alias-label-primary, #333);
+}
+.dsh-wb-ctxcard-used {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  line-height: 20px;
+  color: var(--dsw-alias-label-tertiary, #9ca3af);
+}
+.dsh-wb-ctxcard-used > span:last-child {
+  font-variant-numeric: tabular-nums;
+}
+.dsh-wb-ctxcard-bartrack {
+  height: 8px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: rgba(128,128,128,.12);
+  margin-bottom: 12px;
+}
+.dsh-wb-ctxcard-barfill {
+  height: 100%;
+  display: flex;
+  border-radius: 4px;
+  overflow: hidden;
+  transition: width .3s;
+}
+.dsh-wb-ctxcard-barfill .seg-sp { background: var(--wb-control-on, #00c29a); }
+.dsh-wb-ctxcard-barfill .seg-tools { background: #e7b86d; }
+.dsh-wb-ctxcard-barfill .seg-conv { background: #835cff; }
+.dsh-wb-ctxcard-barfill .seg-rest { background: rgba(128,128,128,.25); }
+.dsh-wb-ctxcard-legend {
+  display: flex;
+  flex-direction: column;
+}
+.dsh-wb-ctxcard-lrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 0;
+  font-variant-numeric: tabular-nums;
+}
+.dsh-wb-ctxcard-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.dsh-wb-ctxcard-dot.seg-sp { background: var(--wb-control-on, #00c29a); }
+.dsh-wb-ctxcard-dot.seg-tools { background: #e7b86d; }
+.dsh-wb-ctxcard-dot.seg-conv { background: #835cff; }
+.dsh-wb-ctxcard-ico {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+  display: inline-flex;
+  color: var(--dsw-alias-label-tertiary, #9ca3af);
+}
+.dsh-wb-ctxcard-lname {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--dsw-alias-label-secondary, #666);
+}
+.dsh-wb-ctxcard-lval {
+  color: var(--dsw-alias-label-tertiary, #9ca3af);
+  flex-shrink: 0;
+}
+
+/* ============ 36. 模型切换提示 ============
+   分隔线插在 [data-chat-flow] 末尾；toast 挂 body 顶部居中。
+   文字色对齐 WorkBuddy 的 cb-text-tertiary（亮 #a0a0a0 / 暗 #ffffff73）。
+   都套门控属性：开关关掉时已有分隔线也一并隐藏。 */
+html[data-dsh-wb-model-switch="on"] .dsh-wb-model-switch {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 16px 24px calc(var(--dsh-composer-height, 152px) + 16px);
+  font-size: 12px;
+  line-height: 20px;
+  color: #a0a0a0;
+  user-select: none;
+}
+html[data-dsh-wb-model-switch="on"] body[data-ds-dark-theme] .dsh-wb-model-switch {
+  color: rgba(255, 255, 255, .45);
+}
+html[data-dsh-wb-model-switch="on"] .dsh-wb-model-switch::before,
+html[data-dsh-wb-model-switch="on"] .dsh-wb-model-switch::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--dsw-alias-line, rgba(128,128,128,.16));
+}
+html[data-dsh-wb-model-switch="off"] .dsh-wb-model-switch {
+  display: none;
+}
+.dsh-wb-model-switch-toast {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(420px, calc(100vw - 48px));
+  padding: 10px 14px;
+  border-radius: 12px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-primary, #333);
+  background: var(--dsw-specific-menu, var(--dsw-alias-bg-layer-1, #fff));
+  border: 1px solid var(--dsw-alias-line, rgba(128,128,128,.16));
+  box-shadow: var(--dsw-elevation-prominent, 0 8px 28px rgba(0,0,0,.14));
+  animation: dsh-wb-model-switch-toast-in .2s ease-out;
+  transition: opacity .3s, transform .3s;
+}
+.dsh-wb-model-switch-toast.is-hide {
+  opacity: 0;
+  transform: translateX(-50%) translateY(-6px);
+}
+.dsh-wb-model-switch-toast-ico {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: #d97706;
+}
+@keyframes dsh-wb-model-switch-toast-in {
+  from { opacity: 0; transform: translateX(-50%) translateY(-6px); }
+  to { opacity: 1; transform: translateX(-50%) translateY(0); }
+}
+
 `
 
     function installWidgetStyle() {
@@ -3579,6 +4113,394 @@ html[data-dsh-wb-kun-gif="on"] [data-streaming] > div > *:last-child::after {
         })
       }
     }
+    /* ---------------- 自动化任务卡片（WorkBuddy 定时任务风） ----------------
+     * 从宿主行的 React fiber 读取 ScheduleCatalogEntry，补充描述、启停、立即执行与批量管理控件。
+     * 启停和删除复用任务页 fiber 上的宿主注入回调，保留其授权、结果提示与目录刷新。 */
+    function installAutomationCards() {
+      const ROW_SELECTOR = 'button.olCj9W_row'
+      const PAGE_SELECTOR = 'section[data-testid="task-manager-page"]'
+      const selectedIds = new Set()
+      let observer = null
+      let scanTimer = null
+      let pollTimer = null
+      let disposed = false
+      let bulkMode = false
+      let deleting = false
+      let pageRoot = null
+      let listPane = null
+      let toolbar = null
+      let manageButton = null
+      let allCheckbox = null
+      let countLabel = null
+      let deleteButton = null
+
+      function gateOn() {
+        return isEnabled() && automationCardsEnabled()
+      }
+
+      function readRecord(el) {
+        let fiber = null
+        for (const key of Object.getOwnPropertyNames(el)) {
+          if (key.startsWith('__reactFiber$')) { fiber = el[key]; break }
+        }
+        let node = fiber
+        for (let depth = 0; node !== null && depth < 16; depth += 1) {
+          const props = node.memoizedProps
+          const record = props !== null && typeof props === 'object' ? props.record : null
+          if (record !== null && typeof record === 'object'
+            && typeof record.id === 'string' && typeof record.status === 'string') return record
+          node = node.return
+        }
+        return null
+      }
+
+      function readTaskActions(el) {
+        let fiber = null
+        for (const key of Object.getOwnPropertyNames(el)) {
+          if (key.startsWith('__reactFiber$')) { fiber = el[key]; break }
+        }
+        let node = fiber
+        for (let depth = 0; node !== null && depth < 20; depth += 1) {
+          const props = node.memoizedProps
+          if (props !== null && typeof props === 'object'
+            && props.hostActions !== null && typeof props.hostActions === 'object'
+            && typeof props.hostActions.edit === 'function'
+            && typeof props.onDelete === 'function') return props
+          node = node.return
+        }
+        return null
+      }
+
+      function ensureRowCheckbox(row, record) {
+        const listItem = row.parentElement
+        let checkbox = listItem.querySelector(':scope > .dsh-wb-auto-checkbox')
+        if (checkbox === null) {
+          checkbox = document.createElement('input')
+          checkbox.type = 'checkbox'
+          checkbox.className = 'dsh-wb-auto-checkbox'
+          checkbox.addEventListener('click', event => event.stopPropagation())
+          checkbox.addEventListener('change', () => {
+            const current = readRecord(row)
+            if (current === null) return
+            if (checkbox.checked) selectedIds.add(current.id)
+            else selectedIds.delete(current.id)
+            syncToolbar()
+          })
+          listItem.appendChild(checkbox)
+        }
+        checkbox.setAttribute('aria-label', '选择任务：' + (record.name || record.prompt || record.id))
+        checkbox.checked = selectedIds.has(record.id)
+      }
+
+      function enhance(row) {
+        const record = readRecord(row)
+        if (record === null) return
+        const title = row.querySelector('.olCj9W_rowTitle')
+        const summary = row.querySelector('.olCj9W_rowSummary')
+        if (title === null || summary === null) return
+
+        row.classList.add('dsh-wb-auto-card')
+        let desc = row.querySelector('.dsh-wb-auto-desc')
+        if (desc === null) {
+          desc = document.createElement('span')
+          desc.className = 'dsh-wb-auto-desc'
+          title.insertAdjacentElement('afterend', desc)
+        }
+        const prompt = typeof record.prompt === 'string' ? record.prompt.trim() : ''
+        if (desc.textContent !== prompt) desc.textContent = prompt
+
+        const listItem = row.parentElement
+        let sw = listItem.querySelector(':scope > .dsh-wb-auto-switch')
+        if (sw === null) {
+          sw = document.createElement('button')
+          sw.type = 'button'
+          sw.className = 'dsh-wb-auto-switch'
+          sw.setAttribute('role', 'switch')
+          sw.addEventListener('click', event => {
+            event.preventDefault()
+            event.stopPropagation()
+            onToggle(sw, row)
+          })
+          listItem.appendChild(sw)
+        }
+        const active = record.status === 'active'
+        if (!sw.classList.contains('is-pending')) {
+          sw.setAttribute('aria-checked', active ? 'true' : 'false')
+          sw.setAttribute('aria-label', active ? '暂停任务' : '启用任务')
+          sw.disabled = record.status === 'ended'
+        }
+
+        let runButton = listItem.querySelector(':scope > .dsh-wb-auto-run')
+        if (runButton === null) {
+          runButton = document.createElement('button')
+          runButton.type = 'button'
+          runButton.className = 'dsh-wb-auto-run'
+          runButton.setAttribute('aria-label', '立即执行')
+          runButton.title = '立即执行'
+          runButton.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5.5v13l10-6.5-10-6.5Z"/></svg>'
+          runButton.addEventListener('click', event => {
+            event.preventDefault()
+            event.stopPropagation()
+            onRun(runButton, row)
+          })
+          listItem.appendChild(runButton)
+        }
+        ensureRowCheckbox(row, record)
+      }
+
+      async function onToggle(sw, row) {
+        if (sw.disabled || sw.classList.contains('is-pending')) return
+        const record = readRecord(row)
+        if (record === null) return
+        const actions = readTaskActions(row)
+        if (actions === null) {
+          showModelSwitchToast('任务开关不可用：宿主任务操作尚未就绪。')
+          return
+        }
+        const next = record.status !== 'active'
+        sw.classList.add('is-pending')
+        sw.setAttribute('aria-checked', next ? 'true' : 'false')
+        sw.setAttribute('aria-label', next ? '暂停任务' : '启用任务')
+        try {
+          const result = await actions.hostActions.edit({
+            id: record.id,
+            action: 'update',
+            patch: { active: next },
+            expectedUpdatedAt: record.updatedAt ?? null,
+          })
+          if (result !== 'saved') {
+            sw.setAttribute('aria-checked', next ? 'false' : 'true')
+            sw.setAttribute('aria-label', next ? '启用任务' : '暂停任务')
+            showModelSwitchToast(result?.failed === 'host.conflict'
+              ? '任务刚在其他地方改过，状态已刷新，请再试一次。'
+              : '任务状态切换失败，请稍后重试。')
+          }
+        } catch {
+          sw.setAttribute('aria-checked', next ? 'false' : 'true')
+          sw.setAttribute('aria-label', next ? '启用任务' : '暂停任务')
+          showModelSwitchToast('任务状态切换失败，请稍后重试。')
+        }
+        sw.classList.remove('is-pending')
+        setTimeout(scan, 800)
+      }
+
+      async function onRun(button, row) {
+        if (button.disabled || button.classList.contains('is-pending')) return
+        const record = readRecord(row)
+        const actions = readTaskActions(row)
+        if (record === null || actions === null) {
+          showModelSwitchToast('立即执行不可用：宿主任务操作尚未就绪。')
+          return
+        }
+        button.classList.add('is-pending')
+        button.disabled = true
+        try {
+          const result = await actions.hostActions.run(record.id)
+          if (result !== 'queued') {
+            showModelSwitchToast(result?.failed === 'host.executionPending'
+              ? '该任务已有执行正在进行。'
+              : '任务未能立即执行，请稍后重试。')
+          }
+        } catch {
+          showModelSwitchToast('任务未能立即执行，请稍后重试。')
+        }
+        button.classList.remove('is-pending')
+        button.disabled = false
+      }
+
+      function ensureToolbar() {
+        const root = document.querySelector(PAGE_SELECTOR)
+        if (root === null) return false
+        if (pageRoot !== root) {
+          pageRoot = root
+          listPane = root.querySelector('.olCj9W_listPane')
+        }
+        if (listPane === null) return false
+        const heading = root.querySelector('h1')?.parentElement
+        const actions = heading?.querySelector(':scope > div')
+        if (actions !== null && actions !== undefined) {
+          manageButton = actions.querySelector('.dsh-wb-auto-manage')
+          if (manageButton === null) {
+            manageButton = document.createElement('button')
+            manageButton.type = 'button'
+            manageButton.className = 'dsh-wb-auto-manage'
+            manageButton.addEventListener('click', toggleBulkMode)
+            actions.insertBefore(manageButton, actions.firstChild)
+          }
+          manageButton.textContent = bulkMode ? '完成管理' : '批量管理'
+          manageButton.classList.toggle('is-active', bulkMode)
+          manageButton.disabled = deleting
+        }
+        toolbar = listPane.querySelector(':scope > .dsh-wb-auto-toolbar')
+        if (toolbar === null) {
+          toolbar = document.createElement('div')
+          toolbar.className = 'dsh-wb-auto-toolbar'
+          toolbar.innerHTML = '<label class="dsh-wb-auto-select-all"><input type="checkbox"><span>全选</span></label><span class="dsh-wb-auto-count">已选中 <b>0</b> 项</span><button type="button" class="dsh-wb-auto-delete" disabled>删除</button>'
+          toolbar.querySelector('input').addEventListener('change', onSelectAll)
+          toolbar.querySelector('button').addEventListener('click', deleteSelected)
+          listPane.appendChild(toolbar)
+        }
+        allCheckbox = toolbar.querySelector('input')
+        countLabel = toolbar.querySelector('.dsh-wb-auto-count b')
+        deleteButton = toolbar.querySelector('button')
+        listPane.classList.toggle('dsh-wb-auto-bulk-mode', bulkMode)
+        toolbar.hidden = !bulkMode
+        return true
+      }
+
+      function visibleRecords() {
+        const records = new Map()
+        for (const row of document.querySelectorAll(ROW_SELECTOR)) {
+          if (pageRoot === null || !pageRoot.contains(row)) continue
+          const record = readRecord(row)
+          if (record !== null) records.set(record.id, record)
+        }
+        return records
+      }
+
+      function syncToolbar() {
+        if (toolbar === null || allCheckbox === null || countLabel === null || deleteButton === null) return
+        const visible = visibleRecords()
+        for (const id of selectedIds) if (!visible.has(id)) selectedIds.delete(id)
+        const n = selectedIds.size
+        countLabel.textContent = String(n)
+        deleteButton.disabled = n === 0 || deleting
+        allCheckbox.disabled = visible.size === 0 || deleting
+        allCheckbox.checked = visible.size > 0 && n === visible.size
+        allCheckbox.indeterminate = n > 0 && n < visible.size
+        for (const row of document.querySelectorAll(ROW_SELECTOR)) {
+          if (pageRoot === null || !pageRoot.contains(row)) continue
+          const record = readRecord(row)
+          const checkbox = row.parentElement.querySelector(':scope > .dsh-wb-auto-checkbox')
+          if (record !== null && checkbox !== null) checkbox.checked = selectedIds.has(record.id)
+        }
+      }
+
+      function onSelectAll() {
+        if (allCheckbox === null || deleting) return
+        const visible = visibleRecords()
+        if (allCheckbox.checked) for (const id of visible.keys()) selectedIds.add(id)
+        else for (const id of visible.keys()) selectedIds.delete(id)
+        syncToolbar()
+      }
+
+      function toggleBulkMode() {
+        if (deleting) return
+        bulkMode = !bulkMode
+        selectedIds.clear()
+        if (listPane !== null) listPane.classList.toggle('dsh-wb-auto-bulk-mode', bulkMode)
+        if (toolbar !== null) toolbar.hidden = !bulkMode
+        if (manageButton !== null) manageButton.textContent = bulkMode ? '完成管理' : '批量管理'
+        syncToolbar()
+      }
+
+      function onRowClick(event) {
+        if (!bulkMode || deleting || !(event.target instanceof Element)) return
+        const row = event.target.closest(ROW_SELECTOR)
+        if (row === null || pageRoot === null || !pageRoot.contains(row)) return
+        event.preventDefault()
+        event.stopPropagation()
+        const record = readRecord(row)
+        if (record === null) return
+        if (selectedIds.has(record.id)) selectedIds.delete(record.id)
+        else selectedIds.add(record.id)
+        syncToolbar()
+      }
+
+      async function deleteSelected() {
+        if (deleting || selectedIds.size === 0) return
+        const ids = Array.from(selectedIds)
+        if (!window.confirm('确定删除选中的 ' + ids.length + ' 项自动化任务？此操作不可撤销。')) return
+        const firstRow = pageRoot?.querySelector(ROW_SELECTOR)
+        const actions = firstRow !== null && firstRow !== undefined ? readTaskActions(firstRow) : null
+        if (actions === null) {
+          showModelSwitchToast('批量删除不可用：宿主任务操作尚未就绪。')
+          return
+        }
+        deleting = true
+        if (deleteButton !== null) deleteButton.disabled = true
+        if (manageButton !== null) manageButton.disabled = true
+        let deleted = 0
+        const failed = []
+        for (const id of ids) {
+          try {
+            const result = await actions.onDelete(id)
+            if (result === 'deleted') { deleted += 1; selectedIds.delete(id) }
+            else failed.push(id)
+          } catch { failed.push(id) }
+        }
+        deleting = false
+        if (manageButton !== null) manageButton.disabled = false
+        syncToolbar()
+        showModelSwitchToast(failed.length === 0
+          ? '已删除 ' + deleted + ' 项自动化任务。'
+          : '已删除 ' + deleted + ' 项，' + failed.length + ' 项删除失败。')
+        setTimeout(scan, 800)
+      }
+
+      function unenhanceAll() {
+        const root = pageRoot ?? document
+        for (const row of root.querySelectorAll(ROW_SELECTOR)) {
+          row.classList.remove('dsh-wb-auto-card')
+          row.querySelectorAll('.dsh-wb-auto-desc').forEach(node => node.remove())
+          row.parentElement.querySelector(':scope > .dsh-wb-auto-switch')?.remove()
+          row.parentElement.querySelector(':scope > .dsh-wb-auto-run')?.remove()
+          row.parentElement.querySelector(':scope > .dsh-wb-auto-checkbox')?.remove()
+        }
+        listPane?.classList.remove('dsh-wb-auto-bulk-mode')
+        manageButton?.remove()
+        toolbar?.remove()
+        selectedIds.clear()
+        pageRoot = null
+        listPane = null
+        toolbar = null
+        manageButton = null
+        allCheckbox = null
+        countLabel = null
+        deleteButton = null
+        bulkMode = false
+      }
+
+      function scan() {
+        if (disposed) return
+        if (!gateOn()) return
+        ensureToolbar()
+        for (const row of document.querySelectorAll(ROW_SELECTOR)) {
+          if (pageRoot !== null && pageRoot.contains(row)) enhance(row)
+        }
+        syncToolbar()
+      }
+
+      function scheduleScan() {
+        if (scanTimer !== null) return
+        scanTimer = requestAnimationFrame(() => {
+          scanTimer = null
+          scan()
+        })
+      }
+
+      function onGateChange() {
+        if (gateOn()) scan()
+        else unenhanceAll()
+      }
+
+      document.addEventListener('click', onRowClick, true)
+      observer = new MutationObserver(() => { if (gateOn()) scheduleScan() })
+      observer.observe(document.body, { subtree: true, childList: true })
+      pollTimer = setInterval(() => { if (gateOn()) scan() }, 2000)
+      gateListeners.add(onGateChange)
+      scan()
+
+      return () => {
+        disposed = true
+        document.removeEventListener('click', onRowClick, true)
+        if (observer !== null) { observer.disconnect(); observer = null }
+        if (scanTimer !== null) { cancelAnimationFrame(scanTimer); scanTimer = null }
+        if (pollTimer !== null) { clearInterval(pollTimer); pollTimer = null }
+        gateListeners.delete(onGateChange)
+        unenhanceAll()
+      }
+    }
     function installTerminalCopyHooks() {
       const timers = new WeakMap()
       const onClick = (event) => {
@@ -3711,11 +4633,15 @@ html[data-dsh-wb-kun-gif="on"] [data-streaming] > div > *:last-child::after {
         const [fontStatus, setFontStatus] = React.useState('')
         const [accent, setAccent] = React.useState(accentChoice)
         const [density, setDensity] = React.useState(densityChoice)
+        const [sessionDensity, setSessionDensity] = React.useState(sessionListDensityChoice)
         const [skin, setSkin] = React.useState(skinChoice)
         const [drift, setDriftState] = React.useState(DRIFT.active)
         const [codehl, setCodehl] = React.useState(codehlEnabled)
         const [surface, setSurface] = React.useState(surfaceEnabled)
         const [historyNav, setHistoryNav] = React.useState(historyNavEnabled)
+        const [contextCard, setContextCard] = React.useState(contextCardEnabled)
+        const [modelSwitch, setModelSwitch] = React.useState(modelSwitchEnabled)
+        const [automationCards, setAutomationCards] = React.useState(automationCardsEnabled)
         const [placeholder, setPlaceholderState] = React.useState(placeholderEnabled)
         const [menuEntry, setMenuEntry] = React.useState(menuEntryEnabled)
         const [advanced, setAdvanced] = React.useState(advancedOpen)
@@ -3884,6 +4810,33 @@ html[data-dsh-wb-kun-gif="on"] [data-streaming] > div > *:last-child::after {
         return h('div', { className: 'dsh-wb-panel' },
           h('div', { className: 'dsh-wb-panel-title' }, 'WorkBuddy 外观'),
           h('div', { className: 'dsh-wb-panel-hint' }, '复刻自 WorkBuddy 的设计令牌：中性灰底 + 薄荷绿交互色，正文 14/22，对话栏 848px。'),
+          h('div', { className: 'dsh-wb-footer dsh-wb-footer--top' },
+            h('div', { className: 'dsh-wb-footer-meta' },
+              h('span', { className: 'dsh-wb-footer-name' }, 'WorkBuddy 主题'),
+              meta !== null && meta.version !== ''
+                ? h('span', { className: 'dsh-wb-footer-version' }, 'v' + meta.version)
+                : null,
+            ),
+            h('div', { className: 'dsh-wb-footer-actions' },
+              h('a', {
+                className: 'dsh-wb-github',
+                href: meta !== null && meta.repo !== '' ? meta.repo : REPO_URL,
+                target: '_blank',
+                rel: 'noreferrer noopener',
+                title: '打开 GitHub 仓库，点个 Star 支持一下',
+              },
+                h('svg', { viewBox: '0 0 16 16', width: 14, height: 14, 'aria-hidden': 'true', style: { fill: 'currentColor' } },
+                  h('path', { d: 'M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.42 7.42 0 0 1 2-.27c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z' }),
+                ),
+                'GitHub',
+                h('span', { className: 'dsh-wb-github-sep', 'aria-hidden': 'true' }, '·'),
+                h('svg', { className: 'dsh-wb-github-star', viewBox: '0 0 24 24', width: 14, height: 14, 'aria-hidden': 'true', style: { fill: 'currentColor' } },
+                  h('path', { d: 'M12 17.27 18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z' }),
+                ),
+                'Star',
+              ),
+            ),
+          ),
           !familiarsPresent && !guideHidden ? h('div', { className: 'dsh-wb-guide', role: 'note' },
             h('div', { className: 'dsh-wb-guide-main' },
               h('div', { className: 'dsh-wb-guide-title' }, '装上「Buddy 陪伴精灵」，功能才齐全'),
@@ -4054,8 +5007,20 @@ html[data-dsh-wb-kun-gif="on"] [data-streaming] > div > *:last-child::after {
             }),
           }),
           h(Row, {
-            label: '代码高亮',
-            desc: '代码块语法色换成 WorkBuddy/GitHub 浅色系：关键字深蓝、字符串藏青、数字橙棕、注释灰色斜体。',
+            label: '会话列表密度',
+            desc: '只调整侧栏会话行高度、内边距和文字字号，不影响正文密度。',
+            control: h(Segmented, {
+              value: sessionDensity,
+              options: [{ id: 'compact', label: '紧凑' }, { id: 'standard', label: '标准' }, { id: 'roomy', label: '宽松' }],
+              onChange: (id) => {
+                writeSessionListDensity(id)
+                setSessionDensity(id)
+              },
+            }),
+          }),
+          h(Row, {
+            label: '代码块外观',
+            desc: '代码块使用圆角、浅灰底和细边框，并切换 WorkBuddy 深浅色语法色板。',
             control: h(Segmented, {
               value: codehl ? 'on' : 'off',
               options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
@@ -4128,6 +5093,45 @@ html[data-dsh-wb-kun-gif="on"] [data-streaming] > div > *:last-child::after {
                 const next = id === 'on'
                 writeHistoryNav(next)
                 setHistoryNav(next)
+              },
+            }),
+          }),
+          h(Row, {
+            label: '上下文卡片',
+            desc: '输入区左侧换用 WorkBuddy 风格圆环卡片：常驻显示上下文占用百分比，点击弹出分类明细（系统提示词/工具/对话消息/MCP/技能）；宿主原生圆环隐藏，关掉恢复宿主原样。',
+            control: h(Segmented, {
+              value: contextCard ? 'on' : 'off',
+              options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
+              onChange: (id) => {
+                const next = id === 'on'
+                writeContextCard(next)
+                setContextCard(next)
+              },
+            }),
+          }),
+          h(Row, {
+            label: '模型切换提示',
+            desc: '对话中途换模型时，会话流末尾插一条「模型已从 A 更换为 B」分隔线，并弹出全局提示（降低性能/积分消耗增加的警示）；空会话换模型不提示。关掉后不插线、不弹窗。',
+            control: h(Segmented, {
+              value: modelSwitch ? 'on' : 'off',
+              options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
+              onChange: (id) => {
+                const next = id === 'on'
+                writeModelSwitch(next)
+                setModelSwitch(next)
+              },
+            }),
+          }),
+          h(Row, {
+            label: '自动化任务卡片',
+            desc: '自动化任务改为 WorkBuddy 定时任务的双列卡片：显示任务描述和启用开关；关闭后恢复宿主原样。',
+            control: h(Segmented, {
+              value: automationCards ? 'on' : 'off',
+              options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
+              onChange: (id) => {
+                const next = id === 'on'
+                writeAutomationCards(next)
+                setAutomationCards(next)
               },
             }),
           }),
@@ -4323,12 +5327,15 @@ html[data-dsh-wb-kun-gif="on"] [data-streaming] > div > *:last-child::after {
                   removeFontFace()
                   setAccent(accentChoice())
                   setDensity(densityChoice())
+                  setSessionDensity(sessionListDensityChoice())
+                  applySessionListDensity()
                   setSkin(skinChoice())
                   setCodehl(codehlEnabled())
                   setMotion(motionEnabled())
                   setIcons(iconsEnabled())
                   setKunGif(kunGifEnabled())
                   setSurface(true)
+                  setAutomationCards(automationCardsEnabled())
                   setBootSplash(bootSplashEnabled())
                   setBootSvg(customBootSvg())
                   setBootSvgOpen(false)
@@ -4368,8 +5375,8 @@ html[data-dsh-wb-kun-gif="on"] [data-streaming] > div > *:last-child::after {
                     return
                   }
                   const IMPORT_KEYS = [
-                    'enabled', 'bundled-font', 'accent', 'density', 'skin',
-                    'codehl', 'motion', 'icons', 'kun-gif', 'surface', 'history-nav', 'boot-splash', 'boot-svg',
+                    'enabled', 'bundled-font', 'accent', 'density', 'session-density', 'skin',
+                    'codehl', 'motion', 'icons', 'kun-gif', 'surface', 'history-nav', 'automation-cards', 'boot-splash', 'boot-svg',
                   ]
                   let applied = 0
                   try {
@@ -4387,6 +5394,7 @@ html[data-dsh-wb-kun-gif="on"] [data-streaming] > div > *:last-child::after {
                   // 即时生效：令牌/密度/皮肤走 REAPPLY，其余开关走各自 gate。
                   try { ON_SWITCH.call(isEnabled()) } catch { /* 忽略 */ }
                   try { REAPPLY.call() } catch { /* 忽略 */ }
+                  try { applySessionListDensity() } catch { /* 忽略 */ }
                   try {
                     applyCodehlGate()
                     applySurfaceGate()
@@ -4394,6 +5402,7 @@ html[data-dsh-wb-kun-gif="on"] [data-streaming] > div > *:last-child::after {
                     applyIconsGate()
                     applyKunGifGate()
                     applyHistoryNavGate()
+                    applyAutomationCardsGate()
                     notifyGate()
                   } catch { /* 单个 gate 失败不影响其余 */ }
                   try {
@@ -4404,6 +5413,8 @@ html[data-dsh-wb-kun-gif="on"] [data-streaming] > div > *:last-child::after {
                   setBundledFont(bundledFontEnabled())
                   setAccent(accentChoice())
                   setDensity(densityChoice())
+                  setSessionDensity(sessionListDensityChoice())
+                  applySessionListDensity()
                   setSkin(skinChoice())
                   setCodehl(codehlEnabled())
                   setMotion(motionEnabled())
@@ -4462,39 +5473,266 @@ html[data-dsh-wb-kun-gif="on"] [data-streaming] > div > *:last-child::after {
               h('span', { style: { color: 'var(--dsw-alias-label-tertiary)' } }, '三'),
             ),
           ),
-          h('div', { className: 'dsh-wb-footer' },
-            h('div', { className: 'dsh-wb-footer-meta' },
-              h('span', { className: 'dsh-wb-footer-name' }, 'WorkBuddy 主题'),
-              meta !== null && meta.version !== ''
-                ? h('span', { className: 'dsh-wb-footer-version' }, 'v' + meta.version)
-                : null,
-            ),
-            h('div', { className: 'dsh-wb-footer-actions' },
-              h('a', {
-                className: 'dsh-wb-github',
-                href: meta !== null && meta.repo !== '' ? meta.repo : REPO_URL,
-                target: '_blank',
-                rel: 'noreferrer noopener',
-                title: '打开 GitHub 仓库，点个 Star 支持一下',
-              },
-                h('svg', { viewBox: '0 0 16 16', width: 14, height: 14, 'aria-hidden': 'true', style: { fill: 'currentColor' } },
-                  h('path', { d: 'M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.42 7.42 0 0 1 2-.27c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z' }),
-                ),
-                'GitHub',
-                h('span', { className: 'dsh-wb-github-sep', 'aria-hidden': 'true' }, '·'),
-                h('svg', { className: 'dsh-wb-github-star', viewBox: '0 0 24 24', width: 14, height: 14, 'aria-hidden': 'true', style: { fill: 'currentColor' } },
-                  h('path', { d: 'M12 17.27 18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z' }),
-                ),
-                'Star',
-              ),
-            ),
-          ),
           ),
         )
       }
     }
 
     /** 一次性把 P2 的四个槽位挂上。任何一个槽位未声明都不影响其它几项。 */
+    /* ---------------- Composer dock 上下文卡片（WorkBuddy B2 形态） ----------------
+     * 镜像 WorkBuddy 5.13.1 的「上下文用量」卡片：32×32 圆环触发器 + 280px 弹层
+     * （大数字百分比 + 分段条 + 图例行），挂在 conversation.composer.dock（order 3），
+     * 原生 ContextMeter 由 CSS 在 html[data-dsh-wb-context-card="on"] 下隐藏。
+     * 数据用 DSH 实有口径：
+     *  - useProjection('contextPressure') → 百分比 / 已用 / 窗口（provider 锚定）
+     *  - useProjection('contextBreakdown') → 系统 / 工具（含 MCP）/ 对话 三段（启发式，标 ~）
+     *  - MCP 与 Skills 没有独立 token 数，改成计数行
+     *    （HOST_CTX.remote.mcpManager.watch / remote.skills.list，弹层开着才拉）。
+     * 占用未知（还没跑过请求）或开关关掉时不渲染，与原生显隐口径一致。 */
+    /** token 数的紧凑写法：<1000 原样、<1M 一位小数 K、其余 M。 */
+    function wbCompact(n) {
+      if (n < 1000) return String(n)
+      if (n < 1000000) return (n / 1000).toFixed(1) + 'K'
+      return (n / 1000000).toFixed(1) + 'M'
+    }
+
+    /** contextPressure 投影 → {used, window, percent}；窗口或已用缺失（还没跑过请求）返回 null。 */
+    function wbContextOccupancy(pressure) {
+      if (pressure === null || pressure === undefined) return null
+      const projected = typeof pressure.projectedTokens === 'number' ? pressure.projectedTokens : 0
+      const used = projected > 0 ? projected
+        : (typeof pressure.pressureTokens === 'number' ? pressure.pressureTokens : null)
+      const win = typeof pressure.contextWindow === 'number' ? pressure.contextWindow : null
+      if (used === null || win === null || win <= 0) return null
+      return { used, window: win, percent: Math.min(100, Math.max(0, Math.round(used / win * 100))) }
+    }
+
+    function makeContextCard(React) {
+      const CIRC = 2 * Math.PI * 7
+
+      // 渲染期崩溃边界：rc.2 起条目崩一次即被宿主终身剔除（abdication），
+      // 兜住只损失本卡片一次渲染，不丢整格。
+      class CtxCardBoundary extends React.Component {
+        constructor(p) { super(p); this.state = { err: null } }
+        static getDerivedStateFromError(err) { return { err: String(err && err.message || err) } }
+        componentDidCatch(err) { try { console.error('[dsh-workbuddy-theme] 上下文卡片渲染失败', err) } catch { /* 忽略 */ } }
+        render() { return this.state.err === null ? this.props.children : null }
+      }
+
+      function ringSvg(percent) {
+        return React.createElement('svg', { width: 16, height: 16, viewBox: '0 0 16 16', 'aria-hidden': 'true' },
+          React.createElement('circle', { cx: 8, cy: 8, r: 7, fill: 'none', className: 'dsh-wb-ctxcard-track', strokeWidth: 2 }),
+          React.createElement('circle', {
+            cx: 8, cy: 8, r: 7, fill: 'none', className: 'dsh-wb-ctxcard-progress', strokeWidth: 2,
+            strokeLinecap: 'round',
+            strokeDasharray: (CIRC * percent / 100).toFixed(2) + ' ' + CIRC.toFixed(2),
+            transform: 'rotate(-90 8 8)',
+          }),
+        )
+      }
+
+      function WorkBuddyContextCardInner(props) {
+        const useProjection = props && props.useProjection
+        const sessionId = props && props.sessionId
+        const useDocumentPortal = props && props.useDocumentPortal
+        const remote = hostRemote()
+
+        const pressure = typeof useProjection === 'function' ? useProjection('contextPressure') : undefined
+        const breakdown = typeof useProjection === 'function' ? useProjection('contextBreakdown') : undefined
+        const occ = wbContextOccupancy(pressure)
+        // useDocumentPortal 必须和 useState/useEffect 一样无条件调用：
+        // gate/occ 会随开关与投影更新变化，放在提前 return 之后会在
+        // 重渲染时多出 hook，直接炸掉整个槽位入口。
+        const Portal = typeof useDocumentPortal === 'function' ? useDocumentPortal() : null
+
+        const [gate, setGate] = React.useState(() => isEnabled() && contextCardEnabled())
+        const [open, setOpen] = React.useState(false)
+        const [pos, setPos] = React.useState(null)
+        const [mcpRows, setMcpRows] = React.useState(null)
+        const [skillList, setSkillList] = React.useState(null)
+        const triggerRef = React.useRef(null)
+        const panelRef = React.useRef(null)
+
+        // 开关走 gateListeners 广播（writeContextCard → notifyGate），即刻显隐。
+        React.useEffect(() => {
+          const fn = () => setGate(isEnabled() && contextCardEnabled())
+          gateListeners.add(fn)
+          return () => { gateListeners.delete(fn) }
+        }, [])
+
+        // 打开期间：定位（触发器正上方、右对齐）、外点关闭、Esc 关闭、拉 MCP/Skills。
+        React.useEffect(() => {
+          if (!open) return undefined
+          const update = () => {
+            const el = triggerRef.current
+            if (el === null) return
+            const rect = el.getBoundingClientRect()
+            setPos({
+              left: Math.max(12, Math.min(rect.right - 280, window.innerWidth - 292)),
+              bottom: Math.max(8, window.innerHeight - rect.top + 8),
+            })
+          }
+          const onPointer = (e) => {
+            const t = e.target
+            if (panelRef.current !== null && panelRef.current.contains(t)) return
+            if (triggerRef.current !== null && triggerRef.current.contains(t)) return
+            setOpen(false)
+          }
+          const onKey = (e) => { if (e.key === 'Escape') setOpen(false) }
+          update()
+          window.addEventListener('resize', update)
+          document.addEventListener('pointerdown', onPointer, true)
+          document.addEventListener('keydown', onKey)
+
+          const ac = new AbortController()
+          let disposed = false
+          let stream = null
+          if (remote !== null) {
+            ;(async () => {
+              try {
+                const res = await remote.skills.list({ sessionId }, ac.signal)
+                if (disposed || !res) return
+                if (res.ok) setSkillList(res.value && Array.isArray(res.value.skills) ? res.value.skills : [])
+                else setSkillList([])
+              } catch { if (!disposed) setSkillList([]) }
+            })()
+            ;(async () => {
+              try {
+                stream = remote.$stream({
+                  name: 'WorkBuddyContextCard MCP',
+                  open: (signal) => remote.mcpManager.watch(signal),
+                  ended: () => new Error('MCP watch stream ended'),
+                })
+                for await (const item of stream) {
+                  if (disposed) break
+                  if (item && item.value) {
+                    setMcpRows(Array.isArray(item.value) ? item.value : [])
+                    if (item.accept) item.accept()
+                  }
+                }
+              } catch { /* 流失败即停，保留最后一次快照 */ }
+            })()
+          }
+
+          return () => {
+            disposed = true
+            window.removeEventListener('resize', update)
+            document.removeEventListener('pointerdown', onPointer, true)
+            document.removeEventListener('keydown', onKey)
+            try { if (stream && stream.dispose) stream.dispose() } catch { /* 忽略 */ }
+            try { ac.abort() } catch { /* 忽略 */ }
+          }
+        }, [open, remote, sessionId])
+
+        if (!gate || occ === null || Portal === null) return null
+
+        const sys = breakdown && typeof breakdown.systemTokens === 'number' ? breakdown.systemTokens : null
+        const tools = breakdown && typeof breakdown.toolsTokens === 'number' ? breakdown.toolsTokens : null
+        const msg = breakdown && typeof breakdown.messageTokens === 'number' ? breakdown.messageTokens : null
+        const rows = [
+          { key: 'sp', label: '系统提示词', val: sys },
+          { key: 'tools', label: '工具及子智能体（含 MCP）', val: tools },
+          { key: 'conv', label: '对话消息', val: msg },
+        ]
+        const total = rows.reduce((a, r) => a + (r.val !== null && r.val > 0 ? r.val : 0), 0)
+        const segs = total > 0
+          ? rows.filter((r) => r.val !== null && r.val > 0).map((r) => ({ key: r.key, pct: r.val / total * 100 }))
+          : [{ key: 'rest', pct: 100 }]
+
+        return React.createElement(React.Fragment, null,
+          React.createElement('div', {
+            ref: triggerRef,
+            className: 'dsh-wb-ctxcard-trigger' + (open ? ' is-open' : ''),
+            role: 'button',
+            tabIndex: 0,
+            'aria-expanded': open ? 'true' : 'false',
+            'aria-label': '上下文已用 ' + occ.percent + '%',
+            title: occ.percent + '% · ' + wbCompact(occ.used) + ' / ' + wbCompact(occ.window) + ' 上下文已用',
+            onClick: () => setOpen(!open),
+            onKeyDown: (e) => {
+              if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpen(!open) }
+            },
+          }, ringSvg(occ.percent),
+            React.createElement('span', { className: 'dsh-wb-ctxcard-reading' }, occ.percent + '%'),
+          ),
+          open && pos !== null && React.createElement(Portal, null,
+            React.createElement('div', {
+              ref: panelRef,
+              className: 'dsh-wb-ctxcard-pop',
+              role: 'dialog',
+              'aria-label': '上下文用量',
+              style: { left: pos.left + 'px', bottom: pos.bottom + 'px' },
+            },
+              React.createElement('div', { className: 'dsh-wb-ctxcard-head' },
+                React.createElement('span', { className: 'dsh-wb-ctxcard-title' }, '上下文用量'),
+                React.createElement('button', {
+                  type: 'button', className: 'dsh-wb-ctxcard-close', 'aria-label': '关闭',
+                  onClick: () => setOpen(false),
+                },
+                  React.createElement('svg', { width: 16, height: 16, viewBox: '0 0 16 16', fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round' },
+                    React.createElement('line', { x1: 4, y1: 4, x2: 12, y2: 12 }),
+                    React.createElement('line', { x1: 12, y1: 4, x2: 4, y2: 12 }),
+                  ),
+                ),
+              ),
+              React.createElement('div', { className: 'dsh-wb-ctxcard-stats' },
+                React.createElement('span', { className: 'dsh-wb-ctxcard-pc' }, occ.percent + '%'),
+                React.createElement('span', { className: 'dsh-wb-ctxcard-used' },
+                  React.createElement('span', null, '已使用'),
+                  React.createElement('span', null, wbCompact(occ.used) + ' / ' + wbCompact(occ.window)),
+                ),
+              ),
+              React.createElement('div', { className: 'dsh-wb-ctxcard-bartrack' },
+                React.createElement('div', { className: 'dsh-wb-ctxcard-barfill', style: { width: occ.percent + '%' } },
+                  segs.map((s) => React.createElement('i', { key: s.key, className: 'seg-' + s.key, style: { width: s.pct.toFixed(2) + '%' } })),
+                ),
+              ),
+              React.createElement('div', { className: 'dsh-wb-ctxcard-legend' },
+                rows.map((r) => React.createElement('div', { key: r.key, className: 'dsh-wb-ctxcard-lrow' },
+                  React.createElement('span', { className: 'dsh-wb-ctxcard-dot seg-' + r.key, 'aria-hidden': 'true' }),
+                  React.createElement('span', { className: 'dsh-wb-ctxcard-lname' }, r.label),
+                  React.createElement('span', { className: 'dsh-wb-ctxcard-lval' }, r.val !== null ? '~' + wbCompact(r.val) + ' 个 token' : '—'),
+                )),
+                mcpRows !== null && React.createElement('div', { className: 'dsh-wb-ctxcard-lrow' },
+                  React.createElement('span', { className: 'dsh-wb-ctxcard-ico', 'aria-hidden': 'true' },
+                    React.createElement('svg', { width: 12, height: 12, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round' },
+                      React.createElement('path', { d: 'M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71' }),
+                      React.createElement('path', { d: 'M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71' }),
+                    ),
+                  ),
+                  React.createElement('span', { className: 'dsh-wb-ctxcard-lname' }, '连接器及MCP'),
+                  React.createElement('span', { className: 'dsh-wb-ctxcard-lval' },
+                    mcpRows.length === 0 ? '未配置' : (() => {
+                      const connected = mcpRows.filter((r) => r && r.status && r.status.state === 'connected')
+                      const toolsCount = connected.reduce((a, r) => a + (r.status && typeof r.status.toolCount === 'number' ? r.status.toolCount : 0), 0)
+                      return connected.length + '/' + mcpRows.length + ' 已连接 · ' + toolsCount + ' 工具'
+                    })(),
+                  ),
+                ),
+                skillList !== null && React.createElement('div', { className: 'dsh-wb-ctxcard-lrow' },
+                  React.createElement('span', { className: 'dsh-wb-ctxcard-ico', 'aria-hidden': 'true' },
+                    React.createElement('svg', { width: 12, height: 12, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' },
+                      React.createElement('path', { d: 'm12 3 9 5-9 5-9-5 9-5Z' }),
+                      React.createElement('path', { d: 'm3 13 9 5 9-5' }),
+                    ),
+                  ),
+                  React.createElement('span', { className: 'dsh-wb-ctxcard-lname' }, '技能'),
+                  React.createElement('span', { className: 'dsh-wb-ctxcard-lval' },
+                    skillList.length === 0
+                      ? '无'
+                      : skillList.length + ' 个（模型可调用 ' + skillList.filter((s) => s && s.modelInvocable).length + '）',
+                  ),
+                ),
+              ),
+            ),
+          ),
+        )
+      }
+
+      return function WorkBuddyContextCard(props) {
+        return React.createElement(CtxCardBoundary, null, React.createElement(WorkBuddyContextCardInner, props))
+      }
+    }
     /** 会话历史导航增强：样式与动画照搬 WorkBuddy 5.13.1 的
      *  .conversation-history-navigation，水平镜像到宿主左侧轮次轨。
      *
@@ -5736,6 +6974,7 @@ html[data-dsh-wb-kun-gif="on"] [data-streaming] > div > *:last-child::after {
       if (React !== null && React !== undefined) {
         attach('sidebar.session.row.trailing', { id: 'workbuddy-dot', order: 10 }, makeTrailing(React))
         attach('conversation.input.dock', { id: 'workbuddy-actions', order: 30 }, makeDock(React))
+        attach('conversation.composer.dock', { id: 'workbuddy-context-card', order: 3 }, makeContextCard(React))
         // 回复时间后的抠图运球小人：order 100 排到 copy / branch / endInfo 之后。
         attach('conversation.chat.assistant-actions', { id: 'workbuddy-kun', order: 100 }, makeKunAction(React))
         // 0.3.0 的空输入框引导语：chain 只此一条，开关关掉时 select 返回 null 回落宿主。
@@ -5755,14 +6994,120 @@ html[data-dsh-wb-kun-gif="on"] [data-streaming] > div > *:last-child::after {
     }
 
     /** 结构层：装 CSS + 探测侧栏。返回清理函数。 */
+    /* ---------------- 模型切换提示 ----------------
+     * 输入框右下角 ModelSelect 换模型后：会话流末尾插一条
+     * 「模型已从 A 更换为 B」分隔线，并弹一个全局警示 toast。
+     * 检测锚点：宿主 ModelSelect 的触发器按钮与菜单项的名字 span 都带
+     * data-model-id / data-provider-id（见 CSS 33 节）。点触发器（capture click，
+     * 先于菜单打开）快照旧值，点菜单项取新值；两者不同才算一次有效切换。
+     * 「对话中途」口径：可见的 [data-chat-flow] 里已有 [data-message-bubble]；
+     * 空会话换模型不算中途，分隔线与 toast 都不出。
+     * 分隔线只插在 DOM（不写会话文件）：切走会话或宿主重排列表后不保留。 */
+    function installModelSwitchHooks() {
+      let from = null
+
+      const readModel = (root) => {
+        const span = root.querySelector('[data-model-id][data-provider-id]')
+        if (span === null) return null
+        const label = (span.textContent || '').trim()
+        if (label === '') return null
+        return {
+          id: span.getAttribute('data-provider-id') + '/' + span.getAttribute('data-model-id'),
+          label,
+        }
+      }
+
+      const onClick = (e) => {
+        if (!isEnabled() || !modelSwitchEnabled()) return
+        const t = e.target
+        if (!(t instanceof Element)) return
+        const trigger = t.closest('button[aria-haspopup="menu"]')
+        if (trigger !== null) {
+          const model = readModel(trigger)
+          if (model !== null) from = model
+          return
+        }
+        const item = t.closest('[role="menuitemradio"], [role="menuitem"]')
+        if (item === null) return
+        const to = readModel(item)
+        if (to === null || from === null || from.id === to.id) return
+        const old = from
+        from = to
+        // 菜单关闭、宿主应用完选择后再插：下一拍读会话流更稳。
+        setTimeout(() => applyModelSwitch(old, to), 50)
+      }
+
+      document.addEventListener('click', onClick, true)
+      return () => {
+        document.removeEventListener('click', onClick, true)
+      }
+    }
+
+    function applyModelSwitch(from, to) {
+      if (!isEnabled() || !modelSwitchEnabled()) return
+      const flows = Array.from(document.querySelectorAll('[data-chat-flow]'))
+        .filter((el) => el.closest('[hidden], [inert]') === null)
+      const flow = flows.find((el) => el.querySelector('[data-message-bubble]') !== null)
+      if (flow === undefined) return
+
+      // 只留一条：新切换覆盖旧标记，不逐次累加。
+      for (const stale of flow.querySelectorAll('.dsh-wb-model-switch')) stale.remove()
+
+      const divider = document.createElement('div')
+      divider.className = 'dsh-wb-model-switch'
+      divider.setAttribute('role', 'separator')
+      divider.textContent = '模型已从 ' + from.label + ' 更换为 ' + to.label
+
+      // 找真正的滚动容器：data-conversation-scroll 可能是外层包装，
+      // 往它写 scrollTop 会把整个面板顶上跑（「往上滚」的错觉来源）。
+      // 从 flow 向上取第一个 overflowY 可滚且确实溢出的祖先。
+      let scroller = flow.parentElement
+      while (scroller !== null) {
+        const oy = getComputedStyle(scroller).overflowY
+        if ((oy === 'auto' || oy === 'scroll') && scroller.scrollHeight > scroller.clientHeight + 4) break
+        scroller = scroller.parentElement
+      }
+
+      // 插入前量贴底（插完后 scrollHeight 已含分隔线高度，再量会失准）；
+      // 贴底才跟滚，同帧直写 scrollTop，不 rAF（rAF 会先画一帧未滚状态）。
+      const nearBottom = scroller !== null &&
+        (scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight) < 120
+      flow.appendChild(divider)
+      if (nearBottom && scroller !== null) {
+        scroller.scrollTop = scroller.scrollHeight
+      }
+
+      showModelSwitchToast('在对话中途更改模型会降低性能，且可能导致积分消耗增加。')
+    }
+
+    function showModelSwitchToast(text) {
+      const stale = document.querySelector('.dsh-wb-model-switch-toast')
+      if (stale !== null) stale.remove()
+      const toast = document.createElement('div')
+      toast.className = 'dsh-wb-model-switch-toast'
+      toast.setAttribute('role', 'alert')
+      const icon = document.createElement('span')
+      icon.className = 'dsh-wb-model-switch-toast-ico'
+      icon.setAttribute('aria-hidden', 'true')
+      icon.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/></svg>'
+      const body = document.createElement('span')
+      body.textContent = text
+      toast.appendChild(icon)
+      toast.appendChild(body)
+      document.body.appendChild(toast)
+      setTimeout(() => { toast.classList.add('is-hide') }, 3600)
+      setTimeout(() => { toast.remove() }, 4000)
+    }
     function installStructure() {
       const removeStyle = installStyle()
       const stopProbe = probe()
+      applySessionListDensity()
       return () => {
         stopProbe()
         removeStyle()
         document.documentElement.removeAttribute('data-dsh-wb')
         document.documentElement.removeAttribute('data-dsh-wb-density')
+        document.documentElement.removeAttribute('data-dsh-wb-session-density')
       }
     }
 
@@ -5799,6 +7144,29 @@ html[data-dsh-wb-kun-gif="on"] [data-streaming] > div > *:last-child::after {
         if (id === 'standard') localStorage.removeItem(DENSITY_KEY)
         else localStorage.setItem(DENSITY_KEY, id)
       } catch { /* 隐私模式写不了，忽略 */ }
+    }
+
+    const SESSION_DENSITY_KEY = 'dsh-workbuddy-theme:session-density'
+
+    function sessionListDensityChoice() {
+      try {
+        const value = localStorage.getItem(SESSION_DENSITY_KEY)
+        return value === 'compact' || value === 'roomy' ? value : 'standard'
+      } catch { return 'standard' }
+    }
+
+    function writeSessionListDensity(id) {
+      try {
+        if (id === 'standard') localStorage.removeItem(SESSION_DENSITY_KEY)
+        else localStorage.setItem(SESSION_DENSITY_KEY, id)
+      } catch { /* 隐私模式写不了，忽略 */ }
+      applySessionListDensity()
+    }
+
+    function applySessionListDensity() {
+      const value = sessionListDensityChoice()
+      if (value === 'standard') document.documentElement.removeAttribute('data-dsh-wb-session-density')
+      else document.documentElement.setAttribute('data-dsh-wb-session-density', value)
     }
 
     /** 外观皮肤：空字符串 = 系统（插件默认的 WorkBuddy 外观）。 */
@@ -6026,6 +7394,57 @@ html[data-dsh-wb-kun-gif="on"] [data-streaming] > div > *:last-child::after {
       notifyGate()
     }
 
+    /** 上下文卡片（WorkBuddy 风，替换宿主 ContextMeter）：默认开。
+     *  圆环+百分比常驻，点开弹出分类明细；宿主原生圆环用 CSS 藏掉。 */
+    const CONTEXT_CARD_KEY = 'dsh-workbuddy-theme:context-card'
+    function contextCardEnabled() {
+      try { return localStorage.getItem(CONTEXT_CARD_KEY) !== '0' } catch { return true }
+    }
+    function writeContextCard(on) {
+      try {
+        if (on) localStorage.removeItem(CONTEXT_CARD_KEY)
+        else localStorage.setItem(CONTEXT_CARD_KEY, '0')
+      } catch { /* 隐私模式写不了，忽略 */ }
+      applyContextCardGate()
+    }
+    function applyContextCardGate() {
+      document.documentElement.setAttribute('data-dsh-wb-context-card', isEnabled() && contextCardEnabled() ? 'on' : 'off')
+      notifyGate()
+    }
+
+    /** 模型切换提示：会话中途换模型时插分隔线 + 全局警示 toast；默认开。 */
+    const MODEL_SWITCH_KEY = 'dsh-workbuddy-theme:model-switch'
+    function modelSwitchEnabled() {
+      try { return localStorage.getItem(MODEL_SWITCH_KEY) !== '0' } catch { return true }
+    }
+    function writeModelSwitch(on) {
+      try {
+        if (on) localStorage.removeItem(MODEL_SWITCH_KEY)
+        else localStorage.setItem(MODEL_SWITCH_KEY, '0')
+      } catch { /* 隐私模式写不了，忽略 */ }
+      applyModelSwitchGate()
+    }
+    function applyModelSwitchGate() {
+      document.documentElement.setAttribute('data-dsh-wb-model-switch', isEnabled() && modelSwitchEnabled() ? 'on' : 'off')
+    }
+
+    /** 自动化任务卡片（WorkBuddy 网格/描述/启用开关）：默认开。 */
+    const AUTOMATION_CARDS_KEY = 'dsh-workbuddy-theme:automation-cards'
+    function automationCardsEnabled() {
+      try { return localStorage.getItem(AUTOMATION_CARDS_KEY) !== '0' } catch { return true }
+    }
+    function writeAutomationCards(on) {
+      try {
+        if (on) localStorage.removeItem(AUTOMATION_CARDS_KEY)
+        else localStorage.setItem(AUTOMATION_CARDS_KEY, '0')
+      } catch { /* 隐私模式写不了，忽略 */ }
+      applyAutomationCardsGate()
+    }
+    function applyAutomationCardsGate() {
+      document.documentElement.setAttribute('data-dsh-wb-automation-cards', isEnabled() && automationCardsEnabled() ? 'on' : 'off')
+      notifyGate()
+    }
+
     /** 输入框占位提示（0.3.0 的 conversation.input.placeholder chain）：
      *  空输入框里轮播 WorkBuddy 风格的引导语，替代宿主固定英文提示。
      *  关掉后 selector 返回 null，回退宿主内置提示。默认开。 */
@@ -6039,6 +7458,7 @@ html[data-dsh-wb-kun-gif="on"] [data-streaming] > div > *:last-child::after {
         else localStorage.setItem(PLACEHOLDER_KEY, '0')
       } catch { /* 隐私模式写不了，忽略 */ }
     }
+
     const PLACEHOLDER_POOL = [
       '说说你想完成什么，Enter 发送',
       '可以 @ 文件，/ 调用命令',
@@ -6574,6 +7994,9 @@ html[data-dsh-wb-kun-gif="on"] [data-streaming] > div > *:last-child::after {
           applyKunGifGate()
           applyDividerGate()
           applyHistoryNavGate()
+          applyContextCardGate()
+          applyModelSwitchGate()
+          applyAutomationCardsGate()
           notifyGate()
         })
       }
@@ -6639,9 +8062,14 @@ html[data-dsh-wb-kun-gif="on"] [data-streaming] > div > *:last-child::after {
       applyKunGifGate()
       applyDividerGate()
       applyHistoryNavGate()
+      applyContextCardGate()
+      applyModelSwitchGate()
+      applyAutomationCardsGate()
       applyTheme()
       track(installTerminalCopyHooks())
       track(installThinkingHooks())
+      track(installModelSwitchHooks())
+      track(installAutomationCards())
       track(installMenuEntryHooks())
       track(installScrollShade())
 
@@ -6693,7 +8121,7 @@ html[data-dsh-wb-kun-gif="on"] [data-streaming] > div > *:last-child::after {
 
     // 只声明真正用到的服务。少一项会排队等它出现（整个插件 pending），
     // 多一项不存在同样会 pending —— 宁可退化成「只有配色」，也不能拖住宿主启动。
-    exports.inject = ['theme', 'slots']
+    exports.inject = ['theme', 'slots', 'remote']
     exports.apply = apply
     return module.exports
   },

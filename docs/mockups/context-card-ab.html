@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>上下文卡片 A/B：DSH 原生 vs WorkBuddy 镜像</title>
+<style>
+  :root{
+    --page-bg:#f3f4f6;
+    --card-bg:#ffffff;
+    --ink:#1f2329;
+    --ink-2:#4e5562;
+    --ink-3:#8a919e;
+    --line:#e5e7eb;
+    /* DSH 近似令牌（示意） */
+    --dsh-label-1:#1f2329;
+    --dsh-label-2:#5c6470;
+    --dsh-label-3:#9aa1ad;
+    --dsh-menu:#ffffff;
+    --dsh-hover:#0000000a;
+    --dsh-track:#e2e5ea;
+    --dsh-chart-system:#6b8afd;
+    --dsh-chart-tools:#e7b86d;
+    --dsh-chart-messages:#4ecb9b;
+    /* WB 实测令牌（use-claw-control 5.13.1） */
+    --cb-text-primary:#000000e6;
+    --cb-text-secondary:#00000080;
+    --cb-text-tertiary:#0000004d;
+    --cb-bg-primary:#ffffff;
+    --cb-border:#00000014;
+    --cb-track:#0000000d;
+    --cb-ring-track:rgba(128,128,128,.2);
+    --cb-ring-progress:#9ca3af;
+    --cb-cat-sp:#00c29a;
+    --cb-cat-tools:#e7b86d;
+    --cb-cat-conv:#835cff;
+    --cb-cat-mcp:#2fcfe6;
+    --cb-cat-skill:#3fb8ff;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    background:var(--page-bg);color:var(--ink);
+    font:14px/1.5 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    padding:24px 16px 64px;
+  }
+  .wrap{max-width:680px;margin:0 auto;display:flex;flex-direction:column;gap:28px}
+  h1{font-size:18px;font-weight:600}
+  .sub{color:var(--ink-3);font-size:12px;margin-top:4px}
+  .panel{background:var(--card-bg);border:1px solid var(--line);border-radius:14px;padding:18px}
+  .panel h2{font-size:14px;font-weight:600;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .tag{font-size:11px;font-weight:500;padding:1px 8px;border-radius:99px;background:#eef0f3;color:var(--ink-2)}
+  .tag.ok{background:#e6f7f0;color:#0a8f63}
+  .tag.miss{background:#fdeeee;color:#c0453d}
+  .note{font-size:12px;color:var(--ink-3);margin-top:6px}
+  /* ---------- 会话底部复刻：composer + dock ---------- */
+  .stage{margin-top:14px;border:1px dashed var(--line);border-radius:12px;padding:14px;background:#fafbfc;position:relative}
+  .composer{background:var(--card-bg);border:1px solid var(--line);border-radius:16px;padding:14px 16px;min-height:64px;color:var(--ink-3);font-size:14px;box-shadow:0 1px 2px #00000008}
+  .dock{display:flex;align-items:center;gap:6px;margin-top:8px;min-height:32px;position:relative}
+  .dock .spacer{flex:1}
+  .dock-label{font-size:11px;color:var(--ink-3);position:absolute;left:0;top:-16px}
+  /* ---------- DSH 原生 ContextMeter（ContextMeter.module.css 实测值） ---------- */
+  .dsh-trigger{display:inline-flex;align-items:center;gap:6px;padding:1px 8px;border:none;border-radius:6px;background:transparent;color:var(--dsh-label-3);font-size:12px;font-variant-numeric:tabular-nums;line-height:20px;cursor:pointer}
+  .dsh-trigger:hover{background:var(--dsh-hover);color:var(--dsh-label-2)}
+  .dsh-panel{width:264px;padding:12px;border-radius:12px;background:var(--dsh-menu);box-shadow:0 8px 28px #1f23291f,0 0 0 1px #0000000d;font-size:12px;line-height:20px;color:var(--dsh-label-2)}
+  .dsh-head{display:flex;align-items:center;gap:6px}
+  .dsh-head .pc{font-weight:500;color:var(--dsh-label-1)}
+  .dsh-head .hl{color:var(--dsh-label-3)}
+  .dsh-head .fig{margin-left:auto;font-weight:500;font-variant-numeric:tabular-nums;color:var(--dsh-label-1)}
+  .dsh-bar{display:flex;gap:1px;margin:10px 0 12px;height:4px;border-radius:999px;background:var(--dsh-hover);overflow:hidden}
+  .dsh-seg{height:100%;border-radius:1px;min-width:2px}
+  .dsh-rows{margin-top:6px}
+  .dsh-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:2px 0}
+  .dsh-row dt{color:var(--dsh-label-2);display:flex;align-items:center}
+  .dsh-row dd{margin:0;font-variant-numeric:tabular-nums;color:var(--dsh-label-1)}
+  .sw8{display:inline-block;margin-right:6px;width:8px;height:8px;border-radius:2px}
+  /* ---------- WB 镜像（src-CA5C3h-7.css 实测值） ---------- */
+  .wb-trigger{width:32px;height:32px;border-radius:16px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;cursor:pointer;user-select:none;transition:background-color .2s;position:relative}
+  .wb-trigger:hover{background:#0000000d}
+  .wb-pop{width:280px;border:1px solid var(--cb-border);background:var(--cb-bg-primary);border-radius:16px;padding:16px;font-size:12px;line-height:1.5;color:var(--cb-text-primary);box-shadow:0 6px 24px -4px #0000000a,0 4px 6px -8px #0000000a}
+  .wb-head{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+  .wb-title{flex:1;font-size:12px;font-weight:400;line-height:20px}
+  .wb-close{width:16px;height:16px;color:var(--cb-text-secondary);cursor:pointer;background:none;border:none;border-radius:4px;display:inline-flex;align-items:center;justify-content:center;padding:0}
+  .wb-stats{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+  .wb-pc{font-size:20px;font-weight:700;line-height:28px}
+  .wb-used{display:flex;align-items:center;gap:4px;color:var(--cb-text-tertiary);font-size:12px;line-height:20px}
+  .wb-bartrack{background:var(--cb-track);border-radius:3px;height:8px;margin-bottom:16px;display:flex;overflow:hidden}
+  .wb-barfill{height:100%;display:flex;gap:1px}
+  .wb-seg{height:100%}
+  .wb-legend{display:flex;flex-direction:column;gap:4px}
+  .wb-lrow{display:flex;align-items:center;gap:8px;height:22px}
+  .wb-dot{border-radius:50%;flex:0 0 8px;width:8px;height:8px}
+  .wb-lname{flex:1;font-size:13px;line-height:22px;color:var(--cb-text-primary)}
+  .wb-lval{font-size:12px;line-height:20px;color:var(--cb-text-tertiary);font-variant-numeric:tabular-nums}
+  .wb-lval.na{font-style:normal;color:#c0453d}
+  .seg-sp{background:var(--cb-cat-sp)}
+  .seg-tools{background:var(--cb-cat-tools)}
+  .seg-conv{background:var(--cb-cat-conv)}
+  .seg-mcp{background:var(--cb-cat-mcp)}
+  .seg-skill{background:var(--cb-cat-skill)}
+  .seg-rest{background:transparent}
+  .dsh-seg-sys{background:var(--dsh-chart-system)}
+  .dsh-seg-tools{background:var(--dsh-chart-tools)}
+  .dsh-seg-msg{background:var(--dsh-chart-messages)}
+  .popover-holder{margin-top:14px;display:flex;justify-content:flex-end}
+  .cnt-ico{display:inline-flex;width:14px;height:14px;flex:0 0 14px;align-items:center;justify-content:center;color:var(--cb-text-tertiary)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div>
+    <h1>对话底部「上下文卡片」A/B</h1>
+    <div class="sub">A = DSH 0.3.0-rc.2 原生 ContextMeter（InputBar 硬编码）　B1 = WorkBuddy 5.13.1 逐像素镜像　B2 = WB 外观 × DSH 实有数据（可落地版）　示例数据：89.6K / 200K = 45%</div>
+  </div>
+
+  <!-- ============ A 现状 ============ -->
+  <section class="panel">
+    <h2>A · 现状：DSH 原生 ContextMeter <span class="tag ok">槽位旁硬编码，只能 CSS 隐藏</span></h2>
+    <div class="note">14px 圆环 + 百分比文本；点击展开 264px 面板（3 段拆分：系统 / 工具 / 对话）</div>
+    <div class="stage">
+      <div class="composer">给 WorkBuddy 主题加…</div>
+      <div class="dock">
+        <span class="dock-label">dock 行（conversation.composer.dock 槽 + 硬编码 ContextMeter）</span>
+        <span class="spacer"></span>
+        <button class="dsh-trigger" aria-expanded="true">
+          <svg viewBox="0 0 14 14" width="14" height="14">
+            <circle cx="7" cy="7" r="5.5" fill="none" stroke="#e2e5ea" stroke-width="2"/>
+            <circle cx="7" cy="7" r="5.5" fill="none" stroke="#9aa1ad" stroke-width="2" stroke-linecap="round"
+              stroke-dasharray="15.55 34.56" transform="rotate(-90 7 7)"/>
+          </svg>
+          <span>45%</span>
+        </button>
+      </div>
+      <div class="popover-holder">
+        <div class="dsh-panel" role="dialog">
+          <div class="dsh-head">
+            <span class="hl">上下文已用</span><span class="pc">45%</span>
+            <span class="fig">~89.6K / 200K</span>
+          </div>
+          <div class="dsh-bar">
+            <div class="dsh-seg dsh-seg-sys" style="width:6.2%"></div>
+            <div class="dsh-seg dsh-seg-tools" style="width:14.2%"></div>
+            <div class="dsh-seg dsh-seg-msg" style="width:24.5%"></div>
+          </div>
+          <dl class="dsh-rows">
+            <div class="dsh-row"><dt><span class="sw8 dsh-seg-sys"></span>系统</dt><dd>~12.3K</dd></div>
+            <div class="dsh-row"><dt><span class="sw8 dsh-seg-tools"></span>工具</dt><dd>~28.4K</dd></div>
+            <div class="dsh-row"><dt><span class="sw8 dsh-seg-msg"></span>对话</dt><dd>~48.9K</dd></div>
+          </dl>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ B1 WB 镜像 ============ -->
+  <section class="panel">
+    <h2>B1 · WorkBuddy 5.13.1 逐像素镜像 <span class="tag ok">样式 100% 可搬</span> <span class="tag miss">MCP/技能 token 数 DSH 无数据</span></h2>
+    <div class="note">32×32 圆形容器 + 16px 圆环触发器；280px 面板：大数字 + 8px 五色分段条 + 5 行图例（WB 实测配色/字号/圆角）</div>
+    <div class="stage">
+      <div class="composer">给 WorkBuddy 主题加…</div>
+      <div class="dock">
+        <span class="dock-label">WB 触发器放进 dock 行（原生 ContextMeter 被 CSS 隐藏）</span>
+        <span class="spacer"></span>
+        <div class="wb-trigger" role="button" aria-expanded="true">
+          <svg width="16" height="16" viewBox="0 0 16 16">
+            <circle cx="8" cy="8" r="7" fill="none" stroke="rgba(128,128,128,.2)" stroke-width="2"/>
+            <circle cx="8" cy="8" r="7" fill="none" stroke="#9ca3af" stroke-width="2" stroke-linecap="round"
+              stroke-dasharray="24.19 43.98" transform="rotate(-90 8 8)"/>
+          </svg>
+        </div>
+      </div>
+      <div class="popover-holder">
+        <div class="wb-pop" role="dialog">
+          <div class="wb-head">
+            <span class="wb-title">上下文用量</span>
+            <button class="wb-close" aria-label="关闭">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><line x1="4" y1="4" x2="12" y2="12"/><line x1="12" y1="4" x2="4" y2="12"/></svg>
+            </button>
+          </div>
+          <div class="wb-stats">
+            <span class="wb-pc">45%</span>
+            <span class="wb-used"><span>已使用</span><span>89.6K / 200K</span></span>
+          </div>
+          <div class="wb-bartrack">
+            <div class="wb-barfill" style="width:45%">
+              <div class="wb-seg seg-sp" style="width:13.7%"></div>
+              <div class="wb-seg seg-tools" style="width:20.2%"></div>
+              <div class="wb-seg seg-conv" style="width:54.6%"></div>
+              <div class="wb-seg seg-mcp" style="width:8.0%"></div>
+              <div class="wb-seg seg-skill" style="width:3.5%"></div>
+            </div>
+          </div>
+          <div class="wb-legend">
+            <div class="wb-lrow"><span class="wb-dot seg-sp"></span><span class="wb-lname">系统提示词</span><span class="wb-lval">12.3K 个 token</span></div>
+            <div class="wb-lrow"><span class="wb-dot seg-tools"></span><span class="wb-lname">工具及子智能体</span><span class="wb-lval">28.4K 个 token</span></div>
+            <div class="wb-lrow"><span class="wb-dot seg-conv"></span><span class="wb-lname">对话消息</span><span class="wb-lval">48.9K 个 token</span></div>
+            <div class="wb-lrow"><span class="wb-dot seg-mcp"></span><span class="wb-lname">连接器及MCP</span><span class="wb-lval na">—（DSH 并入「工具」段，无独立数）</span></div>
+            <div class="wb-lrow"><span class="wb-dot seg-skill"></span><span class="wb-lname">技能</span><span class="wb-lval na">—（DSH 无 Skills 计量）</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ B2 可落地版 ============ -->
+  <section class="panel">
+    <h2>B2 · WB 外观 × DSH 实有数据（建议落地形态） <span class="tag ok">全部数据可拿</span></h2>
+    <div class="note">WB 同款触发器/面板；分段条只用 DSH 有的 3 类（沿用 WB 色系映射）；MCP/技能改为计数行（mcpManager.watch / skills.list，洞察 pill 已有同款数据源）</div>
+    <div class="stage">
+      <div class="composer">给 WorkBuddy 主题加…</div>
+      <div class="dock">
+        <span class="dock-label">WB 触发器放进 dock 行</span>
+        <span class="spacer"></span>
+        <div class="wb-trigger" role="button" aria-expanded="true">
+          <svg width="16" height="16" viewBox="0 0 16 16">
+            <circle cx="8" cy="8" r="7" fill="none" stroke="rgba(128,128,128,.2)" stroke-width="2"/>
+            <circle cx="8" cy="8" r="7" fill="none" stroke="#9ca3af" stroke-width="2" stroke-linecap="round"
+              stroke-dasharray="24.19 43.98" transform="rotate(-90 8 8)"/>
+          </svg>
+        </div>
+      </div>
+      <div class="popover-holder">
+        <div class="wb-pop" role="dialog">
+          <div class="wb-head">
+            <span class="wb-title">上下文用量</span>
+            <button class="wb-close" aria-label="关闭">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><line x1="4" y1="4" x2="12" y2="12"/><line x1="12" y1="4" x2="4" y2="12"/></svg>
+            </button>
+          </div>
+          <div class="wb-stats">
+            <span class="wb-pc">45%</span>
+            <span class="wb-used"><span>已使用</span><span>89.6K / 200K</span></span>
+          </div>
+          <div class="wb-bartrack">
+            <div class="wb-barfill" style="width:45%">
+              <div class="wb-seg seg-sp" style="width:13.7%"></div>
+              <div class="wb-seg seg-tools" style="width:31.7%"></div>
+              <div class="wb-seg seg-conv" style="width:54.6%"></div>
+            </div>
+          </div>
+          <div class="wb-legend">
+            <div class="wb-lrow"><span class="wb-dot seg-sp"></span><span class="wb-lname">系统提示词</span><span class="wb-lval">~12.3K 个 token</span></div>
+            <div class="wb-lrow"><span class="wb-dot seg-tools"></span><span class="wb-lname">工具及子智能体（含 MCP）</span><span class="wb-lval">~28.4K 个 token</span></div>
+            <div class="wb-lrow"><span class="wb-dot seg-conv"></span><span class="wb-lname">对话消息</span><span class="wb-lval">~48.9K 个 token</span></div>
+            <div class="wb-lrow">
+              <span class="cnt-ico"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></span>
+              <span class="wb-lname">连接器及MCP</span><span class="wb-lval">3/5 已连接 · 42 工具</span>
+            </div>
+            <div class="wb-lrow">
+              <span class="cnt-ico"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 13 9 5 9-5"/></svg></span>
+              <span class="wb-lname">技能</span><span class="wb-lval">12 个（模型可调用 9）</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="note">数据来源：WB 样式/文案取自 WorkBuddy 5.13.1 app.asar（src-CA5C3h-7.css / src-BhQeyxAO.js / i18n zh）；DSH 样式取自 DSH 0.3.0-rc.2 ContextMeter.module.css；数据口径 contextPressure / contextBreakdown（useProjection 标准注入）。</div>
+</div>
+</body>
+</html>

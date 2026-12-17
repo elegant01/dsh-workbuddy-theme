@@ -31,6 +31,17 @@ window.__ModuleLoader__.load({
       console.info('[dsh-workbuddy-theme] require("react") 失败，设置页入口跳过：', error)
     }
 
+    /** 宿主 apply(ctx) 存下的上下文：槽位组件从这里取 ctx.remote 等服务。 */
+    let HOST_CTX = null
+
+    /** 宿主 ctx 上的 remote 服务：未注入或宿主缺该服务时读属性会被 cordis 代理
+     *  直接抛「cannot get property "remote" without inject」，这里统一软着陆。 */
+    function hostRemote() {
+      try {
+        return HOST_CTX !== null && HOST_CTX !== undefined && HOST_CTX.remote ? HOST_CTX.remote : null
+      } catch { return null }
+    }
+
     /** 覆盖层来源标识（同名再调用即整层替换并置顶）。 */
     const SOURCE = 'dsh-workbuddy-theme'
     const STYLE_ID = 'dsh-workbuddy-theme-css'

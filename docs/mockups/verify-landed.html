@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>落地验证 · 真实 client.js</title>
+<style>
+  :root{
+    --label-primary:#1f2329; --label-secondary:#646a73; --label-tertiary:#8f959e;
+    --bg-page:#eef0f2; --bg-app:#f5f6f7; --surface:#fff; --bubble:#f2f3f5;
+    --line:rgba(0,0,0,.07); --brand:#00c29a; --brand-deep:#069e7d;
+    --font-ui:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg-page);color:var(--label-primary);font-family:var(--font-ui)}
+  body{padding:26px 0 60px}
+  .wrap{width:1220px;margin:0 auto}
+  h1{font-size:19px;font-weight:650;margin:0 0 4px}
+  .sub{font-size:13px;color:var(--label-secondary);line-height:1.7;margin:0 0 16px}
+  .sub code,.note code{font:12px Consolas,monospace;background:rgba(0,0,0,.05);border-radius:4px;padding:1px 5px}
+  .badge{display:inline-block;font-size:11px;padding:2px 8px;border-radius:99px;background:#e8f9f4;color:var(--brand-deep);margin-left:8px;vertical-align:middle}
+  .toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:14px 0}
+  .btn{border:0;border-radius:9px;padding:8px 14px;font:inherit;font-size:13px;background:#fff;color:var(--label-primary);cursor:pointer;box-shadow:0 0 0 1px var(--line)}
+  .btn:hover{background:#f3f5f6}
+  .btn.on{background:var(--brand);color:#fff;box-shadow:none;font-weight:600}
+  .seg{display:inline-flex;background:#e5e7e9;border-radius:9px;padding:3px;gap:2px}
+  .seg button{border:0;background:transparent;border-radius:7px;padding:6px 13px;font:inherit;font-size:12.5px;color:var(--label-secondary);cursor:pointer}
+  .seg button.on{background:#fff;color:var(--label-primary);box-shadow:0 1px 3px rgba(0,0,0,.1);font-weight:600}
+  .hint{font-size:12px;color:var(--label-tertiary)}
+  .note{font-size:12.5px;color:var(--label-secondary);line-height:1.7;margin:10px 0 0;padding:10px 14px;background:#fff;border-radius:10px;box-shadow:0 0 0 1px var(--line)}
+
+  .stage{position:relative;width:1220px;height:660px;background:var(--bg-app);border-radius:14px;overflow:hidden;box-shadow:0 22px 56px rgba(15,23,42,.16);display:flex;flex-direction:column;margin-bottom:8px}
+  .titlebar{height:42px;flex:none;display:flex;align-items:center;gap:10px;padding:0 14px;border-bottom:1px solid var(--line);background:var(--surface)}
+  .dots{display:flex;gap:7px}.dots i{width:11px;height:11px;border-radius:50%;background:#e4e6e9}
+  .wtitle{font-size:12.5px;color:var(--label-secondary)}
+  .appbody{flex:1;display:flex;min-height:0}
+  .sidebar{width:224px;flex:none;background:#f0f2f4;border-right:1px solid var(--line);padding:12px 10px}
+  .sb-row{padding:8px 10px;border-radius:8px;font-size:12.5px;color:var(--label-secondary);display:flex;align-items:center;gap:8px}
+  .sb-row.on{background:#fff;color:var(--label-primary);box-shadow:0 0 0 1px var(--line)}
+  .sb-row .d{width:6px;height:6px;border-radius:50%;background:#c9cdd2}.sb-row.on .d{background:var(--brand)}
+  .main{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;background:var(--surface);position:relative}
+  .tabs{height:44px;flex:none;display:flex;align-items:flex-end;gap:2px;padding:0 20px;border-bottom:1px solid var(--line)}
+  .tab{position:relative;padding:12px 12px 11px;font-size:13px;color:var(--label-tertiary);cursor:pointer}
+  .tab.on{color:var(--label-primary);font-weight:600}
+  .tab.on::after{content:"";position:absolute;left:12px;right:12px;bottom:-1px;height:2px;background:var(--brand);border-radius:2px}
+  .view{flex:1;min-height:0;overflow:auto}
+  .view[hidden]{display:none}
+  /* 让 [data-conversation-scroll] 自身成为滚动容器：真实 findScroller() 与页面按钮必须滚同一个元素 */
+  #scroller{height:100%;overflow:auto}
+  .chatcol{width:700px;max-width:calc(100% - 40px);margin:0 auto;padding:20px 0 40px}
+  .ur{display:flex;justify-content:flex-end;margin-bottom:18px}
+  .bub{max-width:76%;background:var(--bubble);border-radius:12px;padding:9px 14px;font-size:14px;line-height:1.7}
+  .ai{font-size:14px;line-height:1.8;color:rgba(31,35,41,.86)}.ai p{margin:0 0 9px}
+  .hero{text-align:center;color:var(--label-tertiary);padding:70px 0}
+  .hero .big{font-size:23px;color:var(--label-primary);font-weight:600;margin-bottom:8px}
+
+  /* 真实宿主的 composer 结构：dock 槽位（.dsh-wb-actions）在输入卡上方 */
+  .composer-seat{flex:none;padding:0 24px 16px;background:var(--surface);position:relative}
+  .dsh-wb-actions{position:relative;display:flex;gap:6px;height:6px;padding:0 2px}
+  .composer-card{max-width:848px;margin:0 auto;border-radius:18px;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.08),0 8px 22px rgba(15,23,42,.05);padding:14px 16px}
+  .composer-ph{font-size:14px;color:#a6abb2;padding-bottom:22px}
+  .comp-row{display:flex;align-items:center;gap:9px}
+  .chip{font-size:12px;color:var(--label-secondary);background:var(--bubble);border-radius:999px;padding:5px 10px}
+  .send{margin-left:auto;width:30px;height:30px;border-radius:50%;background:var(--brand);display:grid;place-items:center;color:#fff}
+
+  /* 立牌本体占位：真实环境是精灵图，这里用一个等价尺寸的 SVG 便于观察显隐 */
+  .perch-demo{width:72px;height:78px}
+  .perch-demo svg{width:100%;height:100%;display:block;filter:drop-shadow(0 2px 3px rgba(0,0,0,.12))}
+
+  .state{font:12px Consolas,monospace;color:var(--brand-deep);background:#e8f9f4;border-radius:8px;padding:8px 12px;margin-top:10px}
+  .err{color:#b42318;background:#fef3f2;border-radius:8px;padding:10px 14px;font-size:12.5px;margin:10px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>落地验证 <span class="badge">加载真实 client.js</span></h1>
+  <p class="sub">这个页面把两个包<strong>构建后的真实 <code>client.js</code></strong> 注入一个模拟宿主 DOM 并调用 <code>apply()</code>。你看到的效果就是真实代码在跑：立牌门控用真实 CSS 规则与真实开关键，蒙层用真实 <code>installScrollShade()</code>。</p>
+
+  <div id="errBox"></div>
+
+  <div class="toolbar">
+    <span class="hint">立牌常驻开关：</span>
+    <div class="seg" id="perchSeg">
+      <button data-v="off" class="on">关（仅新对话）</button>
+      <button data-v="on">开（所有页面）</button>
+    </div>
+    <span class="hint" id="perchState"></span>
+  </div>
+
+  <div class="stage">
+    <div class="titlebar"><div class="dots"><i></i><i></i><i></i></div><div class="wtitle">DSH · 落地验证</div></div>
+    <div class="appbody">
+      <aside class="sidebar">
+        <div class="sb-row on"><i class="d"></i><span>修登录页报错</span></div>
+        <div class="sb-row"><i class="d"></i><span>整理需求文档</span></div>
+        <div class="sb-row"><i class="d"></i><span>排查打包体积</span></div>
+      </aside>
+      <main class="main" id="main">
+        <div class="tabs" id="tabs">
+          <div class="tab on" data-view="chat">对话</div>
+          <div class="tab" data-view="new">新会话</div>
+        </div>
+
+        <!-- 普通对话页：hero 类不存在，立牌只有常驻开时才显示 -->
+        <div class="view" id="v-chat">
+          <div data-conversation-scroll id="scroller">
+            <div class="chatcol" id="chatcol"></div>
+          </div>
+        </div>
+        <!-- 新会话页：带 an3WzG_composerHero，立牌默认就显示 -->
+        <div class="view" id="v-new" hidden>
+          <div class="hero" style="height:100%"><div class="big">今天想做点什么？</div><div>描述一个任务，WorkBuddy 会自主规划并执行</div></div>
+        </div>
+
+        <!-- 输入卡 + dock 槽位；真实门控 CSS 会作用于这里的立牌 -->
+        <div class="composer-seat" id="composerSeat">
+          <div class="dsh-wb-actions an3WzG_composerHero" id="heroDock">
+            <button class="dsh-wb-perch" id="heroPerch" title="新会话立牌">
+              <span class="perch-demo"><svg viewBox="0 0 120 128"><path d="M60 36c20 0 35 13 36 33 1 20-12 35-36 35S22 90 23 69c1-20 17-33 37-33z" fill="#00c29a"/><ellipse cx="60" cy="84" rx="22" ry="16" fill="#eafff8"/><circle cx="46" cy="66" r="5" fill="#123c33"/><circle cx="74" cy="66" r="5" fill="#123c33"/><path d="M55 80q5 5 10 0" stroke="#0d6b57" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg></span>
+            </button>
+          </div>
+          <div class="dsh-wb-actions" id="normalDock">
+            <button class="dsh-wb-perch" id="normalPerch" title="对话页立牌">
+              <span class="perch-demo"><svg viewBox="0 0 120 128"><path d="M60 36c20 0 35 13 36 33 1 20-12 35-36 35S22 90 23 69c1-20 17-33 37-33z" fill="#00c29a"/><ellipse cx="60" cy="84" rx="22" ry="16" fill="#eafff8"/><circle cx="46" cy="66" r="5" fill="#123c33"/><circle cx="74" cy="66" r="5" fill="#123c33"/><path d="M55 80q5 5 10 0" stroke="#0d6b57" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg></span>
+            </button>
+          </div>
+          <div class="composer-card" data-composer-card id="composerCard">
+            <div class="composer-ph">给 DSH 发消息…</div>
+            <div class="comp-row"><span class="chip">＋ 附件</span><span class="chip">标准模式</span><span class="send">↑</span></div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <div class="toolbar" style="margin-top:16px">
+    <span class="hint">蒙层：滚到对话顶部验证（无需开关，默认有）</span>
+    <button class="btn" id="toTop">滚到顶部</button>
+    <button class="btn" id="toBottom">回到底部</button>
+    <span class="hint" id="shadeState"></span>
+  </div>
+  <p class="note" id="probeNote">探测中…</p>
+</div>
+
+<script>
+/* ---------- 1. 最小 Cordis/ModuleLoader 桩 ---------- */
+window.__frontExports = {}
+window.__ModuleLoader__ = {
+  load(def) {
+    try {
+      const exp = def.factory(function (name) {
+        if (name === 'react') throw new Error('no react in verify page')
+        throw new Error('no module ' + name)
+      })
+      window.__frontExports[def.id] = exp
+    } catch (e) {
+      window.__loadErr = (window.__loadErr || '') + def.id + ': ' + e.message + '\n'
+    }
+  },
+}
+</script>
+<!-- 真实构建产物 -->
+<script src="../../dsh-familiars/client.js"></script>
+<script src="../../client.js"></script>
+<script>
+(function () {
+  const errBox = document.getElementById('errBox')
+  const fail = (msg) => { errBox.insertAdjacentHTML('beforeend', '<div class="err">' + msg + '</div>') }
+  if (window.__loadErr) fail('加载报错：<br>' + window.__loadErr.replace(/\n/g, '<br>'))
+
+  /* ---------- 2. mock 宿主 ctx ---------- */
+  const noopDispose = () => {}
+  const themeSvc = { overrideTokens: () => noopDispose }
+  const slotsSvc = {
+    inject: () => noopDispose,
+    register: () => noopDispose,
+    on: () => noopDispose,
+  }
+  const ctx = {
+    get(name) {
+      if (name === 'theme') return themeSvc
+      if (name === 'slots') return slotsSvc
+      return null
+    },
+    inject: () => noopDispose,
+    on: () => noopDispose,
+    effect: (fn) => { try { fn() } catch {} return noopDispose },
+  }
+
+  /* 侧栏探测节点：让主题 installStructure 的 probe() 命中，data-dsh-wb 挂上 */
+  const probe = document.createElement('div')
+  probe.className = 'wtg9ga_root'
+  probe.style.display = 'none'
+  document.body.appendChild(probe)
+
+  /* ---------- 3. 调用真实 apply() ---------- */
+  try {
+    window.__frontExports['dsh-familiars']?.apply(ctx)
+  } catch (e) {
+    fail('familiars.apply() 抛错（可能仍部分生效）：' + e.message)
+  }
+  try {
+    window.__frontExports['dsh-workbuddy-theme']?.apply(ctx)
+  } catch (e) {
+    fail('theme.apply() 抛错（可能仍部分生效）：' + e.message)
+  }
+
+  /* 等一帧后读真实状态 */
+  setTimeout(function () {
+    const html = document.documentElement
+    const parts = []
+    parts.push('data-dsh-wb=' + (html.hasAttribute('data-dsh-wb') ? '有' : '无'))
+    parts.push('data-dsh-wb-pet=' + html.getAttribute('data-dsh-wb-pet'))
+    const paOn = html.getAttribute('data-dsh-wb-perch-always') === 'on'
+    parts.push('perch-always=' + html.getAttribute('data-dsh-wb-perch-always'))
+    /* 用真实 apply 后的门控属性反向同步开关高亮，保证 UI = 真实状态 */
+    document.getElementById('perchSeg').querySelectorAll('button').forEach(b => b.classList.toggle('on', (b.dataset.v === 'on') === paOn))
+    const heroPerch = document.getElementById('heroPerch')
+    const normalPerch = document.getElementById('normalPerch')
+    parts.push('hero立牌 display=' + getComputedStyle(heroPerch).display)
+    parts.push('对话页立牌 display=' + getComputedStyle(normalPerch).display)
+    document.getElementById('probeNote').innerHTML = '真实状态：<code>' + parts.join(' · ') + '</code>'
+    updateShadeState()
+  }, 120)
+
+  /* ---------- 4. 立牌开关：写真实 localStorage 键 + 属性 ---------- */
+  const perchSeg = document.getElementById('perchSeg')
+  function setPerchAlways(on) {
+    try {
+      if (on) localStorage.setItem('dsh-familiars:perch-always', '1')
+      else localStorage.removeItem('dsh-familiars:perch-always')
+    } catch {}
+    htmlSet('data-dsh-wb-perch-always', on ? 'on' : 'off')
+    perchSeg.querySelectorAll('button').forEach(b => b.classList.toggle('on', (b.dataset.v === 'on') === on))
+    document.getElementById('perchState').textContent = on
+      ? '键 dsh-familiars:perch-always=1 → 两页立牌都应显示'
+      : '键不存在 → 只有新会话立牌显示'
+    setTimeout(function () {
+      document.getElementById('probeNote').innerHTML = '真实状态：<code>'
+        + 'hero立牌 display=' + getComputedStyle(document.getElementById('heroPerch')).display
+        + ' · 对话页立牌 display=' + getComputedStyle(document.getElementById('normalPerch')).display
+        + '</code>'
+    }, 60)
+  }
+  function htmlSet(name, value) {
+    if (value === null) document.documentElement.removeAttribute(name)
+    else document.documentElement.setAttribute(name, value)
+  }
+  perchSeg.addEventListener('click', e => {
+    const b = e.target.closest('button')
+    if (b) setPerchAlways(b.dataset.v === 'on')
+  })
+
+  /* ---------- 5. 页面 tab 切换（只切视图，dock 常驻） ---------- */
+  const tabs = document.getElementById('tabs')
+  tabs.addEventListener('click', e => {
+    const t = e.target.closest('.tab')
+    if (!t) return
+    tabs.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === t))
+    document.getElementById('v-chat').hidden = t.dataset.view !== 'chat'
+    document.getElementById('v-new').hidden = t.dataset.view !== 'new'
+    document.getElementById('heroDock').style.display = t.dataset.view === 'new' ? '' : 'none'
+    document.getElementById('normalDock').style.display = t.dataset.view === 'chat' ? '' : 'none'
+  })
+  /* 初始：对话页 → 只显示 normalDock */
+  document.getElementById('heroDock').style.display = 'none'
+
+  /* ---------- 6. 蒙层：填充对话 + 滚动按钮 ---------- */
+  const col = document.getElementById('chatcol')
+  let rows = ''
+  for (let i = 0; i < 12; i++) rows += '<div class="ur"><div class="bub">第 ' + (i + 1) + ' 轮提问：帮我排查一个线上问题</div></div><div class="ai"><p>已定位原因并给出修复方案，第 ' + (i + 1) + ' 轮。</p></div>'
+  col.innerHTML = rows
+
+  const scroller = document.getElementById('scroller')
+  document.getElementById('toTop').onclick = () => scroller.scrollTo({ top: 0, behavior: 'smooth' })
+  document.getElementById('toBottom').onclick = () => scroller.scrollTo({ top: scroller.scrollHeight, behavior: 'smooth' })
+  scroller.addEventListener('scroll', updateShadeState, { passive: true })
+  function updateShadeState() {
+    const shade = document.querySelector('.dsh-wb-shade')
+    const dist = Math.round(scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight)
+    const on = shade && shade.classList.contains('is-on')
+    document.getElementById('shadeState').textContent =
+      '滚动距底 ' + dist + 'px → 蒙层 ' + (on ? '显示' : '隐藏') + (shade ? '' : '（未挂载）')
+  }
+})();
+</script>
+</body>
+</html>

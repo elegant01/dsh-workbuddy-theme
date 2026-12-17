@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>立牌全页面 &amp; 输入框上方蒙层 · 效果预览</title>
+<style>
+:root{
+  --label-primary:#1f2329; --label-secondary:#646a73; --label-tertiary:#8f959e;
+  --bg-page:#eef0f2; --bg-app:#f5f6f7; --surface:#fff; --bubble:#f2f3f5;
+  --line:rgba(0,0,0,.07); --brand:#00c29a; --brand-deep:#069e7d;
+  --font:"HarmonyOS Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg-page);color:var(--label-primary);font-family:var(--font)}
+body{padding:28px 0 64px}
+.wrap{width:1200px;margin:0 auto}
+h1{font-size:20px;font-weight:650;margin:0 0 5px}
+.sub{font-size:13px;color:var(--label-secondary);line-height:1.7;margin:0 0 16px}
+.sub b{color:var(--brand-deep);font-weight:600}
+.tabs{display:flex;gap:8px;margin-bottom:16px}
+.tabs button{border:0;background:#fff;border-radius:9px;padding:9px 18px;font:inherit;font-size:14px;color:var(--label-secondary);cursor:pointer;box-shadow:0 0 0 1px var(--line)}
+.tabs button.on{background:var(--brand);color:#fff;box-shadow:none;font-weight:600}
+.panel{display:none}.panel.on{display:block}
+.toolbar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+.seg{display:inline-flex;background:#e5e7e9;border-radius:9px;padding:3px;gap:2px}
+.seg button{border:0;background:transparent;border-radius:7px;padding:6px 13px;font:inherit;font-size:12.5px;color:var(--label-secondary);cursor:pointer}
+.seg button.on{background:#fff;color:var(--label-primary);box-shadow:0 1px 3px rgba(0,0,0,.1);font-weight:600}
+.btn{border:0;border-radius:9px;padding:8px 14px;font:inherit;font-size:13px;background:#fff;color:var(--label-primary);cursor:pointer;box-shadow:0 0 0 1px var(--line)}
+.btn:hover{background:#f3f5f6}
+.hint{font-size:12px;color:var(--label-tertiary)}
+
+/* ===== 模拟 DSH 整窗 ===== */
+.stage{position:relative;width:1200px;height:700px;background:var(--bg-app);border-radius:14px;overflow:hidden;box-shadow:0 24px 60px rgba(15,23,42,.16),0 2px 8px rgba(15,23,42,.08);display:flex;flex-direction:column}
+.titlebar{height:44px;flex:none;display:flex;align-items:center;gap:10px;padding:0 14px;border-bottom:1px solid var(--line);background:var(--surface)}
+.dots{display:flex;gap:7px}.dots i{width:11px;height:11px;border-radius:50%;background:#e4e6e9}
+.wtitle{font-size:12.5px;color:var(--label-secondary)}
+.wright{margin-left:auto;display:flex;gap:14px;color:var(--label-tertiary)}
+.appbody{flex:1;display:flex;min-height:0}
+.sidebar{width:236px;flex:none;background:#f0f2f4;border-right:1px solid var(--line);padding:12px 10px;display:flex;flex-direction:column;gap:3px}
+.sb-head{display:flex;align-items:center;justify-content:space-between;padding:2px 8px 10px;font-size:13px;font-weight:600}
+.sb-new{width:24px;height:24px;border-radius:7px;display:grid;place-items:center;background:#fff;box-shadow:0 0 0 1px var(--line);font-size:15px;color:var(--label-secondary)}
+.sb-row{padding:8px 10px;border-radius:8px;font-size:12.5px;color:var(--label-secondary);display:flex;align-items:center;gap:8px;white-space:nowrap;overflow:hidden}
+.sb-row.on{background:#fff;color:var(--label-primary);box-shadow:0 0 0 1px var(--line)}
+.sb-row .d{width:6px;height:6px;border-radius:50%;background:#c9cdd2;flex:none}.sb-row.on .d{background:var(--brand)}
+.main{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;background:var(--surface);position:relative}
+.vtabs{height:46px;flex:none;display:flex;align-items:flex-end;gap:2px;padding:0 22px;border-bottom:1px solid var(--line);background:#fff}
+.vtab{position:relative;padding:12px 12px 11px;font-size:13px;color:var(--label-tertiary);cursor:pointer}
+.vtab.on{color:var(--label-primary);font-weight:600}
+.vtab.on::after{content:"";position:absolute;left:12px;right:12px;bottom:-1px;height:2px;background:var(--brand);border-radius:2px}
+.view{flex:1;min-height:0;overflow:auto;padding:22px 0 6px}
+.view[hidden]{display:none}
+.chat{width:700px;max-width:calc(100% - 48px);margin:0 auto;padding:0 8px}
+.ur{display:flex;justify-content:flex-end;margin-bottom:20px}
+.bub{max-width:78%;background:var(--bubble);border-radius:12px;padding:9px 14px;font-size:14px;line-height:1.7}
+.ai{font-size:14px;line-height:1.8;color:rgba(31,35,41,.86)}
+.ai p{margin:0 0 10px}.ai code{font:12.5px Consolas,monospace;background:rgba(0,0,0,.05);border-radius:4px;padding:1px 5px}
+.lib{width:700px;max-width:calc(100% - 48px);margin:0 auto}
+.libcard{border:1px solid var(--line);border-radius:12px;padding:13px 16px;margin-bottom:11px;display:flex;gap:12px;align-items:center}
+.libico{width:34px;height:34px;border-radius:9px;background:#e8f9f4;color:var(--brand-deep);display:grid;place-items:center;font-size:16px}
+.libcard b{font-size:13.5px;display:block;margin-bottom:2px}
+.libcard span{font-size:12px;color:var(--label-tertiary)}
+.setgrid{width:700px;max-width:calc(100% - 48px);margin:0 auto;display:flex;flex-direction:column;gap:10px}
+.setrow{display:flex;align-items:center;justify-content:space-between;border:1px solid var(--line);border-radius:11px;padding:12px 16px;font-size:13.5px}
+.sw{width:36px;height:20px;border-radius:99px;background:var(--brand);position:relative;flex:none}
+.sw::after{content:"";position:absolute;right:3px;top:3px;width:14px;height:14px;border-radius:50%;background:#fff}
+.hero{width:700px;max-width:calc(100% - 48px);margin:46px auto;text-align:center;color:var(--label-tertiary)}
+.hero .big{font-size:24px;color:var(--label-primary);font-weight:600;margin-bottom:8px}
+.composer-wrap{position:relative;flex:none;padding:8px 24px 16px;background:#fff}
+.composer{position:relative;width:700px;max-width:100%;margin:0 auto;border-radius:18px;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.09),0 8px 22px rgba(15,23,42,.06);padding:12px 14px 10px}
+.composer .ph{font-size:14px;color:#a6abb2;padding:2px 2px 24px}
+.comp-row{display:flex;align-items:center;gap:9px}
+.chip{font-size:12px;color:var(--label-secondary);background:var(--bubble);border-radius:999px;padding:5px 10px}
+.send{margin-left:auto;width:30px;height:30px;border-radius:50%;background:var(--brand);display:grid;place-items:center;color:#fff}
+/* 常驻方案：切到无输入框页面时只把输入卡隐形、保留占位，立牌照常在右上角 */
+.composer-wrap.soft-hidden{visibility:hidden}
+.composer-wrap.soft-hidden .perch{visibility:visible}
+
+/* ===== 立牌：始终贴在输入框右上角 ===== */
+.perch{position:absolute;right:16px;bottom:100%;margin-bottom:-12px;width:104px;height:112px;cursor:grab;user-select:none;touch-action:none;z-index:60;filter:drop-shadow(0 8px 12px rgba(6,158,125,.3));animation:breathe 3.4s ease-in-out infinite}
+.perch.dragging{cursor:grabbing;animation:none}
+.perch-body{width:100%;height:100%;display:block}
+.perch-shadow{position:absolute;left:20%;right:20%;bottom:-2px;height:11px;border-radius:50%;background:radial-gradient(closest-side,rgba(6,158,125,.2),transparent)}
+@keyframes breathe{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+@keyframes wave{0%,100%{transform:rotate(0)}30%{transform:rotate(-16deg)}60%{transform:rotate(-6deg)}}
+.perch.wave .arm{transform-box:fill-box;transform-origin:50% 20%;animation:wave .6s ease-in-out}
+.legend{width:1200px;margin:14px auto 0;font-size:12.5px;color:var(--label-secondary);line-height:1.75}
+.legend b{color:var(--label-primary)}
+.legend code{font:12px Consolas,monospace;background:rgba(0,0,0,.05);border-radius:4px;padding:1px 5px}
+
+/* ===== 场景二：输入框上方的渐变阴影 + 滚动出现的向下按钮 ===== */
+.scrollzone{position:relative;flex:1;min-height:0;display:flex}
+.chatstage .chatscroll{flex:1;min-height:0;overflow:auto;position:relative}
+.chatstage .inner{width:700px;max-width:calc(100% - 48px);margin:0 auto;padding:18px 0 40px;display:flex;flex-direction:column;gap:2px}
+.chatstage .msg{margin-top:14px}
+.composer-area{position:relative;flex:none}
+/* 向下按钮：滚到非底部时从输入框上方浮出 */
+.scroll-down{position:absolute;left:50%;bottom:calc(100% + 30px);transform:translateX(-50%) translateY(6px);z-index:8;width:34px;height:34px;border-radius:50%;border:0;background:#fff;color:var(--brand-deep);font-size:17px;line-height:1;display:grid;place-items:center;box-shadow:0 3px 12px rgba(15,23,42,.14),0 0 0 1px rgba(0,0,0,.05);cursor:pointer;opacity:0;pointer-events:none;transition:opacity .22s ease,transform .22s ease}
+.scroll-down.show{opacity:1;transform:translateX(-50%) translateY(0);pointer-events:auto}
+/* 蒙层：贴在输入卡上方，从白到透明向上过渡，盖住向下按钮 */
+.fade-shade{position:absolute;left:0;right:0;bottom:100%;height:86px;z-index:9;pointer-events:none;background:linear-gradient(to top,#fff 0%,rgba(255,255,255,.92) 26%,rgba(255,255,255,.55) 58%,rgba(255,255,255,0) 100%);opacity:0;transition:opacity .24s ease}
+.fade-shade.show{opacity:1}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>立牌全页面常驻 &amp; 输入框上方蒙层 · 效果预览</h1>
+  <p class="sub">两处按你的意思重做。<b>场景一</b>：立牌固定在输入框卡片右上角，差别只在切页面时消不消失。<b>场景二</b>：上滑后输入框上方浮出「向下按钮」，再盖一层从白到透明的渐变阴影。纯前端模拟，未改插件源码。</p>
+
+  <div class="tabs">
+    <button class="on" data-panel="p1">① 立牌 · 全页面常驻</button>
+    <button data-panel="p2">② 输入框上方蒙层</button>
+  </div>
+
+  <!-- ============ 场景一 ============ -->
+  <section class="panel on" id="p1">
+    <div class="toolbar">
+      <div class="seg" id="scopeSeg">
+        <button class="on" data-scope="cur">现状 · 仅输入框</button>
+        <button data-scope="all">新 · 所有页面</button>
+      </div>
+      <span class="hint">点上面的页面标签观察立牌；两种模式它都在输入框右上角，新方案切页不消失、可拖动</span>
+    </div>
+
+    <div class="stage" id="stage1">
+      <div class="titlebar">
+        <div class="dots"><i></i><i></i><i></i></div>
+        <div class="wtitle">DSH · 修一下登录页的接口报错</div>
+        <div class="wright"><span>↗</span><span>⋯</span></div>
+      </div>
+      <div class="appbody">
+        <aside class="sidebar">
+          <div class="sb-head"><b>会话</b><span class="sb-new">＋</span></div>
+          <div class="sb-row on"><i class="d"></i><span>修一下登录页的接口报错</span></div>
+          <div class="sb-row"><i class="d"></i><span>整理本周的需求文档</span></div>
+          <div class="sb-row"><i class="d"></i><span>给插件加一个配置项</span></div>
+          <div class="sb-row"><i class="d"></i><span>排查打包体积</span></div>
+          <div class="sb-row"><i class="d"></i><span>写一版发布说明</span></div>
+        </aside>
+        <main class="main">
+          <div class="vtabs" id="viewTabs">
+            <div class="vtab" data-view="chat">对话</div>
+            <div class="vtab on" data-view="new">新会话</div>
+            <div class="vtab" data-view="lib">资料库</div>
+            <div class="vtab" data-view="set">设置</div>
+          </div>
+          <div class="view" id="v-chat" hidden>
+            <div class="chat">
+              <div class="ur"><div class="bub">帮我看下登录页这个 422 报错，顺便看看错在哪</div></div>
+              <div class="ai"><p>这个 422 是请求头里少了 <code>X-Workspace-Id</code>，服务端在入口就拒掉了，还没到业务逻辑。</p><p>补上工作区 id 之后能过；另外同一秒并发偏高时还会偶发 429，建议客户端加一层退避重试。</p></div>
+            </div>
+          </div>
+          <div class="view" id="v-new">
+            <div class="hero"><div class="big">今天想做点什么？</div><div>描述一个任务，WorkBuddy 会自主规划并执行</div></div>
+          </div>
+          <div class="view" id="v-lib" hidden>
+            <div class="lib">
+              <div class="libcard"><div class="libico">▤</div><div><b>接口排查记录.md</b><span>自动归位 · 3 分钟前 · 2.1 KB</span></div></div>
+              <div class="libcard"><div class="libico">▤</div><div><b>登录页退出码对照.xlsx</b><span>待确认 · 今天 18:02 · 14 KB</span></div></div>
+              <div class="libcard"><div class="libico">▤</div><div><b>429 退避方案.md</b><span>库内文件 · 昨天 · 6.8 KB</span></div></div>
+            </div>
+          </div>
+          <div class="view" id="v-set" hidden>
+            <div class="setgrid">
+              <div class="setrow"><span>启用 WorkBuddy 主题</span><span class="sw"></span></div>
+              <div class="setrow"><span>宠物联动</span><span class="sw"></span></div>
+              <div class="setrow"><span>启动动画</span><span class="sw"></span></div>
+              <div class="setrow"><span>字号密度</span><span style="color:var(--label-tertiary)">标准</span></div>
+            </div>
+          </div>
+          <div class="composer-wrap" id="composerWrap">
+            <div class="composer">
+              <div class="ph">给 DSH 发消息…</div>
+              <div class="comp-row"><span class="chip">＋ 附件</span><span class="chip">标准模式</span><span class="send">↑</span></div>
+              <div class="perch" id="perch1" title="点我挥手 / 可拖动">
+              <svg class="perch-body" viewBox="0 0 120 128" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <defs>
+                  <linearGradient id="pg1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3ee0bd"/><stop offset="1" stop-color="#00a884"/></linearGradient>
+                  <linearGradient id="pgb1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#eafff8"/><stop offset="1" stop-color="#c8f7ea"/></linearGradient>
+                </defs>
+                <line x1="60" y1="40" x2="60" y2="24" stroke="#0e8e72" stroke-width="3" stroke-linecap="round"/>
+                <circle cx="60" cy="21" r="4.5" fill="#7cf3d8"/><circle cx="60" cy="21" r="2.2" fill="#2dd4b0"/>
+                <path d="M60 36c20 0 35 13 36 33 1 20-12 35-36 35S22 90 23 69c1-20 17-33 37-33z" fill="url(#pg1)"/>
+                <ellipse cx="60" cy="84" rx="22" ry="16" fill="url(#pgb1)" opacity=".9"/>
+                <circle cx="26" cy="56" r="7" fill="#22c7a4"/><circle cx="94" cy="56" r="7" fill="#22c7a4"/>
+                <ellipse cx="46" cy="66" rx="4.6" ry="6" fill="#123c33"/><ellipse cx="74" cy="66" rx="4.6" ry="6" fill="#123c33"/>
+                <circle cx="47.6" cy="63.6" r="1.7" fill="#fff"/><circle cx="75.6" cy="63.6" r="1.7" fill="#fff"/>
+                <ellipse cx="33" cy="78" rx="5" ry="3" fill="#ffb3a7" opacity=".55"/><ellipse cx="87" cy="78" rx="5" ry="3" fill="#ffb3a7" opacity=".55"/>
+                <path d="M55 80q5 5 10 0" stroke="#0d6b57" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+                <circle cx="25" cy="88" r="8" fill="#19bd9b"/>
+                <g class="arm"><circle cx="95" cy="88" r="8" fill="#19bd9b"/></g>
+                <ellipse cx="46" cy="106" rx="8" ry="5" fill="#0fa886"/><ellipse cx="74" cy="106" rx="8" ry="5" fill="#0fa886"/>
+              </svg>
+                <div class="perch-shadow"></div>
+              </div>
+            </div>
+          </div>
+        </main>
+      </div>
+    </div>
+    <p class="legend" id="legend1"><b>现状：</b>立牌靠 <code>.an3WzG_composerHero</code> 门控，只在新会话的输入卡右上角显示，切到「对话 / 资料库 / 设置」就没了。点「新 · 所有页面」看常驻效果。</p>
+  </section>
+
+  <!-- ============ 场景二 ============ -->
+  <section class="panel" id="p2">
+    <div class="toolbar">
+      <button class="btn" id="simUp">模拟上滑</button>
+      <button class="btn" id="simDown">回到最新</button>
+      <span class="hint">直接滚动对话区也行：离开底部 → 向下按钮浮出 → 上方渐变阴影盖住它</span>
+    </div>
+
+    <div class="stage chatstage" id="stage2">
+      <div class="titlebar">
+        <div class="dots"><i></i><i></i><i></i></div>
+        <div class="wtitle">DSH · 会话历史导航</div>
+        <div class="wright"><span>↗</span><span>⋯</span></div>
+      </div>
+      <div class="main" style="border-radius:0 0 14px 14px">
+        <div class="vtabs"><div class="vtab on">对话</div><div class="vtab">资料库</div></div>
+        <div class="scrollzone">
+          <div class="chatscroll" id="chatscroll"><div class="inner" id="chatInner"></div></div>
+        </div>
+        <div class="composer-area">
+          <div class="fade-shade" id="fadeShade"></div>
+          <button class="scroll-down" id="scrollDown" title="回到最新消息">↓</button>
+          <div class="composer-wrap">
+            <div class="composer">
+              <div class="ph">说说你想完成什么，Enter 发送</div>
+              <div class="comp-row"><span class="chip">＋ 附件</span><span class="chip">标准模式</span><span class="send">↑</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <p class="legend"><b>说明：</b>渐变阴影贴在输入卡上沿，底部纯白、向上过渡到透明；「向下按钮」在滚动离开底部时浮出，位置落在阴影覆盖范围内，被这层白→透明的阴影压住。回到底部时两者一起淡出。</p>
+  </section>
+</div>
+
+<script>
+(function(){
+  /* ---------- 顶部 tab ---------- */
+  var tabs = document.querySelectorAll('.tabs button');
+  tabs.forEach(function(t){
+    t.onclick = function(){
+      tabs.forEach(function(x){ x.classList.toggle('on', x === t) });
+      document.querySelectorAll('.panel').forEach(function(p){ p.classList.toggle('on', p.id === t.dataset.panel) });
+    };
+  });
+
+  /* ---------- 场景一：立牌固定在输入框右上角 + 切页常驻 ---------- */
+  var composerWrap = document.getElementById('composerWrap');
+  var perch = document.getElementById('perch1');
+  var legend1 = document.getElementById('legend1');
+  var scope = 'cur', view = 'new';
+
+  function refresh(){
+    var hasComposer = (view === 'chat' || view === 'new');
+    composerWrap.style.display = '';
+    composerWrap.classList.toggle('soft-hidden', !hasComposer && scope === 'all');
+    perch.style.visibility = (scope === 'cur' && !hasComposer) ? 'hidden' : '';
+    if (scope === 'cur') {
+      perch.style.left = ''; perch.style.top = ''; perch.style.right = ''; perch.style.bottom = ''; perch.style.marginBottom = '';
+      legend1.innerHTML = '<b>现状：</b>立牌靠 <code>.an3WzG_composerHero</code> 门控，只在新会话的输入卡右上角显示，切到「对话 / 资料库 / 设置」就没了。点「新 · 所有页面」看常驻效果。';
+    } else {
+      legend1.innerHTML = '<b>新方案：</b>立牌位置不变，仍在输入框右上角；只是去掉 hero 门控、挂到应用浮层，切到任意页面都还在（输入卡隐形但占位不变，立牌照常显示）。确认后我把它做进 src，配一个独立开关。';
+    }
+  }
+  document.getElementById('scopeSeg').addEventListener('click', function(e){
+    var b = e.target.closest('button'); if (!b) return;
+    scope = b.dataset.scope;
+    this.querySelectorAll('button').forEach(function(x){ x.classList.toggle('on', x === b) });
+    refresh();
+  });
+  document.getElementById('viewTabs').addEventListener('click', function(e){
+    var b = e.target.closest('.vtab'); if (!b) return;
+    view = b.dataset.view;
+    this.querySelectorAll('.vtab').forEach(function(x){ x.classList.toggle('on', x === b) });
+    ['chat','new','lib','set'].forEach(function(v){ document.getElementById('v-' + v).hidden = (v !== view) });
+    refresh();
+  });
+
+  var dragging = false, moved = false, sx = 0, sy = 0, ox = 0, oy = 0;
+  perch.addEventListener('pointerdown', function(e){
+    if (e.button !== 0 || scope !== 'all') return;
+    dragging = true; moved = false;
+    sx = e.clientX; sy = e.clientY;
+    var r = perch.getBoundingClientRect(), sr = composerWrap.getBoundingClientRect();
+    ox = r.left - sr.left; oy = r.top - sr.top;
+    perch.setPointerCapture(e.pointerId); perch.classList.add('dragging');
+  });
+  perch.addEventListener('pointermove', function(e){
+    if (!dragging) return;
+    var dx = e.clientX - sx, dy = e.clientY - sy;
+    if (Math.abs(dx) + Math.abs(dy) > 3) moved = true;
+    perch.style.right = 'auto'; perch.style.bottom = 'auto'; perch.style.marginBottom = '';
+    perch.style.left = (ox + dx) + 'px'; perch.style.top = (oy + dy) + 'px';
+  });
+  perch.addEventListener('pointerup', function(){
+    if (!dragging) return;
+    dragging = false; perch.classList.remove('dragging');
+    if (!moved) { perch.classList.remove('wave'); void perch.offsetWidth; perch.classList.add('wave') }
+  });
+  refresh();
+
+  /* ---------- 场景二：向下按钮 + 输入框上方渐变阴影 ---------- */
+  var scroller = document.getElementById('chatscroll');
+  var inner = document.getElementById('chatInner');
+  var shade = document.getElementById('fadeShade');
+  var down = document.getElementById('scrollDown');
+  var qs = [
+    '帮我梳理一下这版主题的待办，按风险从低到高排。',
+    '立牌能不能在所有页面都显示？现在是只有新会话才有。',
+    '对话区往上翻历史消息的时候，能不能加一层蒙层？',
+    '嗯，就照 WorkBuddy 的那种感觉来，别太重。',
+    '先把预览做出来，我看过效果再决定要不要落地。'
+  ];
+  var as = [
+    '已按 L0→L1→L2→L3 的风险梯度排好：配色最稳，DOM 改写最脆，建议逐级发布、逐级可回滚。',
+    '可以。把立牌从 composer 槽位挪到应用级浮层，去掉 hero 门控，再做成一个独立开关即可。',
+    '可以。在输入卡上方加一层从白到透明的渐变阴影，滚动离开底部时浮出向下按钮，被阴影压住。',
+    '明白，阴影只贴在输入卡上沿，不盖整屏、不盖输入框，回到底部就一起淡出。',
+    '好，先出一份可交互的 HTML 预览，深浅两态都看一眼，确认后再写进插件源码。'
+  ];
+  var html = '';
+  for (var i = 0; i < 9; i++) {
+    html += '<div class="msg ur"><div class="bub">' + qs[i % qs.length] + '</div></div>';
+    html += '<div class="msg ai"><p>' + as[i % as.length] + '</p></div>';
+  }
+  inner.innerHTML = html;
+
+  function sync(){
+    var dist = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight;
+    var up = dist > 48;
+    shade.classList.toggle('show', up);
+    down.classList.toggle('show', up);
+  }
+  scroller.addEventListener('scroll', sync, {passive:true});
+  document.getElementById('simUp').onclick = function(){ scroller.scrollTo({top:0, behavior:'smooth'}) };
+  document.getElementById('simDown').onclick = function(){ scroller.scrollTo({top:scroller.scrollHeight, behavior:'smooth'}) };
+  down.onclick = function(){ scroller.scrollTo({top:scroller.scrollHeight, behavior:'smooth'}) };
+
+  /* hash 直达：#p2 场景二；#p2-up 预置「已上滑」状态（切出面板后等重排） */
+  var hash = location.hash.replace('#','');
+  if (hash === 'p2' || hash === 'p2-up') {
+    tabs.forEach(function(x){ x.classList.toggle('on', x.dataset.panel === 'p2') });
+    document.querySelectorAll('.panel').forEach(function(p){ p.classList.toggle('on', p.id === 'p2') });
+  }
+  function initScroll(){
+    scroller.scrollTop = (hash === 'p2-up') ? 0 : scroller.scrollHeight;
+    sync();
+  }
+  requestAnimationFrame(initScroll);
+  setTimeout(initScroll, 60);
+  window.addEventListener('load', initScroll);
+})();
+</script>
+</body>
+</html>

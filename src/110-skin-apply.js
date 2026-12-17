@@ -109,6 +109,9 @@
           applyKunGifGate()
           applyDividerGate()
           applyHistoryNavGate()
+          applyContextCardGate()
+          applyModelSwitchGate()
+          applyAutomationCardsGate()
           notifyGate()
         })
       }
@@ -174,9 +177,14 @@
       applyKunGifGate()
       applyDividerGate()
       applyHistoryNavGate()
+      applyContextCardGate()
+      applyModelSwitchGate()
+      applyAutomationCardsGate()
       applyTheme()
       track(installTerminalCopyHooks())
       track(installThinkingHooks())
+      track(installModelSwitchHooks())
+      track(installAutomationCards())
       track(installMenuEntryHooks())
       track(installScrollShade())
 
@@ -228,7 +236,7 @@
 
     // 只声明真正用到的服务。少一项会排队等它出现（整个插件 pending），
     // 多一项不存在同样会 pending —— 宁可退化成「只有配色」，也不能拖住宿主启动。
-    exports.inject = ['theme', 'slots']
+    exports.inject = ['theme', 'slots', 'remote']
     exports.apply = apply
     return module.exports
   },

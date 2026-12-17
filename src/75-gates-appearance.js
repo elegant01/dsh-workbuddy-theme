@@ -157,6 +157,57 @@
       notifyGate()
     }
 
+    /** 上下文卡片（WorkBuddy 风，替换宿主 ContextMeter）：默认开。
+     *  圆环+百分比常驻，点开弹出分类明细；宿主原生圆环用 CSS 藏掉。 */
+    const CONTEXT_CARD_KEY = 'dsh-workbuddy-theme:context-card'
+    function contextCardEnabled() {
+      try { return localStorage.getItem(CONTEXT_CARD_KEY) !== '0' } catch { return true }
+    }
+    function writeContextCard(on) {
+      try {
+        if (on) localStorage.removeItem(CONTEXT_CARD_KEY)
+        else localStorage.setItem(CONTEXT_CARD_KEY, '0')
+      } catch { /* 隐私模式写不了，忽略 */ }
+      applyContextCardGate()
+    }
+    function applyContextCardGate() {
+      document.documentElement.setAttribute('data-dsh-wb-context-card', isEnabled() && contextCardEnabled() ? 'on' : 'off')
+      notifyGate()
+    }
+
+    /** 模型切换提示：会话中途换模型时插分隔线 + 全局警示 toast；默认开。 */
+    const MODEL_SWITCH_KEY = 'dsh-workbuddy-theme:model-switch'
+    function modelSwitchEnabled() {
+      try { return localStorage.getItem(MODEL_SWITCH_KEY) !== '0' } catch { return true }
+    }
+    function writeModelSwitch(on) {
+      try {
+        if (on) localStorage.removeItem(MODEL_SWITCH_KEY)
+        else localStorage.setItem(MODEL_SWITCH_KEY, '0')
+      } catch { /* 隐私模式写不了，忽略 */ }
+      applyModelSwitchGate()
+    }
+    function applyModelSwitchGate() {
+      document.documentElement.setAttribute('data-dsh-wb-model-switch', isEnabled() && modelSwitchEnabled() ? 'on' : 'off')
+    }
+
+    /** 自动化任务卡片（WorkBuddy 网格/描述/启用开关）：默认开。 */
+    const AUTOMATION_CARDS_KEY = 'dsh-workbuddy-theme:automation-cards'
+    function automationCardsEnabled() {
+      try { return localStorage.getItem(AUTOMATION_CARDS_KEY) !== '0' } catch { return true }
+    }
+    function writeAutomationCards(on) {
+      try {
+        if (on) localStorage.removeItem(AUTOMATION_CARDS_KEY)
+        else localStorage.setItem(AUTOMATION_CARDS_KEY, '0')
+      } catch { /* 隐私模式写不了，忽略 */ }
+      applyAutomationCardsGate()
+    }
+    function applyAutomationCardsGate() {
+      document.documentElement.setAttribute('data-dsh-wb-automation-cards', isEnabled() && automationCardsEnabled() ? 'on' : 'off')
+      notifyGate()
+    }
+
     /** 输入框占位提示（0.3.0 的 conversation.input.placeholder chain）：
      *  空输入框里轮播 WorkBuddy 风格的引导语，替代宿主固定英文提示。
      *  关掉后 selector 返回 null，回退宿主内置提示。默认开。 */
@@ -170,6 +221,7 @@
         else localStorage.setItem(PLACEHOLDER_KEY, '0')
       } catch { /* 隐私模式写不了，忽略 */ }
     }
+
     const PLACEHOLDER_POOL = [
       '说说你想完成什么，Enter 发送',
       '可以 @ 文件，/ 调用命令',

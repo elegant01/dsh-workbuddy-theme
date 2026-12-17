@@ -13,6 +13,7 @@ try {
   const def = window.__WB_DEF
   ok(def && def.id === 'dsh-workbuddy-theme', 'wrapper 装载 id=dsh-workbuddy-theme')
   const React = {
+    Component: class Component { constructor(props) { this.props = props; this.state = {} } },
     createElement: (tag, props, ...children) => ({ tag, props: { ...(props ?? {}), children } }),
     useRef: (v) => ({ current: v }),
     useState: (init) => [typeof init === 'function' ? init() : init, () => {}],
