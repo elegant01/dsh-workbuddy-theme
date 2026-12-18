@@ -6,6 +6,7 @@
 [![license](https://img.shields.io/badge/license-MIT-blue)](https://github.com/elegant01/dsh-workbuddy-theme/blob/main/LICENSE)
 ![DSH](https://img.shields.io/badge/DSH-0.3.0-5b8cff)
 
+![Buddy 陪伴精灵](assets/promo/promo-hero.png)
 
 ## 目录
 
@@ -54,6 +55,8 @@ dsh plugin add dsh-familiars
 只装本包时使用宿主默认外观；同时安装主题时，颜色、字号、间距自动跟随主题令牌，深浅模式自动切换。
 
 ## 功能说明
+
+![界面增强：会话内搜索、新会话概览、宠物立牌](assets/promo/promo-enhance.png)
 
 ### 每轮用量标签
 
@@ -153,6 +156,8 @@ dsh plugin add dsh-familiars
 另有 5 只**内置动作包宠物**（蓝毛小女仆 / GPT娘 / Claude娘 / Gemini娘 / 通义千问娘，每只 20+ 个动作：工作、思考、庆祝、睡觉、吃零食、时节等），不随安装包分发，在设置里的宠物列表点缩略图按需下载（每只约 20MB，下载失败可重试、不留半成品）。动作包素材为非商用素材：蓝毛小女仆来自 [dsh-pet](https://github.com/PC2005-cloud/dsh-pet)（禁止商用、二创须署名），其余四只来自 [hunmer/aboutme-pets](https://github.com/hunmer/aboutme-pets) 的 AI 生成批次，均经 [梗鲸桌宠动画馆](https://aigengtu.com/pet-anims) 整理、由本插件管线裁切重编码。
 
 ### 桌面宠物窗
+
+![桌面宠物窗：透明置顶与会话状态气泡](assets/promo/promo-petwindow.png)
 
 默认关闭，在设置里打开后，应用外会多一只透明置顶的宠物：
 
