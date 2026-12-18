@@ -16,6 +16,23 @@ body { font-family:'Microsoft YaHei','PingFang SC',sans-serif; overflow:hidden; 
 img.pet { position:absolute; image-rendering:auto; filter:drop-shadow(0 10px 22px rgba(0,0,0,.45)); }
 """
 
+# 帧真实宽高（裁切后的角色包围盒），布局按宽度精确计算，不许出画布
+FRAME_W = {"dsh-maid": 199, "gpt-girl": 255, "claude-girl": 217, "gemini-girl": 219, "qwen-girl": 261}
+FRAME_H = 208
+HERO_ORDER = ["claude-girl", "gemini-girl", "dsh-maid", "gpt-girl", "qwen-girl"]
+HERO_HEIGHTS = {"claude-girl": 300, "gemini-girl": 320, "dsh-maid": 380, "gpt-girl": 330, "qwen-girl": 340}
+HERO_STEP = 146  # 相邻宠物左缘间距，簇拥式交叠
+_hero_x, _hero_imgs = 0, []
+for i, pid in enumerate(HERO_ORDER):
+    w = FRAME_W[pid] * HERO_HEIGHTS[pid] / FRAME_H
+    _hero_imgs.append(
+        f'<img class="pet" src="{PETS[pid]}" style="left:{_hero_x:.0f}px; bottom:170px; '
+        f'height:{HERO_HEIGHTS[pid]}px; z-index:{5 - abs(i - 2)};">'
+    )
+    _hero_x += HERO_STEP
+HERO_STAGE_W = int(_hero_x - HERO_STEP + FRAME_W["qwen-girl"] * HERO_HEIGHTS["qwen-girl"] / FRAME_H) + 10
+HERO_IMGS = "".join(_hero_imgs)
+
 # ---------- 1. hero ----------
 hero = f"""<!doctype html><html><head><meta charset="utf-8"><style>{CSS_BASE}
 body {{ width:1792px; height:1024px;
@@ -24,7 +41,7 @@ body {{ width:1792px; height:1024px;
     radial-gradient(700px 500px at 12% 88%, rgba(64,200,160,.16), transparent 60%),
     linear-gradient(135deg,#171d36 0%,#0d1126 60%,#0a0e1f 100%); color:#fff; }}
 .dots {{ position:absolute; inset:0; background-image:radial-gradient(rgba(255,255,255,.07) 1.5px, transparent 1.5px); background-size:34px 34px; }}
-.left {{ position:absolute; left:110px; top:200px; width:760px; }}
+.left {{ position:absolute; left:110px; top:200px; width:640px; }}
 .eyebrow {{ display:inline-block; padding:10px 22px; border-radius:999px; font-size:26px; letter-spacing:4px;
   color:#9db4ff; border:1.5px solid rgba(157,180,255,.4); background:rgba(157,180,255,.08); }}
 h1 {{ font-size:118px; font-weight:800; margin:38px 0 8px; letter-spacing:2px;
@@ -35,13 +52,13 @@ h1 {{ font-size:118px; font-weight:800; margin:38px 0 8px; letter-spacing:2px;
   border:1px solid rgba(255,255,255,.14); color:#dbe4ff; }}
 .chip b {{ color:#7fe0c3; font-weight:600; }}
 .ver {{ position:absolute; left:110px; bottom:64px; font-size:24px; color:#6b7699; letter-spacing:1px; }}
-.stage {{ position:absolute; right:60px; bottom:0; width:880px; height:700px; }}
-.bar {{ position:absolute; left:0; right:0; bottom:118px; height:78px; border-radius:20px 20px 0 0;
+.stage {{ position:absolute; right:0; bottom:0; width:{HERO_STAGE_W}px; height:560px; }}
+.bar {{ position:absolute; left:-40px; right:0; bottom:118px; height:78px; border-radius:20px 0 0 0;
   background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.05));
-  border:1px solid rgba(255,255,255,.18); border-bottom:none; backdrop-filter:blur(4px); }}
-.win {{ position:absolute; left:0; right:0; bottom:0; height:120px; border-radius:0 0 20px 20px;
-  background:rgba(255,255,255,.045); border:1px solid rgba(255,255,255,.12); border-top:none; }}
-.traffic {{ position:absolute; top:28px; left:28px; display:flex; gap:12px; }}
+  border:1px solid rgba(255,255,255,.18); border-bottom:none; border-right:none; backdrop-filter:blur(4px); }}
+.win {{ position:absolute; left:-40px; right:0; bottom:0; height:120px; border-radius:0;
+  background:rgba(255,255,255,.045); border:1px solid rgba(255,255,255,.12); border-top:none; border-right:none; }}
+.traffic {{ position:absolute; top:28px; left:-12px; display:flex; gap:12px; }}
 .traffic i {{ width:20px; height:20px; border-radius:50%; }}
 </style></head><body>
 <div class="dots"></div>
@@ -58,11 +75,7 @@ h1 {{ font-size:118px; font-weight:800; margin:38px 0 8px; letter-spacing:2px;
 <div class="stage">
   <div class="bar"><div class="traffic"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i></div></div>
   <div class="win"></div>
-  <img class="pet" src="{PETS['claude-girl']}"  style="left:0px;   bottom:170px; height:430px;">
-  <img class="pet" src="{PETS['gemini-girl']}"  style="left:170px; bottom:170px; height:470px;">
-  <img class="pet" src="{PETS['dsh-maid']}"     style="left:330px; bottom:170px; height:540px;">
-  <img class="pet" src="{PETS['gpt-girl']}"      style="left:520px; bottom:170px; height:480px;">
-  <img class="pet" src="{PETS['qwen-girl']}"     style="left:690px; bottom:170px; height:500px;">
+  {HERO_IMGS}
 </div>
 </body></html>"""
 
