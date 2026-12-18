@@ -156,6 +156,7 @@
 
   let petId = params.get('pet') || ''
   let sessions = []
+  let prevRunningIds = new Set()
   let thinkingSessionId = ''
   // 用户点 × 关过的会话 id（主进程是真相源，气泡页只负责照着过滤渲染）。
   let dismissedIds = []
@@ -169,6 +170,15 @@
   let moved = false
   let startX = 0
   let startY = 0
+  /* v3 动作包渲染态：actions 元数据、当前动作、播完回归的循环动作。
+     与 Codex 图集的 CSS keyframes 路径完全分开——v3 帧数/行数逐动作不同，
+     用 setInterval 按 fps 步进 background-position 更直接。 */
+  let v3Info = null
+  let v3Timer = null
+  let v3Current = ''
+  let v3Once = false
+  let v3Frame = 0
+  let v3Base = 'idle'
   // 彩蛋指令去重：只消费页面启动之后新到的 action/toast，启动前滞留的不重播。
   let lastActionAt = Date.now()
   let lastToastAt = Date.now()
@@ -230,14 +240,128 @@
   }
 
   function applyPose() {
+    if (v3Info !== null) {
+      v3ApplyPose()
+      return
+    }
     const extras = sprite.className.split(' ').filter((c) => c === 'wave' || c === 'hop' || c === 'breathe' || c === 'drag-run-left' || c === 'drag-run-right')
     sprite.className = [poseClass(), ...extras].join(' ')
   }
 
+  /* ---- v3 动作包渲染 ----
+     循环动作持久播放；一次性动作播完回到底座循环。底座按会话活动推导，
+     与 Codex 路径同一套判断（running/waiting/failed/rest），
+     另外多两档：思考中（thinkingSessionId 命中）与深夜休眠。 */
+  function v3ActionMeta(name) {
+    if (v3Info === null) return null
+    const action = v3Info.actions[name]
+    return action === undefined ? null : action
+  }
+
+  function v3PoseAction() {
+    if (sessions.some((s) => s.status === 'running' && Date.now() - s.updatedAt < 2 * 60_000)) {
+      if (thinkingSessionId !== '' && v3ActionMeta('thinking') !== null) return 'thinking'
+      return v3ActionMeta('working') !== null ? 'working' : 'idle'
+    }
+    const latest = sessions.length > 0 ? sessions[0] : null
+    if (latest !== null && Date.now() - latest.updatedAt < 5 * 60_000) {
+      if (latest.status === 'interrupted') return v3ActionMeta('waiting') !== null ? 'waiting' : 'idle'
+      if (latest.status === 'failed') return v3ActionMeta('failed') !== null ? 'failed' : 'idle'
+    }
+    // 深夜没人理就去睡觉（有 sleep 动作的包才有这档）。
+    const hour = new Date().getHours()
+    if ((hour >= 23 || hour < 7) && v3ActionMeta('sleep') !== null) return 'sleep'
+    return 'idle'
+  }
+
+  function v3ApplyPose() {
+    if (dragging) return
+    const base = v3PoseAction()
+    // 一次性动作播放期间底座先记账，播完按最新底座接续。
+    v3Base = base
+    if (v3Timer !== null && v3Once) return
+    v3Play(base, false)
+  }
+
+  function v3Play(name, once, maxFrames) {
+    const meta = v3ActionMeta(name) || v3ActionMeta('idle')
+    if (meta === null || v3Info === null) return
+    const realName = v3Info.actions[name] !== undefined ? name : 'idle'
+    if (v3Current === realName && v3Once === once && v3Timer !== null) return
+    v3Stop()
+    v3Current = realName
+    v3Once = once
+    v3Frame = 0
+    // 交互类一次性动作截短播（原动作是 10 秒循环，点一下挥 10 秒太愣）。
+    const totalFrames = Number.isFinite(maxFrames) ? Math.min(meta.frames, maxFrames) : meta.frames
+    const cols = v3Info.cols
+    const rows = Math.ceil(meta.frames / cols)
+    const petW = Math.round(120 * scale)
+    const petH = Math.round(petW * v3Info.frame.h / v3Info.frame.w)
+    sprite.style.backgroundImage = 'url("' + v3Info.url + '/' + meta.file + '")'
+    sprite.style.backgroundSize = (petW * cols) + 'px ' + (petH * rows) + 'px'
+    sprite.style.animation = 'none'
+    const step = () => {
+      const total = totalFrames
+      const col = v3Frame % cols
+      const row = Math.floor(v3Frame / cols)
+      sprite.style.backgroundPosition = (-col * petW) + 'px ' + (-row * petH) + 'px'
+      v3Frame += 1
+      if (v3Frame >= total) {
+        if (once) {
+          v3Stop()
+          v3Play(v3Base, false)
+          return
+        }
+        v3Frame = 0
+      }
+    }
+    step()
+    v3Timer = setInterval(step, Math.max(30, Math.round(1000 / v3Info.fps)))
+  }
+
+  function v3Stop() {
+    if (v3Timer !== null) {
+      clearInterval(v3Timer)
+      v3Timer = null
+    }
+  }
+
+  // 呼吸池：平时是小动作，节日档期换成时节动作，偶尔偷吃零食。
+  const V3_BREATHE_POOL = ['breathe-yawn', 'breathe-stretch', 'breathe-look', 'breathe-doze']
+  const V3_SNACK_POOL = ['snack-token', 'snack-chips', 'snack-caught']
+  function v3SeasonPool() {
+    const now = new Date()
+    const md = (now.getMonth() + 1) * 100 + now.getDate()
+    const pool = []
+    if (md >= 1220 && md <= 1226) pool.push('season-xmas')
+    if (md >= 1231 || md <= 102 || (md >= 215 && md <= 221)) pool.push('season-firework')
+    if (md >= 215 && md <= 221) pool.push('season-fu')
+    if (md >= 922 && md <= 928) pool.push('season-moon')
+    return pool.filter((name) => v3ActionMeta(name) !== null)
+  }
+  function v3PickBreathe() {
+    const season = v3SeasonPool()
+    if (season.length > 0 && Math.random() < 0.5) return season[Math.floor(Math.random() * season.length)]
+    if (Math.random() < 0.15) {
+      const snacks = V3_SNACK_POOL.filter((name) => v3ActionMeta(name) !== null)
+      if (snacks.length > 0) return snacks[Math.floor(Math.random() * snacks.length)]
+    }
+    const pool = V3_BREATHE_POOL.filter((name) => v3ActionMeta(name) !== null)
+    if (pool.length === 0) return 'idle'
+    return pool[Math.floor(Math.random() * pool.length)]
+  }
+
   // 安静时不动，隔 14~20 秒随机轻轻呼吸一次（原样播一轮待机帧），让它还活着但不吵。
+  // v3 动作包则从呼吸池挑一个完整小动作播（时节/零食概率见 v3PickBreathe）。
   function startBreatheLoop() {
     const tick = () => {
       setTimeout(() => {
+        if (v3Info !== null) {
+          if (!dragging && v3PoseAction() === 'idle' && !v3Once) v3Play(v3PickBreathe(), true)
+          tick()
+          return
+        }
         if (!dragging && poseClass() === 'pose-rest'
           && !sprite.classList.contains('wave') && !sprite.classList.contains('hop') && !sprite.classList.contains('breathe')) {
           sprite.classList.add('breathe')
@@ -253,8 +377,20 @@
     const n = Number(next)
     const value = Number.isFinite(n) ? Math.max(SCALE_MIN, Math.min(SCALE_MAX, n)) : 1
     scale = value
+    // v3 帧不是 Codex 的 192:208，高按清单帧宽比换算，脚底才贴得住窗底。
+    const petH = v3Info !== null
+      ? Math.round(120 * value * v3Info.frame.h / v3Info.frame.w)
+      : Math.round(130 * value)
     document.documentElement.style.setProperty('--pet', Math.round(120 * value) + 'px')
-    document.documentElement.style.setProperty('--pet-h', Math.round(130 * value) + 'px')
+    document.documentElement.style.setProperty('--pet-h', petH + 'px')
+    // v3 的背景尺寸随缩放重算：停掉重播当前动作（v3Play 内部按最新 scale 排版）。
+    if (v3Info !== null && v3Current !== '') {
+      const current = v3Current
+      const once = v3Once
+      v3Stop()
+      v3Current = ''
+      v3Play(current, once)
+    }
     if (notify && window.wbPet) {
       window.wbPet.setScale(value)
       void fetch(API.scale, {
@@ -266,6 +402,10 @@
   }
 
   function playAction(name) {
+    if (v3Info !== null) {
+      v3Play(name, true, 48)
+      return
+    }
     sprite.classList.remove('wave', 'hop')
     void sprite.offsetWidth
     sprite.classList.add(name)
@@ -274,6 +414,11 @@
   }
 
   function setRunning(on, left) {
+    if (v3Info !== null) {
+      if (on === true) v3Play('drag', false)
+      else v3ApplyPose()
+      return
+    }
     sprite.classList.toggle('drag-run-right', on === true && left !== true)
     sprite.classList.toggle('drag-run-left', on === true && left === true)
   }
@@ -366,7 +511,14 @@
     loading = true
     try {
       const state = await getJson(API.state + (force ? '?t=' + Date.now() : ''))
-      sessions = Array.isArray(state.sessions) ? state.sessions : []
+      const next = Array.isArray(state.sessions) ? state.sessions : []
+      // 完成庆祝：上一轮还在跑的会话这轮变成了 completed（失败/中断走失败与等待姿态）。
+      if (v3Info !== null && prevRunningIds.size > 0 && !dragging) {
+        const finished = next.some((s) => prevRunningIds.has(s.id) && s.status === 'completed')
+        if (finished) v3Play('celebrate', true)
+      }
+      prevRunningIds = new Set(next.filter((s) => s.status === 'running').map((s) => s.id))
+      sessions = next
       errorText = ''
     } catch (error) {
       errorText = '活动接口未就绪：宿主端需要重启后生效。'
@@ -516,6 +668,34 @@
         return
       }
       petId = info.id
+      // v3 动作包：不走图集 CSS，记录元数据后交给 v3 播放器；探活图用 idle 表。
+      if (Number(info.version) >= 3 && info.frame && info.actions && info.actions.idle) {
+        v3Info = {
+          url: info.url,
+          frame: info.frame,
+          cols: Number(info.cols) || 8,
+          fps: Number(info.fps) || 12,
+          actions: info.actions,
+        }
+        // 从图集宠物切过来时清掉旧姿态类，v3 全程内联样式驱动。
+        sprite.className = ''
+        applyScale(scale, false)
+        v3ApplyPose()
+        const probe = new Image()
+        spriteProbe = probe
+        probe.onload = () => reportPetReady('')
+        probe.src = v3Info.url + '/' + v3Info.actions.idle.file
+        if (probe.complete && probe.naturalWidth > 0) reportPetReady('')
+        return
+      }
+      v3Info = null
+      v3Stop()
+      v3Current = ''
+      // 从 v3 切回图集：清掉 v3 的内联驱动痕迹，CSS keyframes 才接得回来。
+      sprite.style.backgroundImage = ''
+      sprite.style.backgroundSize = ''
+      sprite.style.backgroundPosition = ''
+      sprite.style.animation = ''
       document.documentElement.style.setProperty('--rows', String(info.version >= 2 ? 11 : 9))
       sprite.style.backgroundImage = 'url("' + info.url + '")'
       applyPose()
@@ -550,6 +730,7 @@
       }
       if (st && st.toast && typeof st.toast.text === 'string' && st.toast.at > lastToastAt) {
         lastToastAt = st.toast.at
+        if (v3Info !== null && !dragging) v3Play('mutter', true, 60)
         if (window.wbPet && window.wbPet.toast) window.wbPet.toast(st.toast.text)
       }
     } catch { /* 宿主未就绪 */ }

@@ -976,7 +976,6 @@ html:not(:has([class*="composerHero"])) .dsh-wb-ov-entry { display: none; }
 }
 /* 原生 DOM 版弹窗的卡是常驻节点，勾选靠 is-on 显隐；React 版只在选中时渲染，规则对两者都成立。 */
 .dsh-wb-skin-card:not(.is-on) .dsh-wb-skin-check { display: none; }
-.dsh-wb-pet-chip { display: inline-flex; align-items: center; gap: 8px; }
 .dsh-wb-pet-thumb {
   flex: none;
   width: 30px;
@@ -986,6 +985,27 @@ html:not(:has([class*="composerHero"])) .dsh-wb-ov-entry { display: none; }
   background-repeat: no-repeat;
 }
 .dsh-wb-pet-name { font-size: 13px; line-height: 20px; color: var(--dsw-alias-label-primary); }
+/* 内置动作包占位：未下载时是虚线空框。 */
+.dsh-wb-pet-thumb.is-empty {
+  background-color: transparent;
+  border: 1px dashed var(--dsw-alias-border-secondary, rgba(15, 23, 42, .3));
+  box-sizing: border-box;
+}
+/* 宠物悬浮预览卡：浮在设置面板之上，不挡鼠标（悬停链全在列表项上）。 */
+.dsh-wb-pet-preview {
+  position: fixed; z-index: 30; pointer-events: none;
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  padding: 10px 12px 8px;
+  background: var(--dsw-alias-bg-elevated, #fff);
+  border: 1px solid var(--dsw-alias-border-secondary, rgba(15, 23, 42, .14));
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, .18);
+}
+.dsh-wb-pet-preview-sprite { width: 140px; background-repeat: no-repeat; }
+/* Codex 图集：第 0 行 6 帧呼吸，单行 steps 循环。 */
+.dsh-wb-pet-preview-sprite.is-atlas { animation: dsh-wb-pet-preview-idle 1.16s steps(6, end) infinite; }
+@keyframes dsh-wb-pet-preview-idle { from { background-position: 0 0; } to { background-position: -840px 0; } }
+.dsh-wb-pet-preview-name { font-size: 12px; line-height: 16px; color: var(--dsw-alias-label-secondary); }
 .dsh-wb-pet-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 .dsh-wb-pet-open {
   flex: none;
@@ -1000,27 +1020,56 @@ html:not(:has([class*="composerHero"])) .dsh-wb-ov-entry { display: none; }
   cursor: pointer;
 }
 .dsh-wb-pet-open:hover { color: var(--dsw-alias-label-primary); background: var(--dsw-alias-fill-secondary, rgba(15, 23, 42, .06)); }
-.dsh-wb-pet-list { display: flex; flex-wrap: wrap; gap: 8px; }
-.dsh-wb-pet-option {
-  display: inline-flex;
+/* 统一宠物列表：行=缩略图+名字+立牌/桌宠两列单选圈（12-18 批准的合并方案）。 */
+.dsh-wb-pet-grid { display: grid; gap: 2px; }
+.dsh-wb-pet-grid-head,
+.dsh-wb-pet-gridrow {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) 56px 56px;
   align-items: center;
   gap: 8px;
-  padding: 3px 10px 3px 4px;
-  border: .5px solid var(--dsw-alias-border-l2);
-  border-radius: 8px;
-  background-color: var(--dsw-alias-bg-base);
-  color: var(--dsw-alias-label-primary);
-  font: inherit;
-  font-size: 13px;
-  line-height: 20px;
+}
+.dsh-wb-pet-grid-head {
+  padding: 0 8px 5px;
+  border-bottom: 1px solid var(--dsw-alias-border-l2, rgba(15, 23, 42, .1));
+  font-size: 11px;
+  color: var(--dsw-alias-label-secondary);
+}
+.dsh-wb-pet-grid-head .c { text-align: center; }
+.dsh-wb-pet-gridrow { padding: 5px 8px; border-radius: 10px; }
+.dsh-wb-pet-gridrow:hover { background-color: var(--dsw-alias-interactive-bg-hover); }
+.dsh-wb-pet-gridrow.is-on .dsh-wb-pet-name { font-weight: 600; }
+.dsh-wb-pet-radio {
+  justify-self: center;
+  width: 16px; height: 16px; padding: 0;
+  border-radius: 50%;
+  border: 1.5px solid var(--dsw-alias-border-secondary, rgba(15, 23, 42, .3));
+  background: var(--dsw-alias-bg-base, #fff);
   cursor: pointer;
 }
-.dsh-wb-pet-option:hover { background-color: var(--dsw-alias-interactive-bg-hover); }
-.dsh-wb-pet-option.is-on {
+.dsh-wb-pet-radio:hover { border-color: var(--wb-control-on, var(--wb-pets-fallback-control-on)); }
+.dsh-wb-pet-radio.is-on {
   border-color: var(--wb-control-on, var(--wb-pets-fallback-control-on));
-  box-shadow: inset 0 0 0 1px var(--wb-control-on, var(--wb-pets-fallback-control-on));
+  background: var(--wb-control-on, var(--wb-pets-fallback-control-on));
+  box-shadow: inset 0 0 0 3px var(--dsw-alias-bg-base, #fff);
 }
-.dsh-wb-pet-option:focus-visible { outline: 2px solid var(--wb-control-on, var(--wb-pets-fallback-control-on)); outline-offset: 2px; }
+.dsh-wb-pet-radio:focus-visible { outline: 2px solid var(--wb-control-on, var(--wb-pets-fallback-control-on)); outline-offset: 2px; }
+.dsh-wb-pet-dlbtn {
+  grid-column: 3 / 5;
+  justify-self: center;
+  border: 1px dashed var(--dsw-alias-border-secondary, rgba(15, 23, 42, .3));
+  border-radius: 8px;
+  padding: 2px 10px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 12px;
+  line-height: 18px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.dsh-wb-pet-dlbtn:hover { color: var(--dsw-alias-label-primary); background: var(--dsw-alias-fill-secondary, rgba(15, 23, 42, .06)); }
+.dsh-wb-pet-dlbtn.is-busy { opacity: .65; cursor: progress; }
 
 /* ============ 28. 会话行徽标（P2）============
    挂在 sidebar.session.row.trailing（list，inline: true），
@@ -1443,27 +1492,6 @@ html[data-dsh-wb-pet="on"][data-dsh-wb-perch-always="on"] .dsh-wb-perch { displa
   border-radius: 6px;
   color: #fff;
   background: var(--wb-control-on, #2fbf71);
-}
-.dsh-wb-ov-eggs-foot {
-  flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-.dsh-wb-ov-eggs-reset {
-  padding: 3px 10px;
-  border-radius: 8px;
-  border: 1px solid var(--dsw-alias-border-secondary, rgba(15, 23, 42, .14));
-  background: transparent;
-  font-size: 11px;
-  line-height: 18px;
-  color: var(--dsw-alias-label-secondary);
-  cursor: pointer;
-}
-.dsh-wb-ov-eggs-reset.confirm {
-  color: #d92d20;
-  border-color: color-mix(in srgb, #d92d20 50%, transparent);
 }
 
 /* 立牌身份牌：右键立牌开合，卡片挂在立牌左上方（纯展示）。

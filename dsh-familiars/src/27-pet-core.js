@@ -58,12 +58,20 @@
       if (!info || !Array.isArray(info.pets)) return null
       const pet = typeof id === 'string' ? info.pets.find((item) => item.id === id) : null
       if (!pet || typeof pet.url !== 'string' || pet.url === '') return null
-      return {
+      const out = {
         id: pet.id,
         name: pet.name || pet.id,
         url: pet.url,
         version: Number(pet.version) || 1,
       }
+      // v3 动作包：帧规格与动作表一并透传给立牌/桌宠窗渲染层。
+      if (out.version >= 3 && pet.frame && typeof pet.actions === 'object' && pet.actions !== null) {
+        out.frame = pet.frame
+        out.cols = Number(pet.cols) || 8
+        out.fps = Number(pet.fps) || 12
+        out.actions = pet.actions
+      }
+      return out
     }
     function selectedPet(info) {
       if (!info || !Array.isArray(info.pets) || info.pets.length === 0) return null
@@ -86,7 +94,30 @@
       }
       return selectedPet(info)
     }
+    /** v3 动作文件的完整地址；动作缺失时回退 idle，再缺退回 null（调用方判空）。 */
+    function petActionUrl(pet, name) {
+      if (!pet || pet.version < 3 || !pet.actions) return null
+      const action = pet.actions[name] || pet.actions.idle
+      if (!action || typeof action.file !== 'string') return null
+      return pet.url + '/' + action.file
+    }
     function petFrameStyle(pet, width) {
+      // v3 动作包：静态预览取 idle 表首帧，帧是横格，高宽比按清单帧规格算。
+      // 高度必须一起改：容器（立牌 78px / 缩略图 33px）是按 Codex 192:208 写死的，
+      // 帧高宽比不同又不盖高度时，底部会露出下一行帧的顶部（角色上身）。
+      if (pet && pet.version >= 3 && pet.frame && pet.actions && pet.actions.idle) {
+        const idle = petActionUrl(pet, 'idle')
+        if (idle === null) return {}
+        const cols = pet.cols || 8
+        const idleRows = Math.ceil((pet.actions.idle.frames || cols) / cols)
+        const cell = width * pet.frame.h / pet.frame.w
+        return {
+          height: cell.toFixed(2) + 'px',
+          backgroundImage: 'url("' + idle + '")',
+          backgroundSize: (width * cols) + 'px ' + (cell * idleRows) + 'px',
+          backgroundPosition: '0 0',
+        }
+      }
       const rows = pet.version >= 2 ? 11 : 9
       const cell = width * 208 / 192
       return {
@@ -94,6 +125,40 @@
         backgroundSize: (width * 8) + 'px ' + (cell * rows) + 'px',
         backgroundPosition: '0 0',
       }
+    }
+
+    /** v3 立牌跳跃：hop 表跨多行，CSS 单行 steps 走不了，用 83ms 间隔步进
+     *  36 帧（3 秒）后还原 idle 首帧。播放中重进直接忽略，避免叠定时器。 */
+    function hopV3Perch(perch, pet) {
+      if (!pet || pet.version < 3 || !pet.frame || !pet.actions) return false
+      const hop = pet.actions.hop
+      if (!hop) return false
+      if (perch.dataset.v3hop === '1') return true
+      perch.dataset.v3hop = '1'
+      const width = 72
+      const cols = pet.cols || 8
+      const cellH = width * pet.frame.h / pet.frame.w
+      const frames = Math.min(hop.frames, 36)
+      const idleUrl = petActionUrl(pet, 'idle')
+      const idleRows = Math.ceil(pet.actions.idle.frames / cols)
+      perch.style.backgroundImage = 'url("' + petActionUrl(pet, 'hop') + '")'
+      perch.style.backgroundSize = (width * cols) + 'px ' + (cellH * Math.ceil(hop.frames / cols)) + 'px'
+      let i = 0
+      const timer = setInterval(() => {
+        if (i >= frames || !document.contains(perch)) {
+          clearInterval(timer)
+          if (document.contains(perch)) {
+            delete perch.dataset.v3hop
+            perch.style.backgroundImage = 'url("' + idleUrl + '")'
+            perch.style.backgroundSize = (width * cols) + 'px ' + (cellH * idleRows) + 'px'
+            perch.style.backgroundPosition = '0 0'
+          }
+          return
+        }
+        perch.style.backgroundPosition = (-(i % cols) * width) + 'px ' + (-Math.floor(i / cols) * cellH) + 'px'
+        i += 1
+      }, 83)
+      return true
     }
 
     /** 宠物点击：打开设置弹窗并切到「Buddy 陪伴精灵」分区。
@@ -187,8 +252,8 @@
     }
 
     /** 发送消息时让浮宠蹦一下：点击委托到发送钮（GRgSLq_primary），
-     *  给输入卡右上角的 .dsh-wb-perch 加 is-hop 类播第 5 行跳跃帧，
-     *  animationend 自摘；新会话首屏之后 perch 会随 hero 卸载，届时空转。 */
+     *  图集宠物给 .dsh-wb-perch 加 is-hop 类播第 5 行跳跃帧（animationend 自摘）；
+     *  v3 动作包走 hopV3Perch 的 JS 步进。新会话首屏之后 perch 会随 hero 卸载，届时空转。 */
     function installPetHooks() {
       const onClick = (event) => {
         const target = event.target instanceof Element ? event.target : null
@@ -196,6 +261,14 @@
         if (!petEnabled()) return
         const perch = document.querySelector('.dsh-wb-perch')
         if (perch === null) return
+        // v3 动作包走 JS 步进；图集宠物维持 CSS is-hop。
+        petInfo().then((info) => {
+          const pet = selectedPet(info)
+          if (pet !== null && pet.version >= 3 && hopV3Perch(perch, pet)) return
+          cssHop(perch)
+        }).catch(() => cssHop(perch))
+      }
+      const cssHop = (perch) => {
         perch.classList.remove('is-hop')
         void perch.offsetWidth
         perch.classList.add('is-hop')

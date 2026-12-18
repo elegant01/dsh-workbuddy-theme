@@ -1055,7 +1055,6 @@ html:not(:has([class*="composerHero"])) .dsh-wb-ov-entry { display: none; }
 }
 /* 原生 DOM 版弹窗的卡是常驻节点，勾选靠 is-on 显隐；React 版只在选中时渲染，规则对两者都成立。 */
 .dsh-wb-skin-card:not(.is-on) .dsh-wb-skin-check { display: none; }
-.dsh-wb-pet-chip { display: inline-flex; align-items: center; gap: 8px; }
 .dsh-wb-pet-thumb {
   flex: none;
   width: 30px;
@@ -1065,6 +1064,27 @@ html:not(:has([class*="composerHero"])) .dsh-wb-ov-entry { display: none; }
   background-repeat: no-repeat;
 }
 .dsh-wb-pet-name { font-size: 13px; line-height: 20px; color: var(--dsw-alias-label-primary); }
+/* 内置动作包占位：未下载时是虚线空框。 */
+.dsh-wb-pet-thumb.is-empty {
+  background-color: transparent;
+  border: 1px dashed var(--dsw-alias-border-secondary, rgba(15, 23, 42, .3));
+  box-sizing: border-box;
+}
+/* 宠物悬浮预览卡：浮在设置面板之上，不挡鼠标（悬停链全在列表项上）。 */
+.dsh-wb-pet-preview {
+  position: fixed; z-index: 30; pointer-events: none;
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  padding: 10px 12px 8px;
+  background: var(--dsw-alias-bg-elevated, #fff);
+  border: 1px solid var(--dsw-alias-border-secondary, rgba(15, 23, 42, .14));
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, .18);
+}
+.dsh-wb-pet-preview-sprite { width: 140px; background-repeat: no-repeat; }
+/* Codex 图集：第 0 行 6 帧呼吸，单行 steps 循环。 */
+.dsh-wb-pet-preview-sprite.is-atlas { animation: dsh-wb-pet-preview-idle 1.16s steps(6, end) infinite; }
+@keyframes dsh-wb-pet-preview-idle { from { background-position: 0 0; } to { background-position: -840px 0; } }
+.dsh-wb-pet-preview-name { font-size: 12px; line-height: 16px; color: var(--dsw-alias-label-secondary); }
 .dsh-wb-pet-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 .dsh-wb-pet-open {
   flex: none;
@@ -1079,27 +1099,56 @@ html:not(:has([class*="composerHero"])) .dsh-wb-ov-entry { display: none; }
   cursor: pointer;
 }
 .dsh-wb-pet-open:hover { color: var(--dsw-alias-label-primary); background: var(--dsw-alias-fill-secondary, rgba(15, 23, 42, .06)); }
-.dsh-wb-pet-list { display: flex; flex-wrap: wrap; gap: 8px; }
-.dsh-wb-pet-option {
-  display: inline-flex;
+/* 统一宠物列表：行=缩略图+名字+立牌/桌宠两列单选圈（12-18 批准的合并方案）。 */
+.dsh-wb-pet-grid { display: grid; gap: 2px; }
+.dsh-wb-pet-grid-head,
+.dsh-wb-pet-gridrow {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) 56px 56px;
   align-items: center;
   gap: 8px;
-  padding: 3px 10px 3px 4px;
-  border: .5px solid var(--dsw-alias-border-l2);
-  border-radius: 8px;
-  background-color: var(--dsw-alias-bg-base);
-  color: var(--dsw-alias-label-primary);
-  font: inherit;
-  font-size: 13px;
-  line-height: 20px;
+}
+.dsh-wb-pet-grid-head {
+  padding: 0 8px 5px;
+  border-bottom: 1px solid var(--dsw-alias-border-l2, rgba(15, 23, 42, .1));
+  font-size: 11px;
+  color: var(--dsw-alias-label-secondary);
+}
+.dsh-wb-pet-grid-head .c { text-align: center; }
+.dsh-wb-pet-gridrow { padding: 5px 8px; border-radius: 10px; }
+.dsh-wb-pet-gridrow:hover { background-color: var(--dsw-alias-interactive-bg-hover); }
+.dsh-wb-pet-gridrow.is-on .dsh-wb-pet-name { font-weight: 600; }
+.dsh-wb-pet-radio {
+  justify-self: center;
+  width: 16px; height: 16px; padding: 0;
+  border-radius: 50%;
+  border: 1.5px solid var(--dsw-alias-border-secondary, rgba(15, 23, 42, .3));
+  background: var(--dsw-alias-bg-base, #fff);
   cursor: pointer;
 }
-.dsh-wb-pet-option:hover { background-color: var(--dsw-alias-interactive-bg-hover); }
-.dsh-wb-pet-option.is-on {
+.dsh-wb-pet-radio:hover { border-color: var(--wb-control-on, var(--wb-pets-fallback-control-on)); }
+.dsh-wb-pet-radio.is-on {
   border-color: var(--wb-control-on, var(--wb-pets-fallback-control-on));
-  box-shadow: inset 0 0 0 1px var(--wb-control-on, var(--wb-pets-fallback-control-on));
+  background: var(--wb-control-on, var(--wb-pets-fallback-control-on));
+  box-shadow: inset 0 0 0 3px var(--dsw-alias-bg-base, #fff);
 }
-.dsh-wb-pet-option:focus-visible { outline: 2px solid var(--wb-control-on, var(--wb-pets-fallback-control-on)); outline-offset: 2px; }
+.dsh-wb-pet-radio:focus-visible { outline: 2px solid var(--wb-control-on, var(--wb-pets-fallback-control-on)); outline-offset: 2px; }
+.dsh-wb-pet-dlbtn {
+  grid-column: 3 / 5;
+  justify-self: center;
+  border: 1px dashed var(--dsw-alias-border-secondary, rgba(15, 23, 42, .3));
+  border-radius: 8px;
+  padding: 2px 10px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 12px;
+  line-height: 18px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.dsh-wb-pet-dlbtn:hover { color: var(--dsw-alias-label-primary); background: var(--dsw-alias-fill-secondary, rgba(15, 23, 42, .06)); }
+.dsh-wb-pet-dlbtn.is-busy { opacity: .65; cursor: progress; }
 
 /* ============ 28. 会话行徽标（P2）============
    挂在 sidebar.session.row.trailing（list，inline: true），
@@ -1522,27 +1571,6 @@ html[data-dsh-wb-pet="on"][data-dsh-wb-perch-always="on"] .dsh-wb-perch { displa
   border-radius: 6px;
   color: #fff;
   background: var(--wb-control-on, #2fbf71);
-}
-.dsh-wb-ov-eggs-foot {
-  flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-.dsh-wb-ov-eggs-reset {
-  padding: 3px 10px;
-  border-radius: 8px;
-  border: 1px solid var(--dsw-alias-border-secondary, rgba(15, 23, 42, .14));
-  background: transparent;
-  font-size: 11px;
-  line-height: 18px;
-  color: var(--dsw-alias-label-secondary);
-  cursor: pointer;
-}
-.dsh-wb-ov-eggs-reset.confirm {
-  color: #d92d20;
-  border-color: color-mix(in srgb, #d92d20 50%, transparent);
 }
 
 /* 立牌身份牌：右键立牌开合，卡片挂在立牌左上方（纯展示）。
@@ -2607,6 +2635,7 @@ html[data-dsh-wb-viz="off"] .dsh-wb-viz { display: none !important; }
     /** 设置页页脚数据：版本号与仓库地址由宿主端读本包 package.json 提供。 */
     const FAMILIARS_META_API = '/dsh-familiars/meta/state'
     const RESTART_ENTRY_API = '/dsh-familiars/restart'
+    const DSML_GUARD_API = '/dsh-familiars/dsml'
     const FAMILIARS_REPO_URL = 'https://github.com/elegant01/dsh-workbuddy-theme'
 
     /** Buddy 陪伴精灵设置页（settings.section: familiars）。
@@ -2748,6 +2777,8 @@ html[data-dsh-wb-viz="off"] .dsh-wb-viz { display: none !important; }
         const [buddyUA, setBuddyUAState] = React.useState(buddyUserActionEnabled)
         const [catalog, setCatalog] = React.useState(null)
         const [pets, setPets] = React.useState([])
+        // 内置动作包下载状态：id -> { downloaded, state:{status,done,total,error} | null }
+        const [builtinMap, setBuiltinMap] = React.useState({})
         const [petOn, setPetOn] = React.useState(petEnabled)
         const [perchAlways, setPerchAlways] = React.useState(perchAlwaysEnabled)
         const [petWindowOn, setPetWindowOn] = React.useState(petWindowEnabled)
@@ -2756,6 +2787,9 @@ html[data-dsh-wb-viz="off"] .dsh-wb-viz { display: none !important; }
         const [restartEntry, setRestartEntry] = React.useState('off')
         const [restartEntryBusy, setRestartEntryBusy] = React.useState(false)
         const [restartEntryStatus, setRestartEntryStatus] = React.useState('')
+        const [dsmlGuard, setDsmlGuard] = React.useState('on')
+        const [dsmlGuardBusy, setDsmlGuardBusy] = React.useState(false)
+        const [dsmlGuardStatus, setDsmlGuardStatus] = React.useState('')
         const [petWinScale, setPetWinScale] = React.useState(100)
         const [meta, setMeta] = React.useState(null)
         const scaleBusy = React.useRef(0)
@@ -2789,6 +2823,36 @@ html[data-dsh-wb-viz="off"] .dsh-wb-viz { display: none !important; }
         }, [])
         React.useEffect(() => {
           let live = true
+          jsonOrNull(DSML_GUARD_API).then((state) => {
+            if (!live || !state || typeof state.enabled !== 'boolean') return
+            setDsmlGuard(state.enabled ? 'on' : 'off')
+          })
+          return () => { live = false }
+        }, [])
+        async function toggleDsmlGuard(id) {
+          if (dsmlGuardBusy) return
+          setDsmlGuardBusy(true)
+          setDsmlGuardStatus('')
+          try {
+            const response = await fetch(DSML_GUARD_API, {
+              method: 'POST',
+              headers: { 'x-dsh-workbuddy': 'dsh', 'content-type': 'application/json' },
+              body: JSON.stringify({ enabled: id === 'on' }),
+              cache: 'no-store',
+            })
+            const result = await response.json().catch(() => null)
+            if (!response.ok || typeof result?.enabled !== 'boolean') throw new Error('保存失败，开关状态未变。')
+            setDsmlGuard(result.enabled ? 'on' : 'off')
+          } catch (error) {
+            setDsmlGuardStatus(error instanceof Error ? error.message : '保存失败。')
+            const state = await jsonOrNull(DSML_GUARD_API)
+            if (state && typeof state.enabled === 'boolean') setDsmlGuard(state.enabled ? 'on' : 'off')
+          } finally {
+            setDsmlGuardBusy(false)
+          }
+        }
+        React.useEffect(() => {
+          let live = true
           const load = () => {
             petInfo().then((info) => { if (live) setPets(info === null ? [] : info.pets) })
           }
@@ -2799,6 +2863,139 @@ html[data-dsh-wb-viz="off"] .dsh-wb-viz { display: none !important; }
             petListeners.delete(load)
           }
         }, [])
+        /* 内置动作包下载状态：挂载拉一次；有下载进行中时 2 秒轮询。
+           某只从「下载中」变「已下载」时刷新宠物列表（url 就位后变成可选项）。 */
+        React.useEffect(() => {
+          let live = true
+          let timer = null
+          const wasDownloading = new Set()
+          const pull = () => {
+            fetch('/dsh-familiars/pet/builtin', { headers: { 'x-dsh-workbuddy': 'dsh' }, cache: 'no-store' })
+              .then((r) => (r.ok ? r.json() : null))
+              .then((info) => {
+                if (!live || info === null || !Array.isArray(info.pets)) return
+                const map = {}
+                let busy = false
+                for (const p of info.pets) {
+                  map[p.id] = p
+                  if (p.state !== null && p.state?.status === 'downloading') {
+                    busy = true
+                    wasDownloading.add(p.id)
+                  } else if (p.downloaded === true && wasDownloading.delete(p.id)) {
+                    refreshPets()
+                  }
+                }
+                setBuiltinMap(map)
+                if (live && busy) timer = setTimeout(pull, 2000)
+              })
+              .catch(() => { if (live) timer = setTimeout(pull, 8000) })
+          }
+          pull()
+          return () => { live = false; if (timer !== null) clearTimeout(timer) }
+        }, [])
+        function downloadBuiltinPet(id) {
+          const entry = builtinMap[id]
+          if (entry?.state?.status === 'downloading') return
+          fetch('/dsh-familiars/pet/builtin/download', {
+            method: 'POST',
+            headers: { 'x-dsh-workbuddy': 'dsh', 'content-type': 'application/json' },
+            body: JSON.stringify({ id }),
+          }).then(() => {
+            // 立刻进入轮询节奏：本地先标下载中，下一次拉取拿到真实进度。
+            setBuiltinMap((m) => ({ ...m, [id]: { ...(m[id] ?? { id }), state: { status: 'downloading', done: 0, total: 0 } } }))
+          }).catch(() => { /* 下一轮轮询会带上真实状态 */ })
+        }
+        /** 内置动作包占位行：未下载时不可选，下载按钮横跨两个选择列。 */
+        function renderBuiltinRow(item) {
+          const entry = builtinMap[item.id]
+          const st = entry?.state ?? null
+          const busy = st?.status === 'downloading'
+          const label = busy
+            ? (st.total > 0 ? `下载中 ${st.done}/${st.total}` : '下载中…')
+            : st?.status === 'error'
+              ? '下载失败 · 点击重试'
+              : '内置 · 点击下载'
+          return h('div', {
+            key: item.id,
+            className: 'dsh-wb-pet-gridrow is-builtin',
+            onMouseEnter: hidePetPreview,
+          },
+            h('span', { className: 'dsh-wb-pet-thumb is-empty' }),
+            h('span', { className: 'dsh-wb-pet-name', title: item.name || item.id }, item.name || item.id),
+            h('button', {
+              type: 'button',
+              className: 'dsh-wb-pet-dlbtn' + (busy ? ' is-busy' : ''),
+              title: '内置动作包，约 20MB，点击下载',
+              onClick: () => downloadBuiltinPet(item.id),
+            }, label),
+          )
+        }
+
+        /* 宠物悬浮预览：悬停 250ms 后在选项上方浮出 idle 循环动画，离开即收。
+           v3 动作包 JS 步进 120 帧；Codex 图集走 CSS steps 播它的 6 帧呼吸行。
+           卡片 pointer-events:none，不干扰列表 hover 链。 */
+        const [petPreview, setPetPreview] = React.useState(null)
+        const petPreviewTimer = React.useRef(null)
+        function showPetPreview(item, event) {
+          if (item.builtin === true || typeof item.url !== 'string' || item.url === '') return
+          const rect = event.currentTarget.getBoundingClientRect()
+          if (petPreviewTimer.current !== null) clearTimeout(petPreviewTimer.current)
+          petPreviewTimer.current = setTimeout(() => {
+            petPreviewTimer.current = null
+            const width = 164
+            const left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 12))
+            // 上方空间不够就翻到选项下面。
+            const pos = rect.top > 240
+              ? { bottom: window.innerHeight - rect.top + 8 }
+              : { top: rect.bottom + 8 }
+            setPetPreview({ pet: item, left, ...pos })
+          }, 250)
+        }
+        function hidePetPreview() {
+          if (petPreviewTimer.current !== null) {
+            clearTimeout(petPreviewTimer.current)
+            petPreviewTimer.current = null
+          }
+          setPetPreview(null)
+        }
+        /** 悬浮预览卡：v3 步进播放 idle 全帧；图集宠物靠 CSS steps 播 6 帧呼吸行。 */
+        function PetPreviewCard(props) {
+          const p = props.pet
+          const spriteRef = React.useRef(null)
+          const isV3 = Number(p.version) >= 3 && p.frame && p.actions && p.actions.idle
+          React.useEffect(() => {
+            if (!isV3) return undefined
+            const el = spriteRef.current
+            if (el === null) return undefined
+            const width = 140
+            const cols = Number(p.cols) || 8
+            const idle = p.actions.idle
+            const rows = Math.ceil(idle.frames / cols)
+            const cellH = width * p.frame.h / p.frame.w
+            el.style.backgroundImage = 'url("' + p.url + '/' + idle.file + '")'
+            el.style.backgroundSize = (width * cols) + 'px ' + (cellH * rows) + 'px'
+            let i = 0
+            const timer = setInterval(() => {
+              el.style.backgroundPosition = (-(i % cols) * width) + 'px ' + (-Math.floor(i / cols) * cellH) + 'px'
+              i = (i + 1) % idle.frames
+            }, Math.max(30, Math.round(1000 / (Number(p.fps) || 12))))
+            return () => clearInterval(timer)
+          }, [p, isV3])
+          const cellH = isV3 ? (140 * p.frame.h / p.frame.w) : (140 * 208 / 192)
+          const pos = { left: props.left + 'px' }
+          if (props.top !== undefined) pos.top = props.top + 'px'
+          else pos.bottom = props.bottom + 'px'
+          return h('div', { className: 'dsh-wb-pet-preview', style: pos },
+            h('div', {
+              className: 'dsh-wb-pet-preview-sprite' + (isV3 ? '' : ' is-atlas'),
+              ref: spriteRef,
+              style: isV3
+                ? { height: cellH.toFixed(2) + 'px' }
+                : { ...petFrameStyle(p, 140), height: cellH.toFixed(2) + 'px' },
+            }),
+            h('div', { className: 'dsh-wb-pet-preview-name' }, p.name || p.id),
+          )
+        }
         const pet = selectedPet(pets.length === 0 ? null : { pets })
         const deskPet = deskSelectedPet(pets.length === 0 ? null : { pets })
         function pickPet(id) {
@@ -2810,11 +3007,16 @@ html[data-dsh-wb-viz="off"] .dsh-wb-viz { display: none !important; }
           // 彩蛋 E10 集邮家：每只宠物选中过一次即触发（触发后清空重新累计）。
           eggsOnPetSelect(id)
         }
-        /** 桌宠单独换形象：只影响桌面宠物窗，立牌不动。 */
-        function pickDeskPet(id) {
-          if (deskPetId() === id) return
-          writeDeskPetId(id)
-          void petWindowRequest('pet', { pet: id })
+        /** 桌宠列单选：点新的一只=单独选；再点当前这只=取消单独选择回到跟随立牌
+         *  （/deskpet/pet 不认空串，回跟随时要立刻把立牌那只推给宠物窗）。 */
+        function toggleDeskPet(id) {
+          if (deskPetId() === id) {
+            writeDeskPetId('')
+            if (pet !== null) void petWindowRequest('pet', { pet: pet.id })
+          } else {
+            writeDeskPetId(id)
+            void petWindowRequest('pet', { pet: id })
+          }
           refreshPets()
         }
         function openPetDir(event) {
@@ -2916,38 +3118,16 @@ html[data-dsh-wb-viz="off"] .dsh-wb-viz { display: none !important; }
               ),
             ),
           ) : null,
-          petWindowOn && pets.length > 1 ? h('div', { className: 'dsh-wb-row dsh-wb-row-stack' },
+          /* 统一宠物列表（12-18 批准的合并方案）：行=缩略图+名字+立牌列/桌宠列两个单选圈，
+             各列独立单选，同一行两列都勾=两边同一只；悬浮预览保留。
+             门控看列表不看选中：全新机器只有内置占位（pet=null）时行也要在，否则永远下载不了。 */
+          pet === null && pets.length === 0 ? null : h('div', { className: 'dsh-wb-row dsh-wb-row-stack' },
             h('div', { className: 'dsh-wb-row-main' },
-              h('div', { className: 'dsh-wb-row-label' }, '桌宠形象'),
-              h('div', { className: 'dsh-wb-row-desc' }, '只换桌面宠物窗这一只；立牌仍用下面「宠物联动」里选的那只。没单独选过时跟随立牌。'),
-            ),
-            h('div', { className: 'dsh-wb-pet-bar' },
-              h('div', { className: 'dsh-wb-pet-list', role: 'radiogroup', 'aria-label': '选择桌宠' },
-                pets.map((item) => {
-                  const on = deskPet !== null && deskPet.id === item.id
-                  return h('button', {
-                    key: 'desk-' + item.id,
-                    type: 'button',
-                    role: 'radio',
-                    'aria-checked': on ? 'true' : 'false',
-                    className: 'dsh-wb-pet-option' + (on ? ' is-on' : ''),
-                    title: item.name || item.id,
-                    onClick: () => pickDeskPet(item.id),
-                  },
-                    h('span', { className: 'dsh-wb-pet-thumb', style: petFrameStyle(item, 30) }),
-                    h('span', { className: 'dsh-wb-pet-name' }, item.name || item.id),
-                  )
-                }),
-              ),
-            ),
-          ) : null,
-          pet === null ? null : h('div', { className: 'dsh-wb-row dsh-wb-row-stack' },
-            h('div', { className: 'dsh-wb-row-main' },
-              h('div', { className: 'dsh-wb-row-label' }, '宠物联动'),
+              h('div', { className: 'dsh-wb-row-label' }, '宠物列表'),
               h('div', { className: 'dsh-wb-row-desc' },
                 !petOn
-                  ? '已关闭：新会话不显示宠物。'
-                  : '来源：内置 Codex 宠物（自动导入）+ ~/.codex/pets + 自制目录。做新宠物：在 DSH 对话里说「帮我做一只宠物」，或点「打开宠物目录」手工放图集（1536×2288，规范见插件 docs/CODEX-PET-CONTRACT.md）。',
+                  ? '已关闭：新会话不显示宠物；下面的选择保留，重开即恢复。'
+                  : '立牌列选输入卡右上角的立牌，桌宠列选桌面宠物窗；同一行勾两列=两边同一只。桌宠列再点一次选中的圆圈=改回跟随立牌。来源：内置动作包（点占位行下载）+ Codex 宠物（自动导入）+ ~/.codex/pets + 自制目录（点「打开宠物目录」放图集）。',
               ),
             ),
             h('div', { className: 'dsh-wb-pet-bar' },
@@ -2957,28 +3137,6 @@ html[data-dsh-wb-viz="off"] .dsh-wb-viz { display: none !important; }
                 title: '打开自制宠物目录（图集放这里会被自动发现）',
                 onClick: openPetDir,
               }, '打开宠物目录'),
-              pets.length > 1
-                ? h('div', { className: 'dsh-wb-pet-list', role: 'radiogroup', 'aria-label': '选择宠物' },
-                  pets.map((item) => {
-                    const on = pet.id === item.id
-                    return h('button', {
-                      key: item.id,
-                      type: 'button',
-                      role: 'radio',
-                      'aria-checked': on ? 'true' : 'false',
-                      className: 'dsh-wb-pet-option' + (on ? ' is-on' : ''),
-                      title: item.name || item.id,
-                      onClick: () => pickPet(item.id),
-                    },
-                      h('span', { className: 'dsh-wb-pet-thumb', style: petFrameStyle(item, 30) }),
-                      h('span', { className: 'dsh-wb-pet-name' }, item.name || item.id),
-                    )
-                  }),
-                )
-                : h('span', { className: 'dsh-wb-pet-chip' },
-                  h('span', { className: 'dsh-wb-pet-thumb', style: petFrameStyle(pet, 30) }),
-                  h('span', { className: 'dsh-wb-pet-name' }, pet.name),
-                ),
               h(Segmented, {
                 value: petOn ? 'on' : 'off',
                 options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
@@ -2987,6 +3145,45 @@ html[data-dsh-wb-viz="off"] .dsh-wb-viz { display: none !important; }
                   writePetEnabled(next)
                   setPetOn(next)
                 },
+              }),
+            ),
+            h('div', { className: 'dsh-wb-pet-grid', role: 'group', 'aria-label': '宠物列表' },
+              h('div', { className: 'dsh-wb-pet-grid-head' },
+                h('span', null, ''),
+                h('span', null, '宠物'),
+                h('span', { className: 'c' }, '立牌'),
+                h('span', { className: 'c' }, '桌宠'),
+              ),
+              pets.map((item) => {
+                if (item.builtin === true) return renderBuiltinRow(item)
+                const perchOn = pet !== null && pet.id === item.id
+                const deskOn = deskPet !== null && deskPet.id === item.id
+                const deskFollow = deskPetId() === ''
+                return h('div', {
+                  key: item.id,
+                  className: 'dsh-wb-pet-gridrow' + (perchOn || deskOn ? ' is-on' : ''),
+                  onMouseEnter: (event) => showPetPreview(item, event),
+                  onMouseLeave: hidePetPreview,
+                },
+                  h('span', { className: 'dsh-wb-pet-thumb', style: petFrameStyle(item, 30) }),
+                  h('span', { className: 'dsh-wb-pet-name', title: item.name || item.id }, item.name || item.id),
+                  h('button', {
+                    type: 'button',
+                    role: 'radio',
+                    'aria-checked': perchOn ? 'true' : 'false',
+                    className: 'dsh-wb-pet-radio' + (perchOn ? ' is-on' : ''),
+                    title: '立牌用这只',
+                    onClick: () => pickPet(item.id),
+                  }),
+                  h('button', {
+                    type: 'button',
+                    role: 'radio',
+                    'aria-checked': deskOn ? 'true' : 'false',
+                    className: 'dsh-wb-pet-radio' + (deskOn ? ' is-on' : ''),
+                    title: deskOn && !deskFollow ? '桌宠用这只（再点一次改回跟随立牌）' : '桌宠用这只',
+                    onClick: () => toggleDeskPet(item.id),
+                  }),
+                )
               }),
             ),
           ),
@@ -3016,6 +3213,19 @@ html[data-dsh-wb-viz="off"] .dsh-wb-viz { display: none !important; }
             }),
           }),
           restartEntryStatus ? h('div', { className: 'dsh-wb-pet-warn', role: 'status' }, restartEntryStatus) : null,
+          h(Row, {
+            label: '网关标签泄漏守卫',
+            desc: '有些网关转发 DeepSeek 工具调用时解析失败，会把 DSML 控制标签当正文吐出来，这一轮静默结束、标签还写进历史。开启后自动剥掉标签：整块标签直接丢弃、正文后带标签的截断，本轮交给宿主自动重试；标签后确有工具调用时只剥标签、工具照跑。默认开。',
+            control: h(Segmented, {
+              value: dsmlGuard,
+              options: [
+                { id: 'on', label: '开', disabled: dsmlGuardBusy },
+                { id: 'off', label: '关', disabled: dsmlGuardBusy },
+              ],
+              onChange: toggleDsmlGuard,
+            }),
+          }),
+          dsmlGuardStatus ? h('div', { className: 'dsh-wb-pet-warn', role: 'status' }, dsmlGuardStatus) : null,
           h(Row, {
             label: '桌面宠物窗',
             desc: '在应用外开一只独立透明置顶的宠物，可拖到窗口外。单击挥手、双击跳跃、拖动跑动、右键菜单；有进行中的会话时，宠物头顶自动冒出窄卡气泡（进行中在最上，中断/失败的往下堆），全部结束自动消失。右键菜单「关闭宠物窗」后，这个开关会自动回到「关」。默认关。',
@@ -3237,6 +3447,13 @@ html[data-dsh-wb-viz="off"] .dsh-wb-viz { display: none !important; }
               },
             }),
           }),
+          petPreview !== null ? h(PetPreviewCard, {
+            key: petPreview.pet.id,
+            pet: petPreview.pet,
+            left: petPreview.left,
+            top: petPreview.top,
+            bottom: petPreview.bottom,
+          }) : null,
         )
       }
 
@@ -3318,10 +3535,9 @@ html[data-dsh-wb-viz="off"] .dsh-wb-viz { display: none !important; }
         h('path', { d: 'm4 4 8 8M12 4l-8 8', stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'round' }))
 
       /* 彩蛋收集册：已触发点亮（名称 + 首次时间），未触发只给问号不暴露条件；
-         底部总开关与二次确认的重置；数据由 31-eggs 引擎提供，触发后
-         notifyGate 广播让本组件重渲染。 */
+         收集记录不提供删除入口（12-18 他定案：能删太恶心，重置按钮撤掉）；
+         数据由 29.5-eggs 引擎提供，触发后 notifyGate 广播让本组件重渲染。 */
       function EggCollectionView() {
-        const [confirmReset, setConfirmReset] = React.useState(false)
         const info = eggCollectionInfo()
         const fmt = (ts) => {
           const d = new Date(ts)
@@ -3337,24 +3553,14 @@ html[data-dsh-wb-viz="off"] .dsh-wb-viz { display: none !important; }
             info.cells.map((cell) => h('div', {
               key: cell.id,
               className: 'dsh-wb-ov-egg' + (cell.lit ? ' lit' : '') + (cell.id === 'E12' ? ' e12' : ''),
+              title: cell.lit
+                ? `${cell.name} · 首次触发 ${fmt(cell.firstAt)}${cell.sub !== '' ? ` · ${cell.sub}` : ''}`
+                : '未触发的彩蛋',
             },
               h('span', { className: 'dsh-wb-ov-egg-name' }, cell.lit ? cell.name : '？'),
               cell.lit && cell.firstAt > 0 ? h('span', { className: 'dsh-wb-ov-egg-date' }, fmt(cell.firstAt)) : null,
               cell.sub !== '' ? h('span', { className: 'dsh-wb-ov-egg-sub' }, cell.sub) : null,
-              cell.badge ? h('span', { className: 'dsh-wb-ov-egg-badge' }, '30 天徽章') : null))),
-          h('div', { className: 'dsh-wb-ov-eggs-foot' },
-            h('button', {
-              type: 'button',
-              className: 'dsh-wb-ov-eggs-reset' + (confirmReset ? ' confirm' : ''),
-              onClick: () => {
-                if (confirmReset) {
-                  eggResetProgress()
-                  setConfirmReset(false)
-                } else {
-                  setConfirmReset(true)
-                }
-              },
-            }, confirmReset ? '确认重置？' : '重置收集')))
+              cell.badge ? h('span', { className: 'dsh-wb-ov-egg-badge' }, '30 天徽章') : null))))
       }
 
       const pad2 = (n) => String(n).padStart(2, '0')
@@ -4463,12 +4669,20 @@ html[data-dsh-wb-viz="off"] .dsh-wb-viz { display: none !important; }
       if (!info || !Array.isArray(info.pets)) return null
       const pet = typeof id === 'string' ? info.pets.find((item) => item.id === id) : null
       if (!pet || typeof pet.url !== 'string' || pet.url === '') return null
-      return {
+      const out = {
         id: pet.id,
         name: pet.name || pet.id,
         url: pet.url,
         version: Number(pet.version) || 1,
       }
+      // v3 动作包：帧规格与动作表一并透传给立牌/桌宠窗渲染层。
+      if (out.version >= 3 && pet.frame && typeof pet.actions === 'object' && pet.actions !== null) {
+        out.frame = pet.frame
+        out.cols = Number(pet.cols) || 8
+        out.fps = Number(pet.fps) || 12
+        out.actions = pet.actions
+      }
+      return out
     }
     function selectedPet(info) {
       if (!info || !Array.isArray(info.pets) || info.pets.length === 0) return null
@@ -4491,7 +4705,30 @@ html[data-dsh-wb-viz="off"] .dsh-wb-viz { display: none !important; }
       }
       return selectedPet(info)
     }
+    /** v3 动作文件的完整地址；动作缺失时回退 idle，再缺退回 null（调用方判空）。 */
+    function petActionUrl(pet, name) {
+      if (!pet || pet.version < 3 || !pet.actions) return null
+      const action = pet.actions[name] || pet.actions.idle
+      if (!action || typeof action.file !== 'string') return null
+      return pet.url + '/' + action.file
+    }
     function petFrameStyle(pet, width) {
+      // v3 动作包：静态预览取 idle 表首帧，帧是横格，高宽比按清单帧规格算。
+      // 高度必须一起改：容器（立牌 78px / 缩略图 33px）是按 Codex 192:208 写死的，
+      // 帧高宽比不同又不盖高度时，底部会露出下一行帧的顶部（角色上身）。
+      if (pet && pet.version >= 3 && pet.frame && pet.actions && pet.actions.idle) {
+        const idle = petActionUrl(pet, 'idle')
+        if (idle === null) return {}
+        const cols = pet.cols || 8
+        const idleRows = Math.ceil((pet.actions.idle.frames || cols) / cols)
+        const cell = width * pet.frame.h / pet.frame.w
+        return {
+          height: cell.toFixed(2) + 'px',
+          backgroundImage: 'url("' + idle + '")',
+          backgroundSize: (width * cols) + 'px ' + (cell * idleRows) + 'px',
+          backgroundPosition: '0 0',
+        }
+      }
       const rows = pet.version >= 2 ? 11 : 9
       const cell = width * 208 / 192
       return {
@@ -4499,6 +4736,40 @@ html[data-dsh-wb-viz="off"] .dsh-wb-viz { display: none !important; }
         backgroundSize: (width * 8) + 'px ' + (cell * rows) + 'px',
         backgroundPosition: '0 0',
       }
+    }
+
+    /** v3 立牌跳跃：hop 表跨多行，CSS 单行 steps 走不了，用 83ms 间隔步进
+     *  36 帧（3 秒）后还原 idle 首帧。播放中重进直接忽略，避免叠定时器。 */
+    function hopV3Perch(perch, pet) {
+      if (!pet || pet.version < 3 || !pet.frame || !pet.actions) return false
+      const hop = pet.actions.hop
+      if (!hop) return false
+      if (perch.dataset.v3hop === '1') return true
+      perch.dataset.v3hop = '1'
+      const width = 72
+      const cols = pet.cols || 8
+      const cellH = width * pet.frame.h / pet.frame.w
+      const frames = Math.min(hop.frames, 36)
+      const idleUrl = petActionUrl(pet, 'idle')
+      const idleRows = Math.ceil(pet.actions.idle.frames / cols)
+      perch.style.backgroundImage = 'url("' + petActionUrl(pet, 'hop') + '")'
+      perch.style.backgroundSize = (width * cols) + 'px ' + (cellH * Math.ceil(hop.frames / cols)) + 'px'
+      let i = 0
+      const timer = setInterval(() => {
+        if (i >= frames || !document.contains(perch)) {
+          clearInterval(timer)
+          if (document.contains(perch)) {
+            delete perch.dataset.v3hop
+            perch.style.backgroundImage = 'url("' + idleUrl + '")'
+            perch.style.backgroundSize = (width * cols) + 'px ' + (cellH * idleRows) + 'px'
+            perch.style.backgroundPosition = '0 0'
+          }
+          return
+        }
+        perch.style.backgroundPosition = (-(i % cols) * width) + 'px ' + (-Math.floor(i / cols) * cellH) + 'px'
+        i += 1
+      }, 83)
+      return true
     }
 
     /** 宠物点击：打开设置弹窗并切到「Buddy 陪伴精灵」分区。
@@ -4592,8 +4863,8 @@ html[data-dsh-wb-viz="off"] .dsh-wb-viz { display: none !important; }
     }
 
     /** 发送消息时让浮宠蹦一下：点击委托到发送钮（GRgSLq_primary），
-     *  给输入卡右上角的 .dsh-wb-perch 加 is-hop 类播第 5 行跳跃帧，
-     *  animationend 自摘；新会话首屏之后 perch 会随 hero 卸载，届时空转。 */
+     *  图集宠物给 .dsh-wb-perch 加 is-hop 类播第 5 行跳跃帧（animationend 自摘）；
+     *  v3 动作包走 hopV3Perch 的 JS 步进。新会话首屏之后 perch 会随 hero 卸载，届时空转。 */
     function installPetHooks() {
       const onClick = (event) => {
         const target = event.target instanceof Element ? event.target : null
@@ -4601,6 +4872,14 @@ html[data-dsh-wb-viz="off"] .dsh-wb-viz { display: none !important; }
         if (!petEnabled()) return
         const perch = document.querySelector('.dsh-wb-perch')
         if (perch === null) return
+        // v3 动作包走 JS 步进；图集宠物维持 CSS is-hop。
+        petInfo().then((info) => {
+          const pet = selectedPet(info)
+          if (pet !== null && pet.version >= 3 && hopV3Perch(perch, pet)) return
+          cssHop(perch)
+        }).catch(() => cssHop(perch))
+      }
+      const cssHop = (perch) => {
         perch.classList.remove('is-hop')
         void perch.offsetWidth
         perch.classList.add('is-hop')

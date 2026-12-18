@@ -74,10 +74,9 @@
         h('path', { d: 'm4 4 8 8M12 4l-8 8', stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'round' }))
 
       /* 彩蛋收集册：已触发点亮（名称 + 首次时间），未触发只给问号不暴露条件；
-         底部总开关与二次确认的重置；数据由 31-eggs 引擎提供，触发后
-         notifyGate 广播让本组件重渲染。 */
+         收集记录不提供删除入口（12-18 他定案：能删太恶心，重置按钮撤掉）；
+         数据由 29.5-eggs 引擎提供，触发后 notifyGate 广播让本组件重渲染。 */
       function EggCollectionView() {
-        const [confirmReset, setConfirmReset] = React.useState(false)
         const info = eggCollectionInfo()
         const fmt = (ts) => {
           const d = new Date(ts)
@@ -93,24 +92,14 @@
             info.cells.map((cell) => h('div', {
               key: cell.id,
               className: 'dsh-wb-ov-egg' + (cell.lit ? ' lit' : '') + (cell.id === 'E12' ? ' e12' : ''),
+              title: cell.lit
+                ? `${cell.name} · 首次触发 ${fmt(cell.firstAt)}${cell.sub !== '' ? ` · ${cell.sub}` : ''}`
+                : '未触发的彩蛋',
             },
               h('span', { className: 'dsh-wb-ov-egg-name' }, cell.lit ? cell.name : '？'),
               cell.lit && cell.firstAt > 0 ? h('span', { className: 'dsh-wb-ov-egg-date' }, fmt(cell.firstAt)) : null,
               cell.sub !== '' ? h('span', { className: 'dsh-wb-ov-egg-sub' }, cell.sub) : null,
-              cell.badge ? h('span', { className: 'dsh-wb-ov-egg-badge' }, '30 天徽章') : null))),
-          h('div', { className: 'dsh-wb-ov-eggs-foot' },
-            h('button', {
-              type: 'button',
-              className: 'dsh-wb-ov-eggs-reset' + (confirmReset ? ' confirm' : ''),
-              onClick: () => {
-                if (confirmReset) {
-                  eggResetProgress()
-                  setConfirmReset(false)
-                } else {
-                  setConfirmReset(true)
-                }
-              },
-            }, confirmReset ? '确认重置？' : '重置收集')))
+              cell.badge ? h('span', { className: 'dsh-wb-ov-egg-badge' }, '30 天徽章') : null))))
       }
 
       const pad2 = (n) => String(n).padStart(2, '0')

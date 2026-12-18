@@ -1,6 +1,6 @@
 {
   "name": "dsh-familiars",
-  "version": "0.3.7",
+  "version": "0.4.0",
   "description": "Buddy 陪伴精灵 for DSH Web GUI — 会话内搜索、概览卡、每轮用量标签、增强提示词、小游戏、宠物立牌与透明桌宠窗，可独立安装",
   "keywords": [
     "dsh",
@@ -21,7 +21,8 @@
   },
   "type": "module",
   "scripts": {
-    "build": "node scripts/build-client.mjs"
+    "build": "node scripts/build-client.mjs",
+    "test": "node --test \"test/*.test.mjs\""
   },
   "main": "index.js",
   "exports": {
@@ -32,6 +33,7 @@
   "files": [
     "index.js",
     "client.js",
+    "dsml-guard.js",
     "restart-patch.js",
     "restart-watch.js",
     "pet-window",

@@ -3,7 +3,7 @@
 // 浏览器侧效果全在 client.js（独立包，不依赖 dsh-workbuddy-theme）。
 // 宿主端当前挂：用量聚合（概览卡数据源）+ 增强提示词（ctx.llm 副调用）。
 // 宠物目录、活动框、桌宠窗等路由随拆分批次后续迁入。
-import { appendFile, mkdir, readdir, readFile, rename, stat, unlink, writeFile, open as fsOpen } from 'node:fs/promises'
+import { appendFile, mkdir, readdir, readFile, rename, rm, stat, unlink, writeFile, open as fsOpen } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url'
 import { spawn } from 'node:child_process'
 import { zstdDecompressSync } from 'node:zlib'
 import { restartMenuStatus } from './restart-patch.js'
+import { filterDsmlStream } from './dsml-guard.js'
 
 export const name = 'dsh-familiars'
 export const inject = ['webServer']
@@ -24,6 +25,26 @@ const ENHANCE_BASE = '/dsh-familiars/enhance'
 const META_BASE = '/dsh-familiars/meta'
 const EGGS_BASE = '/dsh-familiars/eggs'
 const RESTART_BASE = '/dsh-familiars/restart'
+const DSML_BASE = '/dsh-familiars/dsml'
+
+/* DSML 泄漏守卫（dsml-guard.js）：开关落盘到共享状态目录，host 侧每个请求都要读，
+   不能用浏览器 localStorage。默认开：只在检出 DSML 标签时才改写行为，正常流无感。 */
+const dsmlGuardStatePath = () => join(restartStateDir(), 'dsml-guard.json')
+let dsmlGuardEnabled = true
+
+async function loadDsmlGuardState() {
+  try {
+    const raw = await readFile(dsmlGuardStatePath(), 'utf8')
+    const state = JSON.parse(raw)
+    if (typeof state?.enabled === 'boolean') dsmlGuardEnabled = state.enabled
+  } catch { /* 文件缺失/损坏都按默认开 */ }
+}
+
+async function writeDsmlGuardState(enabled) {
+  dsmlGuardEnabled = enabled
+  await mkdir(restartStateDir(), { recursive: true })
+  await writeFile(dsmlGuardStatePath(), JSON.stringify({ enabled, at: new Date().toISOString() }))
+}
 
 /* 运行中的 DSH 把 app.asar 锁死（rename EPERM，实测），开关只能登记意图：
    写 pending 文件 + 拉起独立守候进程，宿主退出后再换 asar，结果写 result 文件。 */
@@ -293,12 +314,37 @@ async function readManifest(dir, id) {
   try {
     const raw = await readFile(join(dir, 'pet.json'), 'utf8')
     const json = JSON.parse(raw)
-    return {
+    const meta = {
       id,
       name: typeof json.displayName === 'string' && json.displayName !== '' ? json.displayName : id,
       // Codex 契约清单写的是 spriteVersionNumber，自造清单可能写 version；两者都认。
       version: Number(json.version ?? json.spriteVersionNumber) || 1,
     }
+    /* 格式 B（v3 动作包）：每个动作一张独立精灵表，清单带帧规格与动作表。
+       动作表逐项校验过才放行，坏项丢弃而不是整只拒收。 */
+    if (meta.version >= 3) {
+      const frameW = Number(json.frame?.w)
+      const frameH = Number(json.frame?.h)
+      const cols = Number(json.cols)
+      const fps = Number(json.fps)
+      if (!Number.isFinite(frameW) || frameW <= 0 || !Number.isFinite(frameH) || frameH <= 0
+        || !Number.isFinite(cols) || cols <= 0 || typeof json.actions !== 'object' || json.actions === null) {
+        return null
+      }
+      meta.frame = { w: frameW, h: frameH }
+      meta.cols = cols
+      meta.fps = Number.isFinite(fps) && fps > 0 ? fps : 12
+      meta.actions = {}
+      for (const [name, action] of Object.entries(json.actions)) {
+        if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(name)) continue
+        const file = typeof action?.file === 'string' ? action.file : ''
+        const frames = Number(action?.frames)
+        if (!/^[a-z0-9][a-z0-9-]{0,63}\.webp$/.test(file) || !Number.isFinite(frames) || frames <= 0) continue
+        meta.actions[name] = { file, frames, loop: action?.loop !== false }
+      }
+      if (meta.actions.idle === undefined) return null
+    }
+    return meta
   } catch {
     return null
   }
@@ -415,6 +461,15 @@ async function listPets() {
   for (const [id, dir] of await petDirs()) {
     const meta = await readManifest(dir, id)
     if (meta === null) continue
+    if (meta.version >= 3) {
+      // 动作包没有整张图集：idle 文件在即认为可用，url 是动作文件的目录级前缀。
+      try {
+        await readFile(join(dir, meta.actions.idle.file))
+      } catch { continue }
+      meta.url = `${BASE}/asset/${encodeURIComponent(id)}`
+      out.push(meta)
+      continue
+    }
     // 精灵表支持 webp 与 png（契约两者都允许；技能生成的通常是 png）。
     let sheet = null
     for (const name of ['spritesheet.webp', 'spritesheet.png']) {
@@ -428,8 +483,124 @@ async function listPets() {
     meta.url = `${BASE}/asset/${encodeURIComponent(id)}`
     out.push(meta)
   }
-  out.sort((a, b) => a.name.localeCompare(b.name, 'zh'))
+  // 内置动作包宠物：本机还没下载的也列出来（url 空 + builtin 标记），
+  // 设置页据此显示「下载」而不是可选项；客户端 petById 对空 url 返回 null，不会被误选。
+  for (const p of BUILTIN_PETS) {
+    if (out.some((item) => item.id === p.id)) continue
+    out.push({ id: p.id, name: p.name, version: 3, url: '', builtin: true })
+  }
+  // 内置动作包排最前（按注册表顺序），其余（Codex 导入/自制）按名字排。
+  const builtinOrder = new Map(BUILTIN_PETS.map((p, i) => [p.id, i]))
+  out.sort((a, b) => {
+    const ai = builtinOrder.has(a.id) ? builtinOrder.get(a.id) : BUILTIN_PETS.length
+    const bi = builtinOrder.has(b.id) ? builtinOrder.get(b.id) : BUILTIN_PETS.length
+    if (ai !== bi) return ai - bi
+    return a.name.localeCompare(b.name, 'zh')
+  })
   return out
+}
+
+/* ---- 内置动作包宠物（v3）：不随 npm 包分发（5 只共 ~118MB），
+   设置页点下载时从素材仓库按需拉取，落进宠物库目录即被 listPets 自动发现。
+   源站与主题字体同仓（GitCode API 直链，国内可直连）；
+   逐文件校验 WebP 头与清单字节数，任一失败删掉临时目录回滚，不留半成品。 ---- */
+const BUILTIN_PETS = [
+  { id: 'dsh-maid', name: '蓝毛小女仆' },
+  { id: 'gpt-girl', name: 'GPT娘' },
+  { id: 'claude-girl', name: 'Claude娘' },
+  { id: 'gemini-girl', name: 'Gemini娘' },
+  { id: 'qwen-girl', name: '通义千问娘' },
+]
+const BUILTIN_PET_SOURCES = [
+  (file) => `https://api.gitcode.com/api/v5/repos/elegant001/dsh-workbuddy-theme-assets/raw/pets/${file}?ref=main`,
+]
+const BUILTIN_FETCH_TIMEOUT_MS = 60_000
+const builtinPetDownloads = new Map()
+
+function petsRootDir() {
+  const home = process.env.DSH_HOME ?? join(homedir(), '.dsh')
+  return join(home, 'workbuddy-theme', 'pets')
+}
+
+async function builtinFetch(file, binary) {
+  let lastError = null
+  for (const makeUrl of BUILTIN_PET_SOURCES) {
+    try {
+      const response = await fetch(makeUrl(file), { signal: AbortSignal.timeout(BUILTIN_FETCH_TIMEOUT_MS) })
+      if (!response.ok) {
+        lastError = `HTTP ${response.status}`
+        continue
+      }
+      return binary ? Buffer.from(await response.arrayBuffer()) : await response.text()
+    } catch (error) {
+      lastError = String(error?.message ?? error)
+    }
+  }
+  throw new Error(lastError ?? 'no source')
+}
+
+async function downloadBuiltinPet(id) {
+  if (!BUILTIN_PETS.some((p) => p.id === id)) return { ok: false, error: 'unknown builtin pet' }
+  const current = builtinPetDownloads.get(id)
+  if (current?.status === 'downloading') return { ok: true }
+  const state = { status: 'downloading', done: 0, total: 0 }
+  builtinPetDownloads.set(id, state)
+  const root = petsRootDir()
+  const finalDir = join(root, id)
+  // 临时/备份目录带点前缀：CLEAN_ID 不认，下载途中不会被 listPets 扫出来。
+  const tmpDir = join(root, `.${id}.dl-${process.pid}`)
+  const backupDir = join(root, `.${id}.bak-${process.pid}`)
+  try {
+    const manifest = JSON.parse(await builtinFetch(`${id}/pet.json`, false))
+    const actions = manifest?.actions
+    if (Number(manifest?.spriteVersionNumber) < 3 || actions === null || typeof actions !== 'object') {
+      throw new Error('manifest invalid')
+    }
+    const files = Object.values(actions).map((a) => a?.file)
+    state.total = files.length + 1
+    await rm(tmpDir, { recursive: true, force: true }).catch(() => {})
+    await mkdir(tmpDir, { recursive: true })
+    for (const file of files) {
+      if (typeof file !== 'string' || !/^[a-z0-9][a-z0-9-]{0,63}\.webp$/.test(file)) throw new Error('bad action file')
+      const bytes = await builtinFetch(`${id}/${file}`, true)
+      if (bytes.length < 32
+        || bytes.subarray(0, 4).toString('latin1') !== 'RIFF'
+        || bytes.subarray(8, 12).toString('latin1') !== 'WEBP') {
+        throw new Error(`${file} not a webp`)
+      }
+      const expect = Number(Object.values(actions).find((a) => a?.file === file)?.bytes)
+      if (Number.isFinite(expect) && expect > 0 && bytes.length !== expect) throw new Error(`${file} size mismatch`)
+      await writeFile(join(tmpDir, file), bytes)
+      state.done += 1
+    }
+    await writeFile(join(tmpDir, 'pet.json'), JSON.stringify(manifest, null, 2) + '\n', 'utf8')
+    state.done += 1
+    // 已有旧版先挪备份再换名，换名失败把备份挪回来：任何一步都不会两头落空。
+    if (existsSync(finalDir)) await rename(finalDir, backupDir)
+    try {
+      await rename(tmpDir, finalDir)
+    } catch (error) {
+      if (existsSync(backupDir)) await rename(backupDir, finalDir).catch(() => {})
+      throw error
+    }
+    if (existsSync(backupDir)) await rm(backupDir, { recursive: true, force: true }).catch(() => {})
+    builtinPetDownloads.delete(id)
+    return { ok: true }
+  } catch (error) {
+    await rm(tmpDir, { recursive: true, force: true }).catch(() => {})
+    const message = String(error?.message ?? error)
+    builtinPetDownloads.set(id, { status: 'error', error: message })
+    return { ok: false, error: message }
+  }
+}
+
+async function builtinPetStates() {
+  const dirs = await petDirs()
+  return BUILTIN_PETS.map((p) => ({
+    ...p,
+    downloaded: dirs.has(p.id),
+    state: builtinPetDownloads.get(p.id) ?? null,
+  }))
 }
 
 /* ---- 桌面宠物窗：DSH 桌面主窗之外的一只独立透明置顶宠物（自 theme index.js 迁入）。
@@ -1143,6 +1314,30 @@ async function runEnhance(ctx, payload) {
 }
 
 export function apply(ctx) {
+  // DSML 泄漏守卫：包在每条 LLM 请求流外面，与 webServer 无关，先挂上。
+  void loadDsmlGuardState()
+  let logger
+  try {
+    logger = ctx.logger ? ctx.logger('dsh-familiars') : undefined
+  } catch {
+    logger = undefined
+  }
+  const guardNote = (message) => {
+    try {
+      logger?.warn?.(`[dsml-guard] ${message}`)
+    } catch { /* 日志绝不影响请求 */ }
+  }
+  try {
+    ctx.on('llm/stream', (options, next) => {
+      const stream = next()
+      if (!dsmlGuardEnabled) return stream
+      if (stream === null || typeof stream !== 'object' || typeof stream[Symbol.asyncIterator] !== 'function') return stream
+      return filterDsmlStream(stream, guardNote)
+    })
+  } catch (error) {
+    guardNote(`llm/stream 守卫注册失败：${error instanceof Error ? error.message : String(error)}`)
+  }
+
   let webServer
   try {
     webServer = ctx.get('webServer')
@@ -1181,6 +1376,41 @@ export function apply(ctx) {
           sendJson(res, 404, { error: 'not found' })
         })().catch(() => {
           if (!res.headersSent) sendJson(res, 500, { ok: false, code: 'patch-failed' })
+          else res.end()
+        })
+      },
+    })
+    add({
+      kind: 'prefix',
+      path: DSML_BASE,
+      handler: (req, res) => {
+        void (async () => {
+          const url = new URL(req.url ?? '/', 'http://localhost')
+          if (req.method === 'GET' && url.pathname === DSML_BASE) {
+            if (!guarded(req, res)) return
+            sendJson(res, 200, { enabled: dsmlGuardEnabled })
+            return
+          }
+          if (req.method === 'POST' && url.pathname === DSML_BASE) {
+            if (!guarded(req, res)) return
+            let payload
+            try {
+              payload = await readJsonBody(req, 1024)
+            } catch {
+              sendJson(res, 400, { error: { code: 'bad_body', message: '请求体不是合法 JSON' } })
+              return
+            }
+            if (typeof payload?.enabled !== 'boolean') {
+              sendJson(res, 400, { error: { code: 'bad_enabled', message: 'enabled 必须是布尔值' } })
+              return
+            }
+            await writeDsmlGuardState(payload.enabled)
+            sendJson(res, 200, { enabled: dsmlGuardEnabled })
+            return
+          }
+          sendJson(res, 404, { error: 'not found' })
+        })().catch(() => {
+          if (!res.headersSent) sendJson(res, 500, { error: 'dsml guard state failed' })
           else res.end()
         })
       },
@@ -1284,12 +1514,51 @@ export function apply(ctx) {
             sendJson(res, 200, { pets: await listPets() })
             return
           }
+          // 内置动作包：状态表（含下载进度）+ 触发下载（异步，前端轮询状态表）。
+          if (req.method === 'GET' && path === `${BASE}/builtin`) {
+            if (!guarded(req, res)) return
+            sendJson(res, 200, { pets: await builtinPetStates() })
+            return
+          }
+          if (req.method === 'POST' && path === `${BASE}/builtin/download`) {
+            if (!guarded(req, res)) return
+            const body = await readJsonBody(req, 4096)
+            const id = typeof body?.id === 'string' ? body.id : ''
+            if (!BUILTIN_PETS.some((p) => p.id === id)) {
+              sendJson(res, 404, { ok: false, error: 'unknown builtin pet' })
+              return
+            }
+            void downloadBuiltinPet(id)
+            sendJson(res, 200, { ok: true })
+            return
+          }
           if (req.method === 'GET' && path.startsWith(`${BASE}/asset/`)) {
-            const id = decodeURIComponent(path.slice(`${BASE}/asset/`.length))
+            const rest = decodeURIComponent(path.slice(`${BASE}/asset/`.length))
+            // v3 动作包按 <id>/<file> 取单张动作表；图集宠物仍只认 <id>。
+            const slash = rest.indexOf('/')
+            const id = slash === -1 ? rest : rest.slice(0, slash)
+            const file = slash === -1 ? '' : rest.slice(slash + 1)
             const dirs = await petDirs()
             const dir = CLEAN_ID.test(id) ? dirs.get(id) : undefined
             if (dir === undefined) {
               sendJson(res, 404, { error: 'pet not found' })
+              return
+            }
+            if (file !== '') {
+              if (!/^[a-z0-9][a-z0-9-]{0,63}\.webp$/.test(file)) {
+                sendJson(res, 404, { error: 'pet not found' })
+                return
+              }
+              let actionBytes = null
+              try {
+                actionBytes = await readFile(join(dir, file))
+              } catch { /* 文件不存在走 404 */ }
+              if (actionBytes === null) {
+                sendJson(res, 404, { error: 'pet not found' })
+                return
+              }
+              res.writeHead(200, { 'content-type': 'image/webp', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' })
+              res.end(actionBytes)
               return
             }
             let bytes = null
@@ -1599,3 +1868,6 @@ export function apply(ctx) {
   }
   return install()
 }
+
+// 命名导出供离线冒烟测试/工具脚本用；cordis 只消费默认导出，多余导出无副作用。
+export { downloadBuiltinPet, listPets }
