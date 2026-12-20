@@ -22,6 +22,9 @@
       E10: '集齐全部宠物，集邮家！',
       E11: '它听见你叫它名字了',
       E12: '彩蛋全收集！你是最强的',
+      E13: '数字被你逮住啦！',
+      E14: '拳头比我快！',
+      E15: '手速刷新纪录！',
     }
     const EGG_FORTUNES = [
       '大吉：适合开工', '中吉：稳步推进', '小吉：小有收获', '吉：平常心就好',
@@ -41,6 +44,9 @@
       { id: 'E10', name: '集邮家', once: false },
       { id: 'E11', name: '关键词', once: false },
       { id: 'E12', name: '全收集', once: true },
+      { id: 'E13', name: '数字捕手', once: true },
+      { id: 'E14', name: '拳头最快', once: true },
+      { id: 'E15', name: '反应之王', once: true },
     ]
     const EGG_DEF_MAP = Object.fromEntries(EGG_DEFS.map((d) => [d.id, d]))
     const EGG_STREAK_TIERS = [3, 7, 30]
@@ -462,6 +468,30 @@
         // 状态是异步来的：加载完成后通知概览/收集册按真实进度重渲染。
         notifyGate()
       })
+      // 宠物窗是独立进程，它把 E13–E15 直接写到宿主 eggs-store；
+      // 每 15 秒只合并远端新增条目（不覆盖本页新鲜记录），让收集册跨进程同步。
+      const refreshTimer = setInterval(() => {
+        if (disposed || !eggStateLoaded) return
+        jsonOrNull(EGGS_API).then((info) => {
+          if (disposed || info === null || info.state === null || typeof info.state !== 'object') return
+          const remote = eggNormalizeState(info.state)
+          let changed = false
+          for (const [id, rec] of Object.entries(remote.eggs)) {
+            if (eggState.eggs[id] === undefined) {
+              eggState.eggs[id] = rec
+              changed = true
+            }
+          }
+          if (remote.awards.E12 !== undefined && eggState.awards.E12 === undefined) {
+            eggState.awards.E12 = remote.awards.E12
+            changed = true
+          }
+          if (changed) {
+            eggSave()
+            notifyGate()
+          }
+        }).catch(() => { /* 宿主临时不可用下一轮再试 */ })
+      }, 15_000)
       installEggDebug()
 
       // E11：聊天输入框监听（去抖 300ms）；命中宠物名后本轮不再触发，
@@ -500,6 +530,7 @@
       document.addEventListener('click', onSend, true)
       return () => {
         disposed = true
+        clearInterval(refreshTimer)
         if (debounceTimer !== null) clearTimeout(debounceTimer)
         document.removeEventListener('input', onInput, true)
         document.removeEventListener('click', onSend, true)

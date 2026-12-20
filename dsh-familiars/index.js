@@ -1386,6 +1386,34 @@ async function runPetChat(ctx, payload) {
   }
 }
 
+/* 小游戏彩蛋（E13–E15）：每种游戏首次达成条件时写入既有 eggs-state 格式，
+   由 client 彩蛋收集册直接读取；重复胜利不重复触发。 */
+const MINI_GAME_EGGS = {
+  guess: { id: 'E13', name: '数字捕手', text: '数字被你逮住啦！' },
+  rps: { id: 'E14', name: '拳头最快', text: '拳头比我快！' },
+  reaction: { id: 'E15', name: '反应之王', text: '手速刷新纪录！' },
+}
+async function recordMiniGameEgg(ctx, game, qualifies) {
+  if (!qualifies) return null
+  const def = MINI_GAME_EGGS[game]
+  if (!def) return null
+  const state = await loadEggsStore(ctx) ?? { version: 1, eggs: {}, streak: { days: 0, lastOpenDate: '', maxSeenDate: '' }, triedPets: [], awards: {}, settings: { enabled: true, muteBubble: false } }
+  if (state.eggs?.[def.id] !== undefined) return null
+  const now = Date.now()
+  if (!state.eggs || typeof state.eggs !== 'object' || Array.isArray(state.eggs)) state.eggs = {}
+  state.eggs[def.id] = { firstAt: now, lastAt: now, count: 1, once: true }
+  const emitted = [def]
+  const allIds = ['E01', 'E02', 'E03', 'E04', 'E05', 'E06', 'E07', 'E08', 'E09', 'E10', 'E11', 'E13', 'E14', 'E15']
+  if (state.awards?.E12 === undefined && allIds.every((id) => state.eggs[id] !== undefined)) {
+    if (!state.awards || typeof state.awards !== 'object') state.awards = {}
+    state.awards.E12 = { at: now }
+    state.eggs.E12 = { firstAt: now, lastAt: now, count: 1, once: true }
+    emitted.push({ id: 'E12', name: '全收集', text: '彩蛋全收集！你是最强的' })
+  }
+  const ok = await saveEggsStore(ctx, state)
+  return ok ? emitted : []
+}
+
 /* 小游戏奖励：赢了/破纪录好感 +1，共用 5 分钟冷却（游戏本身不要钱，奖励必须防刷）。
    反应测试只在破自己纪录时给好感；最好成绩随状态持久化。 */
 const CARE_GAME_FAVOR_COOLDOWN_MS = 5 * 60 * 1000
@@ -1417,7 +1445,8 @@ async function careGame(ctx, payload) {
   } else if (newBest) {
     await saveCareStore(ctx, state)
   }
-  return { status: 200, body: { ok: true, favor: state.favor, gained, best: state.reactionBest, newBest } }
+  const eggs = await recordMiniGameEgg(ctx, game, rewarded)
+  return { status: 200, body: { ok: true, favor: state.favor, gained, best: state.reactionBest, newBest, eggs } }
 }
 
 /* 会话检索（宠物指令「找 xxx」）：扫最近改动的会话日志，标题/正文摘要包含关键词即命中。
