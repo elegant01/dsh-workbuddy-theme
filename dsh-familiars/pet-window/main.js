@@ -24,6 +24,7 @@ const SCALE_MAX = 1.5
 
 let petWin = null
 let bubbleWin = null
+let chatWin = null
 let bubbleOpen = false
 let bubblePendingShow = false
 let bubbleHeight = 0
@@ -150,8 +151,71 @@ function createPet() {
   updateShape()
   petWin.loadURL(WIDGET_URL)
   petWin.on('move', scheduleSave)
-  petWin.on('close', () => { saveState(); if (bubbleWin && !bubbleWin.isDestroyed()) bubbleWin.close() })
+  petWin.on('close', () => {
+    saveState()
+    if (bubbleWin && !bubbleWin.isDestroyed()) bubbleWin.close()
+    if (chatWin && !chatWin.isDestroyed()) chatWin.close()
+  })
   petWin.on('closed', () => { petWin = null })
+}
+
+/* ---- 迷你聊天窗：独立小窗，贴宠物左侧；与气泡互不干扰（活动同步管不到它）。 ---- */
+const CHAT_WIDTH = 264
+const CHAT_HEIGHT = 380
+
+function chatUrl() {
+  try {
+    const url = new URL(WIDGET_URL)
+    url.searchParams.set('mode', 'chat')
+    return url.href
+  } catch { return WIDGET_URL }
+}
+
+function chatBounds() {
+  if (!petWin || petWin.isDestroyed()) return null
+  const pb = petWin.getBounds()
+  const wa = screen.getDisplayMatching(pb).workArea
+  let x = pb.x - CHAT_WIDTH - 8
+  let y = pb.y + pb.height - 10 - petPixelHeight() - 6 - CHAT_HEIGHT
+  x = Math.max(wa.x, Math.min(x, wa.x + wa.width - CHAT_WIDTH))
+  y = Math.max(wa.y, Math.min(y, wa.y + wa.height - CHAT_HEIGHT))
+  return { x: Math.round(x), y: Math.round(y), width: CHAT_WIDTH, height: CHAT_HEIGHT }
+}
+
+function positionChat() {
+  if (!chatWin || chatWin.isDestroyed() || !chatWin.isVisible()) return
+  const bounds = chatBounds()
+  if (!bounds) return
+  const current = chatWin.getBounds()
+  if (current.x === bounds.x && current.y === bounds.y) return
+  chatWin.setBounds(bounds)
+}
+
+function showChat() {
+  if (!petWin || petWin.isDestroyed()) return
+  if (!chatWin || chatWin.isDestroyed()) {
+    chatWin = new BrowserWindow({
+      width: CHAT_WIDTH,
+      height: CHAT_HEIGHT,
+      show: false,
+      ...windowPrefs(),
+    })
+    chatWin.setAlwaysOnTop(true, 'screen-saver')
+    chatWin.loadURL(chatUrl())
+    chatWin.once('ready-to-show', () => {
+      if (!chatWin || chatWin.isDestroyed()) return
+      positionChat()
+      chatWin.showInactive()
+    })
+    chatWin.on('closed', () => { chatWin = null })
+    return
+  }
+  positionChat()
+  if (!chatWin.isVisible()) chatWin.showInactive()
+}
+
+function hideChat() {
+  if (chatWin && !chatWin.isDestroyed() && chatWin.isVisible()) chatWin.hide()
 }
 
 function bubbleUrl() {
@@ -238,6 +302,7 @@ function hideActivity() {
 function closeAll() {
   hideBubble()
   if (bubbleWin && !bubbleWin.isDestroyed()) bubbleWin.close()
+  if (chatWin && !chatWin.isDestroyed()) chatWin.close()
   if (petWin && !petWin.isDestroyed()) petWin.close()
 }
 
@@ -383,6 +448,7 @@ ipcMain.on('wb-pet:menu', (event, payload) => {
   const sendPet = (cmd) => { if (petWin && !petWin.isDestroyed()) petWin.webContents.send('wb-pet:cmd', cmd) }
   const template = [
     { label: '喂食', click: () => sendPet('feed') },
+    { label: '和宠物聊聊', click: () => showChat() },
     { label: '宠物详情', click: () => sendPet('detail') },
     { label: '换下一只宠物', click: () => sendPet('next-skin') },
     { type: 'separator' },
@@ -401,13 +467,16 @@ ipcMain.on('wb-pet:drag-begin', () => {
   if (!petWin || petWin.isDestroyed()) return
   dragOrigin = petWin.getBounds()
   positionBubble()
+  positionChat()
 })
 ipcMain.on('wb-pet:drag-by', (event, dx, dy) => {
   if (!petWin || petWin.isDestroyed() || dragOrigin === null) return
   const p = placeWithin(dragOrigin.x + Math.round(dx), dragOrigin.y + Math.round(dy))
   petWin.setPosition(p.x, p.y)
   positionBubble()
+  positionChat()
 })
+ipcMain.on('wb-pet:chat-close', () => { hideChat() })
 ipcMain.on('wb-pet:drag-end', () => { dragOrigin = null })
 ipcMain.on('wb-pet:quit', () => { closeAll() })
 ipcMain.on('wb-pet:reload', () => { if (petWin && !petWin.isDestroyed()) petWin.reload() })

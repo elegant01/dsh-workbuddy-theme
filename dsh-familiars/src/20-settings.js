@@ -151,6 +151,7 @@
         const [petWindowOn, setPetWindowOn] = React.useState(petWindowEnabled)
         const [petThinking, setPetThinking] = React.useState(petThinkingEnabled)
         const [petCare, setPetCare] = React.useState(petCareEnabled)
+        const [petChat, setPetChat] = React.useState(petChatEnabled)
         const [petWinError, setPetWinError] = React.useState(petWindowErrorText)
         const [restartEntry, setRestartEntry] = React.useState('off')
         const [restartEntryBusy, setRestartEntryBusy] = React.useState(false)
@@ -596,7 +597,7 @@
           dsmlGuardStatus ? h('div', { className: 'dsh-wb-pet-warn', role: 'status' }, dsmlGuardStatus) : null,
           h(Row, {
             label: '桌面宠物窗',
-            desc: '在应用外开一只独立透明置顶的宠物，可拖到窗口外。单击抚摸、双击弹当前会话用量卡、拖动跑动（松手回弹，用力抛会生气）、右键菜单（喂食 / 宠物详情 / 换下一只宠物）；有进行中的会话时，宠物头顶自动冒出窄卡气泡（进行中在最上，中断/失败的往下堆），全部结束自动消失。右键菜单「关闭宠物窗」后，这个开关会自动回到「关」。默认关。',
+            desc: '在应用外开一只独立透明置顶的宠物，可拖到窗口外。单击抚摸、双击弹当前会话用量卡、拖动跑动（松手回弹，用力抛会生气）、右键菜单（喂食 / 和宠物聊聊 / 宠物详情 / 换下一只宠物）；有进行中的会话时，宠物头顶自动冒出窄卡气泡（进行中在最上，中断/失败的往下堆），全部结束自动消失。右键菜单「关闭宠物窗」后，这个开关会自动回到「关」。默认关。',
             control: h(Segmented, {
               value: petWindowOn ? 'on' : 'off',
               options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
@@ -626,7 +627,7 @@
           }),
           h(Row, {
             label: '宠物互动养成',
-            desc: '桌宠互动：单击抚摸加好感（3 秒冷却，当前会话一轮烧太多 token 时它会喊累）、双击弹出当前会话的用量卡（本轮 / 累计 token、轮数、模型）、拖拽松手会回弹、用力抛它会生气、会话跑完它欢呼并加好感、闲置 10 分钟打瞌睡；右键菜单新增喂食 / 宠物详情 / 换下一只宠物。好感度只记在本机，全过程不调用模型、不消耗 token。默认开。',
+            desc: '桌宠互动：单击抚摸加好感（3 秒冷却，当前会话一轮烧太多 token 时它会喊累）、双击弹出当前会话的用量卡（本轮 / 累计 token、轮数、模型）、拖拽松手会回弹、用力抛它会生气、会话跑完它欢呼并加好感、闲置 10 分钟打瞌睡；右键菜单喂食（每完成一轮会话自动结一份饲料，喂一次精力回满，精力 ≥80 抚摸会解锁专属表情）/ 宠物详情 / 换下一只宠物；每天第一次醒来弹一次当日 token 消耗卡。好感度与饲料只记在本机，互动本身不调用模型、不消耗 token。默认开。',
             control: h(Segmented, {
               value: petCare ? 'on' : 'off',
               options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
@@ -634,6 +635,19 @@
                 const next = id === 'on'
                 writePetCareEnabled(next)
                 setPetCare(next)
+              },
+            }),
+          }),
+          h(Row, {
+            label: '宠物迷你聊天',
+            desc: '右键菜单「和宠物聊聊」唤起迷你聊天窗：用你 DSH 里配置的默认模型和宠物闲聊（独立短上下文，不进你的任何正式会话），每条回复下方标注模型与 token 消耗；输入「找 + 关键词」让宠物搜历史会话、点卡片直达（搜索是纯本地接口，不耗 token）。这是养成系唯一会调用模型的功能，默认关。',
+            control: h(Segmented, {
+              value: petChat ? 'on' : 'off',
+              options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
+              onChange: (id) => {
+                const next = id === 'on'
+                writePetChatEnabled(next)
+                setPetChat(next)
               },
             }),
           }),

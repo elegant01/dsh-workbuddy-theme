@@ -25,6 +25,7 @@ const ENHANCE_BASE = '/dsh-familiars/enhance'
 const META_BASE = '/dsh-familiars/meta'
 const EGGS_BASE = '/dsh-familiars/eggs'
 const CARE_BASE = '/dsh-familiars/care'
+const PETCHAT_BASE = '/dsh-familiars/petchat'
 const RESTART_BASE = '/dsh-familiars/restart'
 const DSML_BASE = '/dsh-familiars/dsml'
 
@@ -1161,7 +1162,22 @@ function careStorePath(ctx) {
 }
 
 function careDefaultState() {
-  return { version: 1, favor: 0, fondles: 0, cheers: 0, lastFondleAt: 0, lastCheerAt: 0, settings: { enabled: true } }
+  return {
+    version: 1,
+    favor: 0,
+    fondles: 0,
+    cheers: 0,
+    lastFondleAt: 0,
+    lastCheerAt: 0,
+    // 饲料：每完成一轮正常会话自动 +1（从用量热力图结算，不监听事件，重启/关窗都不漏）。
+    // feedBaseline 首次运行时记下历史总轮数，饲料只算之后的增量；feedSpent 是喂掉的。
+    feedBaseline: null,
+    feedSpent: 0,
+    fed: 0,
+    lastFedAt: 0,
+    lastTokenReminderDate: '',
+    settings: { enabled: true, chat: false },
+  }
 }
 
 function careNormalize(raw) {
@@ -1173,8 +1189,14 @@ function careNormalize(raw) {
   base.cheers = int(raw.cheers)
   base.lastFondleAt = int(raw.lastFondleAt)
   base.lastCheerAt = int(raw.lastCheerAt)
-  if (raw.settings !== null && typeof raw.settings === 'object' && raw.settings.enabled === false) {
-    base.settings.enabled = false
+  base.feedSpent = int(raw.feedSpent)
+  base.fed = int(raw.fed)
+  base.lastFedAt = int(raw.lastFedAt)
+  base.feedBaseline = Number.isSafeInteger(raw.feedBaseline) && raw.feedBaseline >= 0 ? raw.feedBaseline : null
+  base.lastTokenReminderDate = typeof raw.lastTokenReminderDate === 'string' ? raw.lastTokenReminderDate.slice(0, 10) : ''
+  if (raw.settings !== null && typeof raw.settings === 'object') {
+    if (raw.settings.enabled === false) base.settings.enabled = false
+    if (raw.settings.chat === true) base.settings.chat = true
   }
   return base
 }
@@ -1234,6 +1256,149 @@ async function careCheer(ctx) {
     await saveCareStore(ctx, state)
   }
   return { ok: true, favor: state.favor, gained }
+}
+
+/* 精力：喂一次回满 100，之后每小时 -5 直至 0；从没喂过按 50 起步（不惩罚新用户）。 */
+function careEnergy(state, now) {
+  if (state.lastFedAt === 0) return 50
+  return Math.max(0, 100 - Math.floor((now - state.lastFedAt) / 3_600_000) * 5)
+}
+
+/* 历史总轮数：用量热力图的 r 列求和（扫描结果按文件缓存，成本与概览卡同级）。 */
+async function careTotalTurns(ctx) {
+  try {
+    const scan = await usageHeatmap(ctx)
+    let total = 0
+    for (const day of scan.days) total += day.r
+    return total
+  } catch { /* 扫描失败按 0，饲料暂停结算而不是乱发 */ }
+  return 0
+}
+
+/* GET /care/state 的完整投影：原始计数 + 结算出来的饲料余额与精力。
+   首次运行把历史轮数记为基线，饲料只算增量——老用户不会一觉醒来几千饲料。 */
+async function careWithComputed(ctx) {
+  const state = await loadCareStore(ctx)
+  const totalTurns = await careTotalTurns(ctx)
+  if (state.feedBaseline === null) {
+    state.feedBaseline = totalTurns
+    await saveCareStore(ctx, state)
+  }
+  const feed = Math.max(0, totalTurns - state.feedBaseline - state.feedSpent)
+  return { ...state, feed, energy: careEnergy(state, Date.now()) }
+}
+
+/* 喂食：余额 ≥1 才喂得动，喂完精力回满；没饲料如实报，宠物窗给提示。 */
+async function careFeed(ctx) {
+  const computed = await careWithComputed(ctx)
+  if (computed.feed < 1) {
+    return { ok: false, feed: 0, energy: computed.energy }
+  }
+  const state = await loadCareStore(ctx)
+  state.feedSpent += 1
+  state.fed += 1
+  state.lastFedAt = Date.now()
+  await saveCareStore(ctx, state)
+  return { ok: true, feed: computed.feed - 1, energy: 100, fed: state.fed }
+}
+
+/* ---- 宠物迷你聊天（P1 唯一会烧 token 的功能）：默认关，care.settings.chat===true 才放行。
+   走宿主 llm 服务与当前默认路由，与增强提示词同一条调用链；
+   独立短上下文（最多 12 条、单条 500 字），不进用户的任何业务会话。 ---- */
+const PETCHAT_MAX_HISTORY = 12
+const PETCHAT_MAX_MESSAGE = 500
+const PETCHAT_MAX_TOKENS = 300
+const PETCHAT_TIMEOUT_MS = 45_000
+
+async function runPetChat(ctx, payload) {
+  const care = await loadCareStore(ctx)
+  if (care.settings.chat !== true) {
+    return { status: 403, body: { error: { code: 'chat_disabled', message: '宠物迷你聊天未开启' } } }
+  }
+  const raw = Array.isArray(payload?.messages) ? payload.messages : []
+  const history = raw.slice(-PETCHAT_MAX_HISTORY)
+    .map((m) => ({
+      role: m?.role === 'assistant' ? 'assistant' : 'user',
+      text: String(m?.content ?? '').slice(0, PETCHAT_MAX_MESSAGE),
+    }))
+    .filter((m) => m.text.trim() !== '')
+  if (history.length === 0 || history[history.length - 1].role !== 'user') {
+    return { status: 400, body: { error: { code: 'bad_messages', message: '消息列表为空' } } }
+  }
+  let llm
+  try {
+    llm = ctx.get('llm')
+  } catch {
+    llm = undefined
+  }
+  if (!llm || typeof llm.prepareCall !== 'function') {
+    return { status: 503, body: { error: { code: 'llm_unavailable', message: 'LLM 服务不可用' } } }
+  }
+  const route = resolveDefaultRoute(ctx)
+  if (route === null) {
+    return { status: 409, body: { error: { code: 'no_model', message: '未找到可用模型路由' } } }
+  }
+  const petName = String(payload?.petName ?? '').trim().slice(0, 24) || '小家伙'
+  const system = `你是住在用户电脑桌面上的电子宠物「${petName}」。用简短活泼的中文回复，像宠物一样说话：可爱、直白、偶尔撒娇，每次不超过 80 字。不要用 markdown、不要列清单、不要自称 AI 或语言模型。用户问复杂工作问题时，卖萌提醒它自己只是只宠物，让它去正式会话里问。`
+  const signal = AbortSignal.timeout(PETCHAT_TIMEOUT_MS)
+  try {
+    const call = await llm.prepareCall({ provider: route.provider, model: route.model, maxTokens: PETCHAT_MAX_TOKENS }, signal)
+    let output = ''
+    let tokens = null
+    for await (const chunk of call.stream({
+      ...call.config,
+      messages: history.map((m) => ({ role: m.role, content: [{ type: 'text', text: m.text }] })),
+      system,
+      purpose: 'pet-chat',
+      signal,
+    })) {
+      if (chunk.type === 'text-delta') output += chunk.text
+      else if (chunk.type === 'finish') {
+        const kind = chunk.reason?.kind
+        if (kind === 'error' || kind === 'aborted') {
+          const message = chunk.reason?.failure?.message ?? 'LLM completion failed'
+          return {
+            status: kind === 'aborted' ? 504 : 502,
+            body: { error: { code: kind === 'aborted' ? 'timeout' : 'llm_error', message } },
+          }
+        }
+        // 用量：宿主在 finish 帧带 usage 就透传，没有就 null（客户端不显示而不是编一个）。
+        const usage = chunk.usage ?? chunk.reason?.usage
+        if (usage !== null && typeof usage === 'object' && Number.isFinite(usage.totalTokens)) tokens = usage.totalTokens
+      }
+    }
+    const reply = output.trim()
+    if (reply === '') {
+      return { status: 502, body: { error: { code: 'llm_error', message: '回复为空' } } }
+    }
+    return { status: 200, body: { reply, model: route.provider + '/' + route.model, tokens } }
+  } catch (error) {
+    const code = error?.name === 'TimeoutError' || error?.name === 'AbortError' ? 'timeout' : 'llm_error'
+    return { status: code === 'timeout' ? 504 : 502, body: { error: { code, message: String(error?.message ?? error) } } }
+  }
+}
+
+/* 会话检索（宠物指令「找 xxx」）：扫最近改动的会话日志，标题/正文摘要包含关键词即命中。
+   解析走 activityFileCache，重复搜索只重扫变更文件；纯本地，不调模型。 */
+async function searchSessions(query) {
+  const q = query.toLowerCase()
+  const files = await sessionFiles()
+  const stats = await Promise.all(files.map(async (path) => {
+    try {
+      const info = await stat(path)
+      return { path, mtimeMs: info.mtimeMs, size: info.size }
+    } catch { return null }
+  }))
+  const recent = stats
+    .filter((item) => item !== null)
+    .sort((a, b) => b.mtimeMs - a.mtimeMs)
+    .slice(0, ACTIVITY_SCAN_LIMIT)
+  const records = (await Promise.all(recent.map((item) => parseActivityFile(item.path, item)))).filter((item) => item !== null)
+  return records
+    .filter((r) => r.title.toLowerCase().includes(q) || r.detail.toLowerCase().includes(q))
+    .sort((a, b) => b.updatedAt - a.updatedAt)
+    .slice(0, 5)
+    .map((r) => ({ id: r.id, title: r.title, workspace: r.workspace, status: r.status, updatedAt: r.updatedAt }))
 }
 
 /* 冷扫描要几十秒：启动后预热一次。并发请求共享同一次扫描，不重复解压。 */
@@ -1804,6 +1969,33 @@ export function apply(ctx) {
             sendJson(res, 200, { session, model: resolveDefaultRoute(ctx) })
             return
           }
+          // 今日消耗（每日提醒卡）：从用量热力图取当天一格，与概览卡同口径。
+          if (req.method === 'GET' && url.pathname === `${ACTIVITY_BASE}/today`) {
+            if (!guarded(req, res)) return
+            let today = { date: dayKeyOf(Date.now()), tokens: 0, turns: 0, sessions: 0 }
+            try {
+              const scan = await usageHeatmap(ctx)
+              const rec = scan.days.find((d) => d.d === today.date)
+              if (rec !== undefined) today = { date: today.date, tokens: rec.t, turns: rec.r, sessions: rec.s }
+            } catch { /* 扫描失败按 0 返回 */ }
+            sendJson(res, 200, today)
+            return
+          }
+          // 宠物指令「找 xxx」：标题/摘要包含关键词的最近会话，最多 5 条。
+          if (req.method === 'GET' && url.pathname === `${ACTIVITY_BASE}/search`) {
+            if (!guarded(req, res)) return
+            const q = (url.searchParams.get('q') ?? '').trim().slice(0, 64)
+            if (q === '') {
+              sendJson(res, 400, { error: 'q required' })
+              return
+            }
+            try {
+              sendJson(res, 200, { results: await searchSessions(q) })
+            } catch {
+              sendJson(res, 200, { results: [] })
+            }
+            return
+          }
           sendJson(res, 404, { error: 'not found' })
         })().catch(() => {
           if (!res.headersSent) sendJson(res, 500, { error: 'activity route failed' })
@@ -1821,7 +2013,7 @@ export function apply(ctx) {
           const path = url.pathname
           if (req.method === 'GET' && path === `${CARE_BASE}/state`) {
             if (!guarded(req, res)) return
-            sendJson(res, 200, { state: await loadCareStore(ctx) })
+            sendJson(res, 200, { state: await careWithComputed(ctx) })
             return
           }
           if (req.method === 'PUT' && path === `${CARE_BASE}/state`) {
@@ -1839,8 +2031,9 @@ export function apply(ctx) {
             }
             // 只合并 settings：计数是服务端真相，客户端整份 PUT 会把好感度打回旧值。
             const state = await loadCareStore(ctx)
-            if (payload.settings !== null && typeof payload.settings === 'object' && typeof payload.settings.enabled === 'boolean') {
-              state.settings.enabled = payload.settings.enabled
+            if (payload.settings !== null && typeof payload.settings === 'object') {
+              if (typeof payload.settings.enabled === 'boolean') state.settings.enabled = payload.settings.enabled
+              if (typeof payload.settings.chat === 'boolean') state.settings.chat = payload.settings.chat
             }
             const ok = await saveCareStore(ctx, state)
             sendJson(res, ok ? 200 : 500, { ok, state })
@@ -1856,9 +2049,59 @@ export function apply(ctx) {
             sendJson(res, 200, await careCheer(ctx))
             return
           }
+          if (req.method === 'POST' && path === `${CARE_BASE}/feed`) {
+            if (!guarded(req, res)) return
+            sendJson(res, 200, await careFeed(ctx))
+            return
+          }
+          // 每日 token 提醒已弹过：记日期，一天只弹一次。
+          if (req.method === 'POST' && path === `${CARE_BASE}/reminded`) {
+            if (!guarded(req, res)) return
+            let payload
+            try { payload = await readJsonBody(req, 1024) } catch { payload = null }
+            const date = typeof payload?.date === 'string' ? payload.date.slice(0, 10) : ''
+            if (date === '') {
+              sendJson(res, 400, { error: 'date required' })
+              return
+            }
+            const state = await loadCareStore(ctx)
+            state.lastTokenReminderDate = date
+            const ok = await saveCareStore(ctx, state)
+            sendJson(res, ok ? 200 : 500, { ok })
+            return
+          }
           sendJson(res, 404, { error: 'not found' })
         })().catch(() => {
           if (!res.headersSent) sendJson(res, 500, { error: 'care route failed' })
+          else res.end()
+        })
+      },
+    })
+    // 宠物迷你聊天：P1 唯一调模型的入口，默认关（care.settings.chat），打开才放行。
+    add({
+      kind: 'prefix',
+      path: PETCHAT_BASE,
+      handler: (req, res) => {
+        void (async () => {
+          const url = new URL(req.url ?? '/', 'http://localhost')
+          if (req.method === 'POST' && url.pathname === PETCHAT_BASE) {
+            if (!guarded(req, res)) return
+            let payload
+            try {
+              payload = await readJsonBody(req, 64 * 1024)
+            } catch (error) {
+              sendJson(res, error?.code === 'body_too_large' ? 413 : 400, {
+                error: { code: error?.code ?? 'bad_request', message: String(error?.message ?? error) },
+              })
+              return
+            }
+            const result = await runPetChat(ctx, payload)
+            sendJson(res, result.status, result.body)
+            return
+          }
+          sendJson(res, 404, { error: 'not found' })
+        })().catch(() => {
+          if (!res.headersSent) sendJson(res, 500, { error: 'petchat failed' })
           else res.end()
         })
       },

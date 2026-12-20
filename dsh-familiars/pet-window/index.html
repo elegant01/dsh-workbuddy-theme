@@ -162,6 +162,57 @@
     100% { transform: translateY(0); }
   }
 
+  /* ---- 迷你聊天窗：整窗一张圆角卡，头部条可拖动 ---- */
+  #chat {
+    position: fixed; inset: 0; display: none; flex-direction: column;
+    background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, .22);
+    overflow: hidden;
+  }
+  body.mode-chat #chat { display: flex; }
+  body.mode-chat #pet, body.mode-chat #bubble { display: none; }
+  #chat-head {
+    flex: none; display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 6px 0 10px;
+    border-bottom: 1px solid var(--line);
+    -webkit-app-region: drag;
+  }
+  #chat-title {
+    flex: 1; min-width: 0; font-size: 11px; font-weight: 600; color: var(--text);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  #chat-close { -webkit-app-region: no-drag; }
+  #chat-log {
+    flex: 1; overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 6px;
+    scrollbar-width: thin;
+  }
+  .msg {
+    max-width: 88%; padding: 5px 9px; border-radius: 10px;
+    font-size: 11px; line-height: 1.5; white-space: pre-wrap; word-break: break-word;
+  }
+  .msg.pet { align-self: flex-start; background: var(--chip); color: var(--text); border-bottom-left-radius: 3px; }
+  .msg.user { align-self: flex-end; background: #dbeafe; color: #1e3a8a; border-bottom-right-radius: 3px; }
+  .msg.sys { align-self: center; background: transparent; color: var(--muted); font-size: 10px; padding: 2px 4px; text-align: center; }
+  .msg-meta { align-self: flex-start; font-size: 9px; color: var(--muted); margin: -4px 0 0 4px; }
+  .msg-session {
+    align-self: stretch; display: flex; align-items: center; gap: 7px; padding: 6px 9px;
+    background: #fff; border: 1px solid var(--line); border-radius: 10px;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, .10); cursor: pointer;
+    font: inherit; text-align: left;
+  }
+  .msg-session:hover { border-color: rgba(15, 23, 42, .3); }
+  .msg-session .act-title { font-size: 11px; }
+  #chat-input-row { flex: none; display: flex; gap: 6px; padding: 8px; border-top: 1px solid var(--line); }
+  #chat-input {
+    flex: 1; min-width: 0; height: 26px; border: 1px solid var(--line); border-radius: 8px;
+    padding: 0 8px; font: 11px/1.45 "Segoe UI", system-ui, sans-serif; outline: none;
+  }
+  #chat-input:focus { border-color: rgba(15, 23, 42, .35); }
+  #chat-send {
+    flex: none; height: 26px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--line);
+    background: #fff; color: var(--text); cursor: pointer; font-size: 11px;
+  }
+  #chat-send:disabled { opacity: .45; cursor: default; }
+
 </style>
 </head>
 <body>
@@ -172,7 +223,18 @@
       </div>
       <div id="bubble-list"></div>
     </div>
-    <div id="pet" title="拖动移动；单击挥手；双击跳跃；右键菜单">
+    <div id="chat">
+      <div id="chat-head">
+        <span id="chat-title">和宠物聊聊</span>
+        <button type="button" id="chat-close" class="row-close" title="收起聊天窗" aria-label="收起聊天窗">×</button>
+      </div>
+      <div id="chat-log"></div>
+      <div id="chat-input-row">
+        <input id="chat-input" type="text" maxlength="500" placeholder="说点什么，或「找 + 关键词」搜会话">
+        <button type="button" id="chat-send">发送</button>
+      </div>
+    </div>
+    <div id="pet" title="拖动移动；单击抚摸；双击会话卡；右键菜单">
       <div id="sprite" class="pose-rest"></div>
     </div>
   </div>
@@ -180,13 +242,15 @@
 (() => {
   const params = new URLSearchParams(location.search)
   const rawMode = params.get('mode')
-  const mode = rawMode === 'bubble' ? 'bubble' : 'pet'
+  const mode = rawMode === 'bubble' ? 'bubble' : rawMode === 'chat' ? 'chat' : 'pet'
   document.body.classList.add('mode-' + mode)
 
   const API = {
     state: '/dsh-familiars/activity/state',
     openSession: '/dsh-familiars/activity/open-session',
     focus: '/dsh-familiars/activity/focus',
+    today: '/dsh-familiars/activity/today',
+    search: '/dsh-familiars/activity/search',
     pets: '/dsh-familiars/pet/state',
     winState: '/dsh-familiars/deskpet/state',
     ready: '/dsh-familiars/deskpet/ready',
@@ -195,6 +259,9 @@
     care: '/dsh-familiars/care/state',
     fondle: '/dsh-familiars/care/fondle',
     cheer: '/dsh-familiars/care/cheer',
+    feed: '/dsh-familiars/care/feed',
+    reminded: '/dsh-familiars/care/reminded',
+    petchat: '/dsh-familiars/petchat',
   }
   const HEADERS = { 'x-dsh-workbuddy': 'dsh' }
   const bubble = document.getElementById('bubble')
@@ -535,7 +602,9 @@
       playAction('wave')
       return
     }
-    playAction(v3ActionMeta('greet') !== null ? 'greet' : 'wave')
+    // 精力 ≥80 解锁专属表情：抚摸有概率看到它高兴得跳舞（动作包才有这档）。
+    const hyper = care !== null && Number(care.energy) >= 80 && v3ActionMeta('egg-dance') !== null && Math.random() < 0.35
+    playAction(hyper ? 'egg-dance' : v3ActionMeta('greet') !== null ? 'greet' : 'wave')
     try {
       const result = await postJson(API.fondle)
       if (result === null || typeof result !== 'object') return
@@ -592,6 +661,8 @@
     if (care !== null) {
       const favor = Number(care.favor) || 0
       rows.push(['好感度', 'Lv.' + careLevel(favor) + '（' + favor + ' 点）'])
+      if (Number.isFinite(care.energy)) rows.push(['精力', String(care.energy) + ' / 100'])
+      if (Number.isFinite(care.feed)) rows.push(['饲料', String(care.feed) + ' 份（喂过 ' + (Number(care.fed) || 0) + ' 次）'])
       rows.push(['抚摸', String(Number(care.fondles) || 0) + ' 次'])
       rows.push(['庆祝', String(Number(care.cheers) || 0) + ' 次'])
     } else {
@@ -601,13 +672,31 @@
     window.wbPet.infoCard({ title: '宠物详情', rows, foot: '单击抚摸加好感，任务完成它也会开心' })
   }
 
-  /* 右键「喂食」：正式喂养是 P1 的饲料系统，这里先吃零食解馋。 */
-  function feedPet() {
+  /* 右键「喂食」：饲料来自正常会话结算（每完成一轮 +1），喂一次精力回满。
+     宿主没重启/没饲料时如实提示，不假装喂了。 */
+  async function feedPet() {
     lastInteractAt = Date.now()
-    const snacks = V3_SNACK_POOL.filter((name) => v3ActionMeta(name) !== null)
-    if (v3Info !== null && snacks.length > 0) v3Play(snacks[Math.floor(Math.random() * snacks.length)], true, 72)
-    else playAction('hop')
-    if (window.wbPet && window.wbPet.toast) window.wbPet.toast('真香！饲料养成随后就到')
+    if (careApiDead || !careEnabled) {
+      const snacks = V3_SNACK_POOL.filter((name) => v3ActionMeta(name) !== null)
+      if (v3Info !== null && snacks.length > 0) v3Play(snacks[Math.floor(Math.random() * snacks.length)], true, 72)
+      else playAction('hop')
+      return
+    }
+    try {
+      const result = await postJson(API.feed)
+      if (result && result.ok === true) {
+        if (care !== null) { care.feed = result.feed; care.energy = 100; care.fed = (Number(care.fed) || 0) + 1 }
+        const snacks = V3_SNACK_POOL.filter((name) => v3ActionMeta(name) !== null)
+        if (v3Info !== null && snacks.length > 0) v3Play(snacks[Math.floor(Math.random() * snacks.length)], true, 72)
+        else playAction('hop')
+        floatHeart('精力回满')
+        return
+      }
+      if (window.wbPet && window.wbPet.toast) window.wbPet.toast('没饲料了，聊几轮就有')
+    } catch {
+      careApiDead = true
+      playAction('hop')
+    }
   }
 
   /* 右键「换下一只宠物」：循环切换，写回宿主后客户端会记住这只。 */
@@ -634,6 +723,164 @@
     postJson(API.cheer).then((result) => {
       if (result && typeof result.favor === 'number' && care !== null) care.favor = result.favor
     }).catch(() => { careApiDead = true })
+  }
+
+  /* 每日成本提醒：每天第一次醒来（宠物窗启动）弹一次当日消耗卡，纯展示不操作。 */
+  function localDateKey() {
+    const d = new Date()
+    const p = (n) => String(n).padStart(2, '0')
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate())
+  }
+  async function maybeDailyTokenReminder() {
+    if (careApiDead || !careEnabled || care === null) return
+    if (!window.wbPet || typeof window.wbPet.infoCard !== 'function') return
+    const today = localDateKey()
+    if (care.lastTokenReminderDate === today) return
+    try {
+      const info = await getJson(API.today)
+      // 今天还没跑过就不弹：没内容还要人点 × 的提醒是纯打扰。
+      if (!info || !Number.isFinite(info.turns) || info.turns === 0) return
+      window.wbPet.infoCard({
+        title: '今日消耗',
+        rows: [
+          ['Tokens', formatCompactTokens(info.tokens)],
+          ['轮数', String(info.turns)],
+          ['会话', String(info.sessions)],
+        ],
+        foot: '成本提醒，一天只弹这一次',
+      })
+      await postJson(API.reminded, { date: today })
+      if (care !== null) care.lastTokenReminderDate = today
+    } catch { /* 接口未就绪就明天再说 */ }
+  }
+
+  /* ---------------- 迷你聊天窗（mode=chat） ---------------- */
+
+  const chatLog = document.getElementById('chat-log')
+  const chatInput = document.getElementById('chat-input')
+  const chatSend = document.getElementById('chat-send')
+  const chatTitle = document.getElementById('chat-title')
+  let chatHistory = []
+  let chatBusy = false
+  let chatPetName = ''
+
+  function chatScroll() { chatLog.scrollTop = chatLog.scrollHeight }
+  function chatAppend(cls, text) {
+    const el = document.createElement('div')
+    el.className = 'msg ' + cls
+    el.textContent = text
+    chatLog.appendChild(el)
+    chatScroll()
+    return el
+  }
+  function chatAppendMeta(text) {
+    const el = document.createElement('div')
+    el.className = 'msg-meta'
+    el.textContent = text
+    chatLog.appendChild(el)
+    chatScroll()
+  }
+  function chatAppendSession(item) {
+    const btn = document.createElement('button')
+    btn.type = 'button'
+    btn.className = 'msg-session'
+    btn.innerHTML = '<span class="act-dot"></span><span class="act-title"></span><span class="act-state"></span>'
+    btn.querySelector('.act-title').textContent = item.title
+    btn.querySelector('.act-state').textContent = item.workspace || stateLabel(item.status)
+    btn.title = '打开这条会话'
+    btn.addEventListener('click', () => { void openSession(item) })
+    chatLog.appendChild(btn)
+    chatScroll()
+  }
+
+  async function chatSendText() {
+    if (chatBusy) return
+    const text = chatInput.value.trim()
+    if (text === '') return
+    chatInput.value = ''
+    // 「找 xxx」：会话检索，纯本地接口，不调模型，聊天没开也能用。
+    const searchMatch = text.match(/^(?:找|搜|搜索|查)\s*[:：]?\s*(.+)$/)
+    if (searchMatch !== null) {
+      chatAppend('user', text)
+      chatBusy = true
+      chatSend.disabled = true
+      try {
+        const info = await getJson(API.search + '?q=' + encodeURIComponent(searchMatch[1].trim()))
+        const results = info && Array.isArray(info.results) ? info.results : []
+        if (results.length === 0) chatAppend('sys', '没找到相关的会话')
+        else {
+          chatAppend('pet', '找到 ' + results.length + ' 条，点卡片直达：')
+          for (const item of results) chatAppendSession(item)
+        }
+      } catch {
+        chatAppend('sys', '检索接口未就绪（宿主需要重启）')
+      } finally {
+        chatBusy = false
+        chatSend.disabled = false
+        chatInput.focus()
+      }
+      return
+    }
+    if (!careEnabled || care === null || !care.settings || care.settings.chat !== true) {
+      chatAppend('user', text)
+      chatAppend('sys', '迷你聊天还没开：设置 → Buddy 陪伴精灵 → 宠物迷你聊天。搜会话随时可用：发「找 + 关键词」。')
+      return
+    }
+    chatAppend('user', text)
+    chatHistory.push({ role: 'user', content: text })
+    chatBusy = true
+    chatSend.disabled = true
+    try {
+      const result = await postJson(API.petchat, { messages: chatHistory, petName: chatPetName })
+      const reply = result && typeof result.reply === 'string' ? result.reply : ''
+      if (reply === '') throw new Error('empty')
+      chatHistory.push({ role: 'assistant', content: reply })
+      if (chatHistory.length > 12) chatHistory = chatHistory.slice(-12)
+      chatAppend('pet', reply)
+      if (result.model) {
+        chatAppendMeta(result.model + (Number.isFinite(result.tokens) ? ' · ' + formatCompactTokens(result.tokens) + ' tok' : ''))
+      }
+    } catch {
+      chatHistory.pop()
+      chatAppend('sys', '它没听清（模型调用失败或超时），再试一次')
+    } finally {
+      chatBusy = false
+      chatSend.disabled = false
+      chatInput.focus()
+    }
+  }
+
+  async function initChat() {
+    document.getElementById('chat-close').addEventListener('click', () => {
+      if (window.wbPet && window.wbPet.chatClose) window.wbPet.chatClose()
+    })
+    chatSend.addEventListener('click', () => { void chatSendText() })
+    chatInput.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') { event.preventDefault(); void chatSendText() }
+    })
+    // 拿宠物名当聊天对象；拿不到就叫「小家伙」。
+    try {
+      const state = await getJson(API.pets)
+      const list = Array.isArray(state.pets) ? state.pets : []
+      let id = petId
+      if (id === '') {
+        const winState = await getJson(API.winState)
+        if (winState && typeof winState.petId === 'string') id = winState.petId
+      }
+      const info = list.find((p) => p.id === id) || list[0]
+      if (info) {
+        petId = info.id
+        chatPetName = info.name || info.id
+        chatTitle.textContent = '和「' + chatPetName + '」聊聊'
+      }
+    } catch { /* 名字拿不到就用默认标题 */ }
+    await loadCare()
+    if (care === null || !care.settings || care.settings.chat !== true) {
+      chatAppend('sys', '迷你聊天默认关：设置 → Buddy 陪伴精灵 →「宠物迷你聊天」打开（闲聊用你自己模型的额度）。搜会话不用开：发「找 + 关键词」。')
+    } else {
+      chatAppend('sys', '独立小窗闲聊，不进你的正式会话；「找 + 关键词」可以搜历史会话。')
+    }
+    chatInput.focus()
   }
 
   function escapeHtml(text) {
@@ -1060,13 +1307,15 @@
     if (window.wbPet && window.wbPet.ready) window.wbPet.ready()
     loadActivity(false)
     setInterval(() => loadActivity(false), 5000)
+  } else if (mode === 'chat') {
+    void initChat()
   } else {
     bindPet()
     startBreatheLoop()
     applyScale(window.wbPet?.initialScale || 1, false)
     loadPet()
     loadActivity(false)
-    loadCare()
+    loadCare().then(() => maybeDailyTokenReminder())
     syncScale()
     setInterval(syncScale, 300)
     setInterval(() => loadActivity(false), 5000)
