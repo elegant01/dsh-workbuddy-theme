@@ -24,6 +24,7 @@ const PET_WINDOW_BASE = '/dsh-familiars/deskpet'
 const ENHANCE_BASE = '/dsh-familiars/enhance'
 const META_BASE = '/dsh-familiars/meta'
 const EGGS_BASE = '/dsh-familiars/eggs'
+const CARE_BASE = '/dsh-familiars/care'
 const RESTART_BASE = '/dsh-familiars/restart'
 const DSML_BASE = '/dsh-familiars/dsml'
 
@@ -870,6 +871,13 @@ async function parseActivityFile(path, info) {
   let lastUserText = ''
   let lastAssistantText = ''
   let turnAssistantText = ''
+  /* 用量：turns 按用户轮次计；totalTokens 逐步累加（与概览热力图同口径）；
+     lastTurnTokens 取最后一轮最后一步的 totalTokens（与每轮用量标签同口径——
+     逐步累加会把每步的全量上下文重复算进去，「本轮」就虚高了）。 */
+  let turns = 0
+  let totalTokens = 0
+  let turnLastStepTokens = 0
+  let lastTurnTokens = 0
   for (const line of text.split('\n')) {
     if (!line) continue
     let event
@@ -889,11 +897,14 @@ async function parseActivityFile(path, info) {
       openTurn = true
       lastReason = undefined
       turnAssistantText = ''
+      turns += 1
+      turnLastStepTokens = 0
       continue
     }
     if (event.type === 'turn/end') {
       openTurn = false
       lastReason = event.data && event.data.reason && typeof event.data.reason.kind === 'string' ? event.data.reason.kind : 'completed'
+      lastTurnTokens = turnLastStepTokens
       continue
     }
     if (event.type === 'user/message') {
@@ -902,6 +913,16 @@ async function parseActivityFile(path, info) {
       continue
     }
     if (event.type === 'assistant/message') {
+      const usage = event.data && event.data.usage
+      if (usage !== null && typeof usage === 'object') {
+        const stepTotal = Number.isFinite(usage.totalTokens)
+          ? usage.totalTokens
+          : (usage.inputTokens ?? 0) + (usage.outputTokens ?? 0) + (usage.cacheReadTokens ?? 0)
+        if (Number.isFinite(stepTotal) && stepTotal > 0) {
+          totalTokens += stepTotal
+          turnLastStepTokens = stepTotal
+        }
+      }
       const value = sessionTextOf(event.data && event.data.message && event.data.message.content)
       if (value !== '') {
         lastAssistantText = value
@@ -909,6 +930,8 @@ async function parseActivityFile(path, info) {
       }
     }
   }
+  // 进行中的一轮：最后一步用量就是「本轮到目前为止」。
+  if (openTurn) lastTurnTokens = turnLastStepTokens
   const id = meta && typeof meta.id === 'string' ? meta.id : basename(dirname(path))
   const cwd = meta && typeof meta.cwd === 'string' ? meta.cwd : ''
   if (meta !== null && Number(meta.delegationDepth) > 0) {
@@ -930,6 +953,9 @@ async function parseActivityFile(path, info) {
     status: activityStatus(openTurn, lastReason, fresh),
     detail: detail.length > 180 ? detail.slice(0, 180) + '…' : detail,
     updatedAt: lastTime > 0 ? lastTime : Math.trunc(info.mtimeMs),
+    turns,
+    totalTokens,
+    lastTurnTokens,
   }
   activityFileCache.set(path, { mtimeMs: info.mtimeMs, size: info.size, record })
   return record
@@ -1116,6 +1142,98 @@ async function saveEggsStore(ctx, value) {
     await unlink(tmp).catch(() => {})
     return false
   }
+}
+
+/* ---- 宠物养成（好感度）：与彩蛋存储同目录同策略（tmp + rename 原子替换）。
+   计数只由 /care/fondle、/care/cheer 服务端累加（冷却在服务端，刷新页面刷不了好感）；
+   PUT /state 只合并 settings，客户端摸不到计数，避免设置页同步把好感度覆盖掉。 ---- */
+const CARE_STORE_FILE = 'pet-care.json'
+const CARE_FONDLE_COOLDOWN_MS = 3_000
+const CARE_CHEER_COOLDOWN_MS = 60_000
+/* 「累」的口径：主窗当前会话最后一轮 ≥ 8 万 token（一轮标签同口径）。 */
+const CARE_TIRED_TURN_TOKENS = 80_000
+
+function careStorePath(ctx) {
+  let root
+  try { root = ctx.get?.('profileContext')?.dir } catch { /* profileContext 未注入 */ }
+  if (!root) root = join(homedir(), '.dsh', 'profiles', 'desktop')
+  return join(root, 'data', 'dsh-workbuddy-theme', CARE_STORE_FILE)
+}
+
+function careDefaultState() {
+  return { version: 1, favor: 0, fondles: 0, cheers: 0, lastFondleAt: 0, lastCheerAt: 0, settings: { enabled: true } }
+}
+
+function careNormalize(raw) {
+  const base = careDefaultState()
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return base
+  const int = (value) => (Number.isSafeInteger(value) && value >= 0 ? value : 0)
+  base.favor = int(raw.favor)
+  base.fondles = int(raw.fondles)
+  base.cheers = int(raw.cheers)
+  base.lastFondleAt = int(raw.lastFondleAt)
+  base.lastCheerAt = int(raw.lastCheerAt)
+  if (raw.settings !== null && typeof raw.settings === 'object' && raw.settings.enabled === false) {
+    base.settings.enabled = false
+  }
+  return base
+}
+
+async function loadCareStore(ctx) {
+  try {
+    const raw = await readFile(careStorePath(ctx), 'utf8')
+    if (raw.length > 64 * 1024) return careDefaultState()
+    return careNormalize(JSON.parse(raw))
+  } catch { /* 缺文件或坏文件都当空 */ }
+  return careDefaultState()
+}
+
+async function saveCareStore(ctx, state) {
+  const path = careStorePath(ctx)
+  const tmp = `${path}.${process.pid}.tmp`
+  try {
+    await mkdir(dirname(path), { recursive: true })
+    await writeFile(tmp, JSON.stringify(state))
+    await rename(tmp, path)
+    return true
+  } catch {
+    await unlink(tmp).catch(() => {})
+    return false
+  }
+}
+
+/* 抚摸：3 秒服务端冷却，只有真正 +1 时才落盘；返回 tired 让宠物窗换疲惫表情。 */
+async function careFondle(ctx) {
+  const state = await loadCareStore(ctx)
+  const now = Date.now()
+  const gained = now - state.lastFondleAt >= CARE_FONDLE_COOLDOWN_MS
+  if (gained) {
+    state.favor += 1
+    state.fondles += 1
+    state.lastFondleAt = now
+    await saveCareStore(ctx, state)
+  }
+  let tired = false
+  try {
+    const snap = await activitySnapshot()
+    const latest = snap.sessions.length > 0 ? snap.sessions[0] : null
+    tired = latest !== null && Number.isFinite(latest.lastTurnTokens) && latest.lastTurnTokens >= CARE_TIRED_TURN_TOKENS
+  } catch { /* 活动数据取不到就不提示累 */ }
+  return { ok: true, favor: state.favor, gained, tired }
+}
+
+/* 任务完成欢呼加好感：宠物窗每次庆祝都会调，60 秒冷却防连刷。 */
+async function careCheer(ctx) {
+  const state = await loadCareStore(ctx)
+  const now = Date.now()
+  const gained = now - state.lastCheerAt >= CARE_CHEER_COOLDOWN_MS
+  if (gained) {
+    state.favor += 1
+    state.cheers += 1
+    state.lastCheerAt = now
+    await saveCareStore(ctx, state)
+  }
+  return { ok: true, favor: state.favor, gained }
 }
 
 /* 冷扫描要几十秒：启动后预热一次。并发请求共享同一次扫描，不重复解压。 */
@@ -1662,9 +1780,85 @@ export function apply(ctx) {
             sendJson(res, 200, { id: pendingOpenSessionId, workspace: pendingOpenSessionWorkspace })
             return
           }
+          /* 双击弹卡的数据源：主窗当前选中的会话（客户端经 /deskpet/thinking 每秒上报），
+             15 秒没上报就退化为最近有动静的会话；模型取宿主当前默认路由。 */
+          if (req.method === 'GET' && url.pathname === `${ACTIVITY_BASE}/focus`) {
+            if (!guarded(req, res)) return
+            let session = null
+            try {
+              const snap = await activitySnapshot()
+              const focusedId = Date.now() - petThinkingState.at < 15_000 ? petThinkingState.sessionId : ''
+              session = (focusedId !== '' ? snap.sessions.find((s) => s.id === focusedId) : null)
+                ?? snap.sessions[0]
+                ?? null
+              // 选中的会话不在最近 8 条里：按 id 找到日志文件直接解析（结果进同一份缓存）。
+              if (session === null && focusedId !== '') {
+                const files = await sessionFiles()
+                const path = files.find((p) => p.includes(focusedId))
+                if (path !== undefined) {
+                  const info = await stat(path)
+                  session = await parseActivityFile(path, info)
+                }
+              }
+            } catch { /* 解析失败按无会话返回 */ }
+            sendJson(res, 200, { session, model: resolveDefaultRoute(ctx) })
+            return
+          }
           sendJson(res, 404, { error: 'not found' })
         })().catch(() => {
           if (!res.headersSent) sendJson(res, 500, { error: 'activity route failed' })
+          else res.end()
+        })
+      },
+    })
+    // 宠物养成：好感度计数服务端管（fondle/cheer 带冷却），客户端只能整读与改开关。
+    add({
+      kind: 'prefix',
+      path: CARE_BASE,
+      handler: (req, res) => {
+        void (async () => {
+          const url = new URL(req.url ?? '/', 'http://localhost')
+          const path = url.pathname
+          if (req.method === 'GET' && path === `${CARE_BASE}/state`) {
+            if (!guarded(req, res)) return
+            sendJson(res, 200, { state: await loadCareStore(ctx) })
+            return
+          }
+          if (req.method === 'PUT' && path === `${CARE_BASE}/state`) {
+            if (!guarded(req, res)) return
+            let payload
+            try {
+              payload = await readJsonBody(req, 4096)
+            } catch (error) {
+              sendJson(res, error?.code === 'body_too_large' ? 413 : 400, { error: 'bad request' })
+              return
+            }
+            if (payload === null || typeof payload !== 'object' || Array.isArray(payload)) {
+              sendJson(res, 400, { error: 'state must be an object' })
+              return
+            }
+            // 只合并 settings：计数是服务端真相，客户端整份 PUT 会把好感度打回旧值。
+            const state = await loadCareStore(ctx)
+            if (payload.settings !== null && typeof payload.settings === 'object' && typeof payload.settings.enabled === 'boolean') {
+              state.settings.enabled = payload.settings.enabled
+            }
+            const ok = await saveCareStore(ctx, state)
+            sendJson(res, ok ? 200 : 500, { ok, state })
+            return
+          }
+          if (req.method === 'POST' && path === `${CARE_BASE}/fondle`) {
+            if (!guarded(req, res)) return
+            sendJson(res, 200, await careFondle(ctx))
+            return
+          }
+          if (req.method === 'POST' && path === `${CARE_BASE}/cheer`) {
+            if (!guarded(req, res)) return
+            sendJson(res, 200, await careCheer(ctx))
+            return
+          }
+          sendJson(res, 404, { error: 'not found' })
+        })().catch(() => {
+          if (!res.headersSent) sendJson(res, 500, { error: 'care route failed' })
           else res.end()
         })
       },

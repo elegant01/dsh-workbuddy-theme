@@ -280,6 +280,12 @@ ipcMain.on('wb-pet:toast', (event, text) => {
 ipcMain.on('wb-pet:ready', () => {
   // 气泡页每次加载先同步「哪些会话被用户关过」，避免旧卡片短暂闪回。
   if (bubbleWin && !bubbleWin.isDestroyed()) bubbleWin.webContents.send('wb-pet:cmd', 'dismissed', bubbleDismissedIds)
+  if (pendingInfoCard !== null && bubbleWin && !bubbleWin.isDestroyed()) {
+    const info = pendingInfoCard
+    pendingInfoCard = null
+    bubbleOpen = true
+    bubbleWin.webContents.send('wb-pet:cmd', 'info', info)
+  }
   if (pendingToastText === null) return
   if (!bubbleWin || bubbleWin.isDestroyed()) return
   const pending = pendingToastText
@@ -287,6 +293,32 @@ ipcMain.on('wb-pet:ready', () => {
   bubbleOpen = true
   bubbleToastUntil = Date.now() + 4600
   bubbleWin.webContents.send('wb-pet:cmd', 'toast', pending)
+})
+
+/* 信息卡（双击会话卡 / 宠物详情）：复用气泡窗画一张多行卡片，渲染页 9 秒自收。
+   与文字气泡同一条「防被活动同步收掉」通道，只是内容更宽。 */
+let pendingInfoCard = null
+ipcMain.on('wb-pet:info', (event, payload) => {
+  if (!petWin || petWin.isDestroyed()) return
+  const title = String(payload?.title ?? '').trim().slice(0, 24)
+  const rows = Array.isArray(payload?.rows)
+    ? payload.rows.slice(0, 8).map((row) => [
+      String(Array.isArray(row) ? row[0] ?? '' : '').slice(0, 12),
+      String(Array.isArray(row) ? row[1] ?? '' : '').slice(0, 48),
+    ])
+    : []
+  const foot = String(payload?.foot ?? '').trim().slice(0, 48)
+  if (title === '' || rows.length === 0) return
+  const value = { title, rows, foot }
+  // 信息卡 9 秒后自收，期间活动同步不要抢先收窗。
+  bubbleToastUntil = Date.now() + 9800
+  if (bubbleWin && !bubbleWin.isDestroyed()) {
+    showBubble()
+    bubbleWin.webContents.send('wb-pet:cmd', 'info', value)
+    return
+  }
+  pendingInfoCard = value
+  showBubble()
 })
 
 // 气泡页量出真实高度再报过来；首次先摆位再显示，避免先显示一个空窗。
@@ -348,7 +380,12 @@ ipcMain.on('wb-pet:dismiss-bubble', (event, ids) => {
 
 ipcMain.on('wb-pet:menu', (event, payload) => {
   if (!petWin || petWin.isDestroyed()) return
+  const sendPet = (cmd) => { if (petWin && !petWin.isDestroyed()) petWin.webContents.send('wb-pet:cmd', cmd) }
   const template = [
+    { label: '喂食', click: () => sendPet('feed') },
+    { label: '宠物详情', click: () => sendPet('detail') },
+    { label: '换下一只宠物', click: () => sendPet('next-skin') },
+    { type: 'separator' },
     { label: '刷新会话', click: () => { if (bubbleWin && !bubbleWin.isDestroyed()) bubbleWin.webContents.send('wb-pet:cmd', 'refresh') } },
     { type: 'separator' },
     { label: '重新加载', click: () => { if (petWin && !petWin.isDestroyed()) petWin.reload(); if (bubbleWin && !bubbleWin.isDestroyed()) bubbleWin.webContents.reload() } },

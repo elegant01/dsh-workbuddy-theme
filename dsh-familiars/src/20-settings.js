@@ -150,6 +150,7 @@
         const [perchAlways, setPerchAlways] = React.useState(perchAlwaysEnabled)
         const [petWindowOn, setPetWindowOn] = React.useState(petWindowEnabled)
         const [petThinking, setPetThinking] = React.useState(petThinkingEnabled)
+        const [petCare, setPetCare] = React.useState(petCareEnabled)
         const [petWinError, setPetWinError] = React.useState(petWindowErrorText)
         const [restartEntry, setRestartEntry] = React.useState('off')
         const [restartEntryBusy, setRestartEntryBusy] = React.useState(false)
@@ -595,7 +596,7 @@
           dsmlGuardStatus ? h('div', { className: 'dsh-wb-pet-warn', role: 'status' }, dsmlGuardStatus) : null,
           h(Row, {
             label: '桌面宠物窗',
-            desc: '在应用外开一只独立透明置顶的宠物，可拖到窗口外。单击挥手、双击跳跃、拖动跑动、右键菜单；有进行中的会话时，宠物头顶自动冒出窄卡气泡（进行中在最上，中断/失败的往下堆），全部结束自动消失。右键菜单「关闭宠物窗」后，这个开关会自动回到「关」。默认关。',
+            desc: '在应用外开一只独立透明置顶的宠物，可拖到窗口外。单击抚摸、双击弹当前会话用量卡、拖动跑动（松手回弹，用力抛会生气）、右键菜单（喂食 / 宠物详情 / 换下一只宠物）；有进行中的会话时，宠物头顶自动冒出窄卡气泡（进行中在最上，中断/失败的往下堆），全部结束自动消失。右键菜单「关闭宠物窗」后，这个开关会自动回到「关」。默认关。',
             control: h(Segmented, {
               value: petWindowOn ? 'on' : 'off',
               options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
@@ -620,6 +621,19 @@
                 const next = id === 'on'
                 writePetThinkingEnabled(next)
                 setPetThinking(next)
+              },
+            }),
+          }),
+          h(Row, {
+            label: '宠物互动养成',
+            desc: '桌宠互动：单击抚摸加好感（3 秒冷却，当前会话一轮烧太多 token 时它会喊累）、双击弹出当前会话的用量卡（本轮 / 累计 token、轮数、模型）、拖拽松手会回弹、用力抛它会生气、会话跑完它欢呼并加好感、闲置 10 分钟打瞌睡；右键菜单新增喂食 / 宠物详情 / 换下一只宠物。好感度只记在本机，全过程不调用模型、不消耗 token。默认开。',
+            control: h(Segmented, {
+              value: petCare ? 'on' : 'off',
+              options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
+              onChange: (id) => {
+                const next = id === 'on'
+                writePetCareEnabled(next)
+                setPetCare(next)
               },
             }),
           }),

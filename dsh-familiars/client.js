@@ -2783,6 +2783,7 @@ html[data-dsh-wb-viz="off"] .dsh-wb-viz { display: none !important; }
         const [perchAlways, setPerchAlways] = React.useState(perchAlwaysEnabled)
         const [petWindowOn, setPetWindowOn] = React.useState(petWindowEnabled)
         const [petThinking, setPetThinking] = React.useState(petThinkingEnabled)
+        const [petCare, setPetCare] = React.useState(petCareEnabled)
         const [petWinError, setPetWinError] = React.useState(petWindowErrorText)
         const [restartEntry, setRestartEntry] = React.useState('off')
         const [restartEntryBusy, setRestartEntryBusy] = React.useState(false)
@@ -3228,7 +3229,7 @@ html[data-dsh-wb-viz="off"] .dsh-wb-viz { display: none !important; }
           dsmlGuardStatus ? h('div', { className: 'dsh-wb-pet-warn', role: 'status' }, dsmlGuardStatus) : null,
           h(Row, {
             label: '桌面宠物窗',
-            desc: '在应用外开一只独立透明置顶的宠物，可拖到窗口外。单击挥手、双击跳跃、拖动跑动、右键菜单；有进行中的会话时，宠物头顶自动冒出窄卡气泡（进行中在最上，中断/失败的往下堆），全部结束自动消失。右键菜单「关闭宠物窗」后，这个开关会自动回到「关」。默认关。',
+            desc: '在应用外开一只独立透明置顶的宠物，可拖到窗口外。单击抚摸、双击弹当前会话用量卡、拖动跑动（松手回弹，用力抛会生气）、右键菜单（喂食 / 宠物详情 / 换下一只宠物）；有进行中的会话时，宠物头顶自动冒出窄卡气泡（进行中在最上，中断/失败的往下堆），全部结束自动消失。右键菜单「关闭宠物窗」后，这个开关会自动回到「关」。默认关。',
             control: h(Segmented, {
               value: petWindowOn ? 'on' : 'off',
               options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
@@ -3253,6 +3254,19 @@ html[data-dsh-wb-viz="off"] .dsh-wb-viz { display: none !important; }
                 const next = id === 'on'
                 writePetThinkingEnabled(next)
                 setPetThinking(next)
+              },
+            }),
+          }),
+          h(Row, {
+            label: '宠物互动养成',
+            desc: '桌宠互动：单击抚摸加好感（3 秒冷却，当前会话一轮烧太多 token 时它会喊累）、双击弹出当前会话的用量卡（本轮 / 累计 token、轮数、模型）、拖拽松手会回弹、用力抛它会生气、会话跑完它欢呼并加好感、闲置 10 分钟打瞌睡；右键菜单新增喂食 / 宠物详情 / 换下一只宠物。好感度只记在本机，全过程不调用模型、不消耗 token。默认开。',
+            control: h(Segmented, {
+              value: petCare ? 'on' : 'off',
+              options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
+              onChange: (id) => {
+                const next = id === 'on'
+                writePetCareEnabled(next)
+                setPetCare(next)
               },
             }),
           }),
@@ -5635,7 +5649,9 @@ html[data-dsh-wb-viz="off"] .dsh-wb-viz { display: none !important; }
       const publish = (force) => {
         const row = document.querySelector('[data-row-key^="session:"][aria-selected="true"]')
         const sessionId = row === null ? '' : row.getAttribute('data-row-key').slice(8)
-        const running = sessionId !== ''
+        // 「当前选中的会话」只要宠物窗开着就上报（双击弹卡要靠它定位会话）；
+        // thinking 标记仍受「生成状态提示」开关控制，开关语义不变。
+        const running = petThinkingEnabled() && sessionId !== ''
           && Array.from(document.querySelectorAll('[data-chat-running]')).some((el) => el.getClientRects().length > 0)
         const signature = sessionId + ':' + (running ? '1' : '0')
         const now = Date.now()
@@ -5645,7 +5661,7 @@ html[data-dsh-wb-viz="off"] .dsh-wb-viz { display: none !important; }
         void petWindowRequest('thinking', { sessionId, thinking: running })
       }
       const update = () => {
-        const enabled = petThinkingEnabled() && petsEnabled() && petWindowEnabled()
+        const enabled = petsEnabled() && petWindowEnabled()
         if (!enabled) {
           if (timer !== null) clearInterval(timer)
           timer = null
@@ -5856,6 +5872,15 @@ html[data-dsh-wb-viz="off"] .dsh-wb-viz { display: none !important; }
             if (state.open === true) {
               petWindowOpenKnown = true
               if (petWindowEnabled() && Date.now() - petWindowOpenedAt >= 9000) judgePetWindowState(state, false)
+              // 宠物窗右键菜单「换下一只宠物」只改了宿主侧 petId：回写到桌宠独立选择，
+              // 下次开窗/同步不再被旧值盖回（与客户端会推的 id 相同则不写）。
+              if (typeof state.petId === 'string' && state.petId !== '') {
+                const picked = state.petId
+                petInfo().then((info) => {
+                  const expected = deskSelectedPet(info)
+                  if (expected !== null && picked !== expected.id) writeDeskPetId(picked)
+                }).catch(() => { /* 列表取不到就不回写 */ })
+              }
               pollPending()
               return
             }
@@ -6879,6 +6904,31 @@ html[data-dsh-wb-viz="off"] .dsh-wb-viz { display: none !important; }
       }
     }
 
+    /** 宠物互动养成：好感度计数在宿主端（/dsh-familiars/care/*，带服务端冷却），
+     *  客户端只负责把「总开关」同步给宿主（PUT 只合并 settings，碰不到计数）。
+     *  默认开；关掉后桌宠退回旧行为（单击挥手、双击跳跃、深夜才睡觉）。 */
+    const PET_CARE_KEY = 'dsh-familiars:pet-care'
+    const PET_CARE_API = '/dsh-familiars/care/state'
+    function petCareEnabled() {
+      try { return localStorage.getItem(PET_CARE_KEY) !== '0' } catch { return true }
+    }
+    function pushPetCareSettings() {
+      fetch(PET_CARE_API, {
+        method: 'PUT',
+        headers: { 'x-dsh-workbuddy': 'dsh', 'content-type': 'application/json' },
+        body: JSON.stringify({ settings: { enabled: petCareEnabled() } }),
+        cache: 'no-store',
+      }).catch(() => { /* 宿主未重启时只留本地开关，重启后 apply 会再推一次 */ })
+    }
+    function writePetCareEnabled(on) {
+      try { localStorage.setItem(PET_CARE_KEY, on ? '1' : '0') } catch { /* 隐私模式写不了，忽略 */ }
+      pushPetCareSettings()
+    }
+    /** apply 时把开关推给宿主：宠物窗进程只认宿主侧状态，客户端 localStorage 它读不到。 */
+    function installPetCareSync() {
+      pushPetCareSettings()
+    }
+
     /** ---------------- 插件入口 ---------------- */
 
     function registerSurfaces(slots, React, note) {
@@ -6937,6 +6987,7 @@ html[data-dsh-wb-viz="off"] .dsh-wb-viz { display: none !important; }
       track(installTableToolsObserver())
       track(installPetHooks())
       track(installPetThinkingWatch())
+      installPetCareSync()
       track(installEggHooks())
       track(watchPendingSessions())
       // 0.3.0：改写进行中上报 running 岛 + 其它会话完成时桌宠播报。

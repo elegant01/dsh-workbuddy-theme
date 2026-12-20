@@ -57,6 +57,7 @@
       track(installTableToolsObserver())
       track(installPetHooks())
       track(installPetThinkingWatch())
+      installPetCareSync()
       track(installEggHooks())
       track(watchPendingSessions())
       // 0.3.0：改写进行中上报 running 岛 + 其它会话完成时桌宠播报。

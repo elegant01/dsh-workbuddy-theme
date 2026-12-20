@@ -118,6 +118,50 @@
   /* 彩蛋文字气泡：复用窄卡样式，只是不可点。 */
   .item .card.toast-card { cursor: default; }
 
+  /* ---- 信息卡（双击会话卡 / 宠物详情）：多行键值，9 秒自收，× 可提前关 ---- */
+  .item .card.info-card {
+    flex-direction: column; align-items: stretch; height: auto;
+    padding: 8px 10px 7px; cursor: default; gap: 3px;
+  }
+  .info-title {
+    display: flex; align-items: center; gap: 6px;
+    font-size: 11px; font-weight: 600; color: var(--text);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .info-row { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+  .info-k { flex: none; width: 34px; font-size: 10px; color: var(--muted); }
+  .info-v {
+    flex: 1; min-width: 0; font-size: 11px; color: var(--text);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .info-foot { margin-top: 2px; font-size: 10px; color: var(--muted); }
+
+  /* ---- 抚摸反馈：好感 +1 从宠物头顶飘起 ---- */
+  .fondle-heart {
+    position: absolute; left: 50%; top: -6px; transform: translateX(-50%);
+    padding: 1px 7px; border-radius: 999px;
+    background: rgba(255, 255, 255, .94); border: 1px solid var(--line);
+    box-shadow: 0 2px 6px rgba(15, 23, 42, .18);
+    color: #e0517a; font-size: 10px; font-weight: 600; white-space: nowrap;
+    pointer-events: none;
+    animation: heart-rise 1.1s ease-out forwards;
+  }
+  @keyframes heart-rise {
+    0% { opacity: 0; transform: translate(-50%, 4px); }
+    18% { opacity: 1; }
+    100% { opacity: 0; transform: translate(-50%, -26px); }
+  }
+
+  /* ---- 拖拽松手：下坠回弹（transform 动画，与位移用的 setPosition 不冲突） ---- */
+  #pet.dropped { animation: pet-drop .52s cubic-bezier(.28, .84, .42, 1) 1; }
+  @keyframes pet-drop {
+    0% { transform: translateY(-14px); }
+    38% { transform: translateY(0); }
+    62% { transform: translateY(-6px); }
+    84% { transform: translateY(0); }
+    100% { transform: translateY(0); }
+  }
+
 </style>
 </head>
 <body>
@@ -142,10 +186,15 @@
   const API = {
     state: '/dsh-familiars/activity/state',
     openSession: '/dsh-familiars/activity/open-session',
+    focus: '/dsh-familiars/activity/focus',
     pets: '/dsh-familiars/pet/state',
     winState: '/dsh-familiars/deskpet/state',
     ready: '/dsh-familiars/deskpet/ready',
     scale: '/dsh-familiars/deskpet/scale',
+    pickPet: '/dsh-familiars/deskpet/pet',
+    care: '/dsh-familiars/care/state',
+    fondle: '/dsh-familiars/care/fondle',
+    cheer: '/dsh-familiars/care/cheer',
   }
   const HEADERS = { 'x-dsh-workbuddy': 'dsh' }
   const bubble = document.getElementById('bubble')
@@ -170,6 +219,19 @@
   let moved = false
   let startX = 0
   let startY = 0
+  // 拖拽速度轨迹：松手那一下够快算「抛掷」，宠物会生气。
+  let dragTrail = []
+  let dropTimer = null
+  let angryToastAt = 0
+  /* 养成（好感度）：计数在宿主端（/care/*），本页只触发与展示。
+     careApiDead：宿主没重启、接口 404 时整套互动退回旧行为（单击挥手/双击跳跃）。 */
+  let care = null
+  let careEnabled = true
+  let careApiDead = false
+  let lastFondleAnimAt = 0
+  // 闲置判定：宠物交互与会话活动取较晚者，10 分钟没动静就打瞌睡。
+  let lastInteractAt = Date.now()
+  const IDLE_DOZE_MS = 10 * 60 * 1000
   /* v3 动作包渲染态：actions 元数据、当前动作、播完回归的循环动作。
      与 Codex 图集的 CSS keyframes 路径完全分开——v3 帧数/行数逐动作不同，
      用 setInterval 按 fps 步进 background-position 更直接。 */
@@ -268,9 +330,13 @@
       if (latest.status === 'interrupted') return v3ActionMeta('waiting') !== null ? 'waiting' : 'idle'
       if (latest.status === 'failed') return v3ActionMeta('failed') !== null ? 'failed' : 'idle'
     }
-    // 深夜没人理就去睡觉（有 sleep 动作的包才有这档）。
+    // 深夜没人理就去睡觉；养成开着时白天闲置 10 分钟（宠物没人摸、会话也没动静）同样打瞌睡。
     const hour = new Date().getHours()
-    if ((hour >= 23 || hour < 7) && v3ActionMeta('sleep') !== null) return 'sleep'
+    if (v3ActionMeta('sleep') !== null) {
+      if (hour >= 23 || hour < 7) return 'sleep'
+      const latestAt = latest !== null ? Number(latest.updatedAt) || 0 : 0
+      if (careEnabled && !careApiDead && Date.now() - Math.max(lastInteractAt, latestAt) > IDLE_DOZE_MS) return 'sleep'
+    }
     return 'idle'
   }
 
@@ -423,6 +489,153 @@
     sprite.classList.toggle('drag-run-left', on === true && left === true)
   }
 
+  /* ---------------- 养成：好感度 / 抚摸 / 信息卡 ---------------- */
+
+  function postJson(url, payload) {
+    return fetch(url, {
+      method: 'POST',
+      headers: { ...HEADERS, 'content-type': 'application/json' },
+      body: JSON.stringify(payload || {}),
+      cache: 'no-store',
+    }).then((response) => {
+      if (!response.ok) throw new Error('HTTP ' + response.status)
+      return response.json()
+    })
+  }
+
+  async function loadCare() {
+    try {
+      const info = await getJson(API.care)
+      care = info && typeof info.state === 'object' && info.state !== null ? info.state : null
+      careEnabled = care === null || !care.settings || care.settings.enabled !== false
+      careApiDead = false
+    } catch { /* 宿主未重启/接口未就绪：保持现状，下轮再试 */ }
+  }
+
+  function careLevel(favor) {
+    return Math.min(10, 1 + Math.floor((Number(favor) || 0) / 25))
+  }
+
+  function floatHeart(text) {
+    const el = document.createElement('div')
+    el.className = 'fondle-heart'
+    el.textContent = text
+    pet.appendChild(el)
+    setTimeout(() => el.remove(), 1200)
+  }
+
+  /* 单击抚摸：动画乐观先播，好感度由宿主按 3 秒冷却裁决；
+     当前会话一轮烧了太多 token 时它改用打瞌睡动作喊累。 */
+  async function fondlePet() {
+    lastInteractAt = Date.now()
+    const now = Date.now()
+    if (now - lastFondleAnimAt < 800) return
+    lastFondleAnimAt = now
+    if (careApiDead || !careEnabled) {
+      playAction('wave')
+      return
+    }
+    playAction(v3ActionMeta('greet') !== null ? 'greet' : 'wave')
+    try {
+      const result = await postJson(API.fondle)
+      if (result === null || typeof result !== 'object') return
+      if (typeof result.favor === 'number' && care !== null) care.favor = result.favor
+      if (result.tired === true) {
+        if (v3Info !== null && v3ActionMeta('breathe-doze') !== null) v3Play('breathe-doze', true, 48)
+        if (window.wbPet && window.wbPet.toast) window.wbPet.toast('这一轮烧得有点猛，它累了')
+        return
+      }
+      if (result.gained === true) floatHeart('好感 +1')
+    } catch {
+      careApiDead = true
+    }
+  }
+
+  function formatCompactTokens(value) {
+    if (!Number.isFinite(value) || value <= 0) return '0'
+    if (value < 1000) return String(value)
+    if (value < 1000000) return (value / 1000 >= 100 ? Math.round(value / 1000) : Math.round(value / 100) / 10) + 'K'
+    return Math.round(value / 100000) / 10 + 'M'
+  }
+
+  /* 双击：当前会话信息卡（本轮 / 累计 token、轮数、模型），气泡窗弹出。 */
+  async function showSessionCard() {
+    lastInteractAt = Date.now()
+    if (careApiDead || !careEnabled || !window.wbPet || typeof window.wbPet.infoCard !== 'function') return
+    try {
+      const info = await getJson(API.focus)
+      const s = info && info.session && typeof info.session === 'object' ? info.session : null
+      const rows = []
+      if (s !== null) {
+        rows.push(['会话', typeof s.title === 'string' && s.title !== '' ? s.title : '未命名会话'])
+        rows.push(['状态', stateLabel(s.status)])
+        if (Number.isFinite(s.lastTurnTokens) && s.lastTurnTokens > 0) rows.push(['本轮', formatCompactTokens(s.lastTurnTokens) + ' tok'])
+        if (Number.isFinite(s.totalTokens) && s.totalTokens > 0) rows.push(['累计', formatCompactTokens(s.totalTokens) + ' tok'])
+        if (Number.isFinite(s.turns) && s.turns > 0) rows.push(['轮数', String(s.turns)])
+      } else {
+        rows.push(['会话', '还没有会话'])
+      }
+      const model = info && info.model && typeof info.model.model === 'string' ? info.model : null
+      if (model !== null) rows.push(['模型', (typeof model.provider === 'string' && model.provider !== '' ? model.provider + '/' : '') + model.model])
+      window.wbPet.infoCard({ title: '当前会话', rows, foot: '双击我随时查看' })
+    } catch {
+      careApiDead = true
+    }
+  }
+
+  /* 右键「宠物详情」：好感度与互动计数。 */
+  async function showCareDetail() {
+    lastInteractAt = Date.now()
+    if (!window.wbPet || typeof window.wbPet.infoCard !== 'function') return
+    await loadCare()
+    const rows = []
+    if (care !== null) {
+      const favor = Number(care.favor) || 0
+      rows.push(['好感度', 'Lv.' + careLevel(favor) + '（' + favor + ' 点）'])
+      rows.push(['抚摸', String(Number(care.fondles) || 0) + ' 次'])
+      rows.push(['庆祝', String(Number(care.cheers) || 0) + ' 次'])
+    } else {
+      rows.push(['好感度', '宿主未就绪'])
+    }
+    rows.push(['宠物', petId || '—'])
+    window.wbPet.infoCard({ title: '宠物详情', rows, foot: '单击抚摸加好感，任务完成它也会开心' })
+  }
+
+  /* 右键「喂食」：正式喂养是 P1 的饲料系统，这里先吃零食解馋。 */
+  function feedPet() {
+    lastInteractAt = Date.now()
+    const snacks = V3_SNACK_POOL.filter((name) => v3ActionMeta(name) !== null)
+    if (v3Info !== null && snacks.length > 0) v3Play(snacks[Math.floor(Math.random() * snacks.length)], true, 72)
+    else playAction('hop')
+    if (window.wbPet && window.wbPet.toast) window.wbPet.toast('真香！饲料养成随后就到')
+  }
+
+  /* 右键「换下一只宠物」：循环切换，写回宿主后客户端会记住这只。 */
+  async function nextSkin() {
+    lastInteractAt = Date.now()
+    try {
+      const state = await getJson(API.pets)
+      const list = (Array.isArray(state.pets) ? state.pets : []).filter((p) => typeof p.url === 'string' && p.url !== '')
+      if (list.length < 2) {
+        if (window.wbPet && window.wbPet.toast) window.wbPet.toast('只有一只宠物可换')
+        return
+      }
+      const index = list.findIndex((p) => p.id === petId)
+      const next = list[(index + 1) % list.length]
+      petId = next.id
+      await postJson(API.pickPet, { pet: petId })
+      loadPet()
+    } catch { /* 换肤失败保持当前 */ }
+  }
+
+  /* 任务完成欢呼时顺爪加好感（宿主 60 秒冷却，防连刷）。 */
+  function cheerPet() {
+    if (careApiDead || !careEnabled) return
+    postJson(API.cheer).then((result) => {
+      if (result && typeof result.favor === 'number' && care !== null) care.favor = result.favor
+    }).catch(() => { careApiDead = true })
+  }
+
   function escapeHtml(text) {
     return String(text).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]))
   }
@@ -486,6 +699,40 @@
     }, 3800)
   }
 
+  /* 信息卡（双击会话卡 / 宠物详情）：多行键值，9 秒自收；× 提前关。
+     复用 toastActive 抑制活动渲染，关法与文字气泡同款。 */
+  let infoTimer = null
+  function closeInfoCard() {
+    if (infoTimer !== null) { clearTimeout(infoTimer); infoTimer = null }
+    toastActive = false
+    bubble.classList.add('closing')
+    setTimeout(() => {
+      if (window.wbPet) window.wbPet.closeBubble()
+      loadActivity(true)
+    }, 180)
+  }
+  function showInfoCard(payload) {
+    if (mode !== 'bubble') return
+    toastActive = true
+    bubble.classList.remove('closing')
+    bubble.classList.remove('with-close')
+    const rows = Array.isArray(payload.rows) ? payload.rows : []
+    const parts = ['<div class="item"><div class="card info-card">']
+    parts.push('<div class="info-title"><span class="act-dot"></span>' + escapeHtml(payload.title) + '</div>')
+    for (const row of rows) {
+      parts.push('<div class="info-row"><span class="info-k">' + escapeHtml(row[0]) + '</span>'
+        + '<span class="info-v">' + escapeHtml(row[1]) + '</span></div>')
+    }
+    if (typeof payload.foot === 'string' && payload.foot !== '') {
+      parts.push('<div class="info-foot">' + escapeHtml(payload.foot) + '</div>')
+    }
+    parts.push('</div><button type="button" class="row-close" data-act="close-info" title="关闭" aria-label="关闭信息卡">×</button></div>')
+    bubbleList.innerHTML = parts.join('')
+    scheduleBubbleSize()
+    if (infoTimer !== null) clearTimeout(infoTimer)
+    infoTimer = setTimeout(() => { infoTimer = null; closeInfoCard() }, 9000)
+  }
+
   function syncActivityVisibility() {
     if (mode !== 'pet' || !window.wbPet) return
     // 0.3.0 新版预载：带签名上报，由主进程裁决是否被用户关掉过。
@@ -513,9 +760,13 @@
       const state = await getJson(API.state + (force ? '?t=' + Date.now() : ''))
       const next = Array.isArray(state.sessions) ? state.sessions : []
       // 完成庆祝：上一轮还在跑的会话这轮变成了 completed（失败/中断走失败与等待姿态）。
-      if (v3Info !== null && prevRunningIds.size > 0 && !dragging) {
+      // 欢呼同时给养成记一笔（图集宠物没有庆祝动作也照样加好感）。
+      if (prevRunningIds.size > 0 && !dragging) {
         const finished = next.some((s) => prevRunningIds.has(s.id) && s.status === 'completed')
-        if (finished) v3Play('celebrate', true)
+        if (finished) {
+          if (v3Info !== null) v3Play('celebrate', true)
+          cheerPet()
+        }
       }
       prevRunningIds = new Set(next.filter((s) => s.status === 'running').map((s) => s.id))
       sessions = next
@@ -559,8 +810,12 @@
 
   function bindBubble() {
     bubble.addEventListener('click', (event) => {
-      if (toastActive) return
       const target = event.target.closest('[data-act]')
+      // 文字气泡 / 信息卡展示期间只放行信息卡自己的 ×。
+      if (toastActive) {
+        if (target !== null && target.dataset.act === 'close-info') closeInfoCard()
+        return
+      }
       if (!target) return
       const itemEl = target.closest('.item')
       const id = itemEl && itemEl.dataset.id
@@ -578,17 +833,53 @@
       if (item) void openSession(item)
     })
     document.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape' && window.wbPet) window.wbPet.closeBubble()
+      if (event.key !== 'Escape') return
+      if (infoTimer !== null) { closeInfoCard(); return }
+      if (window.wbPet) window.wbPet.closeBubble()
     })
+  }
+
+  /* 松手时按轨迹末尾 120ms 算速度：>2px/ms 算「抛掷」，宠物生气（碎碎念 + 提示）。 */
+  function dragReleaseSpeed() {
+    if (dragTrail.length < 2) return 0
+    const last = dragTrail[dragTrail.length - 1]
+    let first = dragTrail[0]
+    for (let i = dragTrail.length - 2; i >= 0; i -= 1) {
+      if (last.t - dragTrail[i].t > 120) break
+      first = dragTrail[i]
+    }
+    const dt = last.t - first.t
+    if (dt <= 0) return 0
+    return Math.hypot(last.x - first.x, last.y - first.y) / dt
+  }
+
+  function dropBounce() {
+    pet.classList.remove('dropped')
+    void pet.offsetWidth
+    pet.classList.add('dropped')
+    if (dropTimer !== null) clearTimeout(dropTimer)
+    dropTimer = setTimeout(() => { dropTimer = null; pet.classList.remove('dropped') }, 560)
+  }
+
+  function angryPet() {
+    if (careApiDead || !careEnabled) return
+    playAction(v3ActionMeta('mutter') !== null ? 'mutter' : 'hop')
+    const now = Date.now()
+    if (now - angryToastAt > 10_000 && window.wbPet && window.wbPet.toast) {
+      angryToastAt = now
+      window.wbPet.toast('轻点，头晕！')
+    }
   }
 
   function bindPet() {
     pet.addEventListener('pointerdown', (event) => {
       if (event.button !== 0) return
+      lastInteractAt = Date.now()
       startX = event.screenX
       startY = event.screenY
       moved = false
       dragging = true
+      dragTrail = [{ t: performance.now(), x: event.screenX, y: event.screenY }]
       pet.classList.add('dragging')
       try { pet.setPointerCapture(event.pointerId) } catch { /* 合成事件没有活跃指针 */ }
     })
@@ -601,6 +892,9 @@
         if (window.wbPet) window.wbPet.dragBegin()
       }
       if (moved) {
+        lastInteractAt = Date.now()
+        dragTrail.push({ t: performance.now(), x: event.screenX, y: event.screenY })
+        if (dragTrail.length > 12) dragTrail.shift()
         setRunning(true, event.screenX < startX)
         if (window.wbPet) window.wbPet.dragBy(dx, dy)
       }
@@ -612,8 +906,11 @@
       setRunning(false, false)
       if (moved) {
         if (window.wbPet) window.wbPet.dragEnd()
+        dropBounce()
+        if (dragReleaseSpeed() > 2) angryPet()
+        dragTrail = []
       } else {
-        playAction('wave')
+        void fondlePet()
       }
       try { pet.releasePointerCapture(event.pointerId) } catch { /* 已释放 */ }
     })
@@ -621,22 +918,28 @@
       dragging = false
       pet.classList.remove('dragging')
       setRunning(false, false)
+      dragTrail = []
       if (window.wbPet) window.wbPet.dragEnd()
     })
     pet.addEventListener('dblclick', (event) => {
       event.preventDefault()
       playAction('hop')
+      void showSessionCard()
     })
     pet.addEventListener('mouseenter', () => {
       if (!dragging && poseClass() === 'pose-rest') playAction('wave')
     })
     document.addEventListener('contextmenu', (event) => {
       event.preventDefault()
+      lastInteractAt = Date.now()
       if (window.wbPet) window.wbPet.menu()
     })
     if (window.wbPet && window.wbPet.onCommand) {
       window.wbPet.onCommand((action, value) => {
         if (action === 'scaled') applyScale(value, false)
+        else if (action === 'feed') feedPet()
+        else if (action === 'detail') void showCareDetail()
+        else if (action === 'next-skin') void nextSkin()
       })
     }
   }
@@ -742,6 +1045,7 @@
       window.wbPet.onCommand((action, value) => {
         if (action === 'hide') bubble.classList.add('closing')
         else if (action === 'toast') showToast(value)
+        else if (action === 'info') showInfoCard(value)
         else if (action === 'refresh') {
           if (Array.isArray(value)) dismissedIds = value
           bubble.classList.remove('closing')
@@ -762,9 +1066,11 @@
     applyScale(window.wbPet?.initialScale || 1, false)
     loadPet()
     loadActivity(false)
+    loadCare()
     syncScale()
     setInterval(syncScale, 300)
     setInterval(() => loadActivity(false), 5000)
+    setInterval(() => loadCare(), 60_000)
     // 探活：宿主被强杀时 exit 钩子不执行，窗口会成孤儿。连续三轮连不上就自己退出。
     let heartbeatFails = 0
     setInterval(async () => {

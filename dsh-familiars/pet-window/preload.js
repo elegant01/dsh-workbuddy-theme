@@ -23,6 +23,8 @@ contextBridge.exposeInMainWorld('wbPet', {
   quit: () => ipcRenderer.send('wb-pet:quit'),
   // 彩蛋文字气泡：宠物页轮询宿主 state 拿到 toast 后转发给主进程弹气泡窗。
   toast: (text) => ipcRenderer.send('wb-pet:toast', text),
+  // 信息卡（双击会话卡 / 宠物详情）：多行键值卡，气泡窗里 9 秒自收。
+  infoCard: (payload) => ipcRenderer.send('wb-pet:info', payload),
   // 气泡页加载完成后报到：主进程据此补发「创建前就到了」的 toast 命令。
   ready: () => ipcRenderer.send('wb-pet:ready'),
   onCommand: (callback) => {

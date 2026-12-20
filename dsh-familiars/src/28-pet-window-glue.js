@@ -18,7 +18,9 @@
       const publish = (force) => {
         const row = document.querySelector('[data-row-key^="session:"][aria-selected="true"]')
         const sessionId = row === null ? '' : row.getAttribute('data-row-key').slice(8)
-        const running = sessionId !== ''
+        // 「当前选中的会话」只要宠物窗开着就上报（双击弹卡要靠它定位会话）；
+        // thinking 标记仍受「生成状态提示」开关控制，开关语义不变。
+        const running = petThinkingEnabled() && sessionId !== ''
           && Array.from(document.querySelectorAll('[data-chat-running]')).some((el) => el.getClientRects().length > 0)
         const signature = sessionId + ':' + (running ? '1' : '0')
         const now = Date.now()
@@ -28,7 +30,7 @@
         void petWindowRequest('thinking', { sessionId, thinking: running })
       }
       const update = () => {
-        const enabled = petThinkingEnabled() && petsEnabled() && petWindowEnabled()
+        const enabled = petsEnabled() && petWindowEnabled()
         if (!enabled) {
           if (timer !== null) clearInterval(timer)
           timer = null
@@ -239,6 +241,15 @@
             if (state.open === true) {
               petWindowOpenKnown = true
               if (petWindowEnabled() && Date.now() - petWindowOpenedAt >= 9000) judgePetWindowState(state, false)
+              // 宠物窗右键菜单「换下一只宠物」只改了宿主侧 petId：回写到桌宠独立选择，
+              // 下次开窗/同步不再被旧值盖回（与客户端会推的 id 相同则不写）。
+              if (typeof state.petId === 'string' && state.petId !== '') {
+                const picked = state.petId
+                petInfo().then((info) => {
+                  const expected = deskSelectedPet(info)
+                  if (expected !== null && picked !== expected.id) writeDeskPetId(picked)
+                }).catch(() => { /* 列表取不到就不回写 */ })
+              }
               pollPending()
               return
             }
