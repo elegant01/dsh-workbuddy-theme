@@ -1176,6 +1176,11 @@ function careDefaultState() {
     fed: 0,
     lastFedAt: 0,
     lastTokenReminderDate: '',
+    // 小游戏：赢家好感共用 5 分钟冷却（游戏不要钱，奖励必须防刷）；
+    // 反应测试最好成绩（毫秒，越小越好，0=没玩过）。
+    gameWins: 0,
+    lastGameFavorAt: 0,
+    reactionBest: 0,
     settings: { enabled: true, chat: false },
   }
 }
@@ -1194,6 +1199,9 @@ function careNormalize(raw) {
   base.lastFedAt = int(raw.lastFedAt)
   base.feedBaseline = Number.isSafeInteger(raw.feedBaseline) && raw.feedBaseline >= 0 ? raw.feedBaseline : null
   base.lastTokenReminderDate = typeof raw.lastTokenReminderDate === 'string' ? raw.lastTokenReminderDate.slice(0, 10) : ''
+  base.gameWins = int(raw.gameWins)
+  base.lastGameFavorAt = int(raw.lastGameFavorAt)
+  base.reactionBest = int(raw.reactionBest)
   if (raw.settings !== null && typeof raw.settings === 'object') {
     if (raw.settings.enabled === false) base.settings.enabled = false
     if (raw.settings.chat === true) base.settings.chat = true
@@ -1376,6 +1384,40 @@ async function runPetChat(ctx, payload) {
     const code = error?.name === 'TimeoutError' || error?.name === 'AbortError' ? 'timeout' : 'llm_error'
     return { status: code === 'timeout' ? 504 : 502, body: { error: { code, message: String(error?.message ?? error) } } }
   }
+}
+
+/* 小游戏奖励：赢了/破纪录好感 +1，共用 5 分钟冷却（游戏本身不要钱，奖励必须防刷）。
+   反应测试只在破自己纪录时给好感；最好成绩随状态持久化。 */
+const CARE_GAME_FAVOR_COOLDOWN_MS = 5 * 60 * 1000
+async function careGame(ctx, payload) {
+  const game = typeof payload?.game === 'string' ? payload.game : ''
+  if (game !== 'rps' && game !== 'guess' && game !== 'reaction') {
+    return { status: 400, body: { error: 'unknown game' } }
+  }
+  const win = payload?.win === true
+  const score = Number.isSafeInteger(payload?.score) && payload.score > 0 ? payload.score : 0
+  const state = await loadCareStore(ctx)
+  const now = Date.now()
+  let newBest = false
+  if (game === 'reaction' && score > 0 && (state.reactionBest === 0 || score < state.reactionBest)) {
+    state.reactionBest = score
+    newBest = true
+  }
+  // 猜拳/猜数字按赢记；反应测试只有破纪录才算「赢」。
+  const rewarded = game === 'reaction' ? newBest : win
+  let gained = false
+  if (rewarded) {
+    state.gameWins += 1
+    if (now - state.lastGameFavorAt >= CARE_GAME_FAVOR_COOLDOWN_MS) {
+      state.favor += 1
+      state.lastGameFavorAt = now
+      gained = true
+    }
+    await saveCareStore(ctx, state)
+  } else if (newBest) {
+    await saveCareStore(ctx, state)
+  }
+  return { status: 200, body: { ok: true, favor: state.favor, gained, best: state.reactionBest, newBest } }
 }
 
 /* 会话检索（宠物指令「找 xxx」）：扫最近改动的会话日志，标题/正文摘要包含关键词即命中。
@@ -2052,6 +2094,15 @@ export function apply(ctx) {
           if (req.method === 'POST' && path === `${CARE_BASE}/feed`) {
             if (!guarded(req, res)) return
             sendJson(res, 200, await careFeed(ctx))
+            return
+          }
+          // 小游戏奖励：赢家好感（5 分钟冷却）+ 反应测试最好成绩。
+          if (req.method === 'POST' && path === `${CARE_BASE}/game`) {
+            if (!guarded(req, res)) return
+            let payload
+            try { payload = await readJsonBody(req, 4096) } catch { payload = null }
+            const result = await careGame(ctx, payload)
+            sendJson(res, result.status, result.body)
             return
           }
           // 每日 token 提醒已弹过：记日期，一天只弹一次。

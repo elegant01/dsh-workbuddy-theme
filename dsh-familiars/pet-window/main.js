@@ -448,7 +448,7 @@ ipcMain.on('wb-pet:menu', (event, payload) => {
   const sendPet = (cmd) => { if (petWin && !petWin.isDestroyed()) petWin.webContents.send('wb-pet:cmd', cmd) }
   const template = [
     { label: '喂食', click: () => sendPet('feed') },
-    { label: '和宠物聊聊', click: () => showChat() },
+    { label: '和宠物聊聊 / 玩游戏', click: () => showChat() },
     { label: '宠物详情', click: () => sendPet('detail') },
     { label: '换下一只宠物', click: () => sendPet('next-skin') },
     { type: 'separator' },
