@@ -270,4 +270,4 @@ node scripts/build-client.mjs --check
 
 ## 许可
 
-MIT。WorkBuddy 是腾讯的产品，本项目与其无关联；宠物精灵部分读取本机 Codex 宠物目录，素材版权归各自作者。
+MIT。宠物精灵部分读取本机 Codex 宠物目录，素材版权归各自作者。
