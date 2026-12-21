@@ -507,7 +507,7 @@ async function listPets() {
    源站与主题字体同仓（GitCode API 直链，国内可直连）；
    逐文件校验 WebP 头与清单字节数，任一失败删掉临时目录回滚，不留半成品。 ---- */
 const BUILTIN_PETS = [
-  { id: 'dsh-maid', name: '蓝毛小女仆' },
+  { id: 'dsh-maid', name: '鲸鱼娘' },
   { id: 'gpt-girl', name: 'GPT娘' },
   { id: 'claude-girl', name: 'Claude娘' },
   { id: 'gemini-girl', name: 'Gemini娘' },

@@ -1,8 +1,8 @@
 
-    /** 彩蛋系统：12 条隐藏规则、收集册与气泡队列。
+    /** 彩蛋系统：15 条隐藏规则、收集册与气泡队列。
      *  判定全在浏览器侧；宿主只提供整份持久化（/dsh-familiars/eggs/state）
      *  与桌宠窗指令通道（deskpet/action、deskpet/toast）。
-     *  编号 E01–E12 固定，保持稀有性；文案集中在 EGG_TEXT/EGG_FORTUNES 一处。 */
+     *  编号 E01–E15 固定，保持稀有性；文案集中在 EGG_TEXT/EGG_FORTUNES 一处。 */
     const EGGS_API = '/dsh-familiars/eggs/state'
     const EGGS_CACHE_KEY = 'dsh-workbuddy-theme:eggs-state'
 

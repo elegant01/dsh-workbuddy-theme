@@ -1,6 +1,6 @@
 # fetch-pet-pack.py — 从 aigengtu.com 下载动作包，裁切/缩放/重编码成插件格式 B 宠物。
 # 用法: py -3 scripts/fetch-pet-pack.py --pack dsh --out <宠物目录> [--cache <缓存目录>] [--height 208]
-# 素材授权: 蓝毛小女仆=dsh-pet「禁商用、二创须署名」；其余四包=aboutme-pets AI 生成批次，非商用。
+# 五只动作包素材均来自 hunmer/aboutme-pets，经梗鲸桌宠动画馆整理。
 import argparse
 import io
 import json
@@ -21,8 +21,8 @@ def _slots(mapping):
 
 PACKS = {
     'dsh': {
-        'display': '蓝毛小女仆',
-        'desc': '素材来自 dsh-pet / aboutme-pets（非商用，署名保留）。',
+        'display': '鲸鱼娘',
+        'desc': '素材来自 hunmer/aboutme-pets，经梗鲸桌宠动画馆整理。',
         'actions': _slots({
             'idle': '待机呼吸休闲', 'working': '工作状态-忙碌点按', 'thinking': '工作状态-思考冒泡',
             'waiting': '工作状态-原地踱步张望', 'failed': '工作状态-垂头叹气冒汗',
