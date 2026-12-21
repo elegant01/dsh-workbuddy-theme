@@ -69,11 +69,11 @@ function patchMain(source) {
   let text = source
   const transformations = [
     (input) => {
-      if (/\.\.\(1, ?1, ?1, ?1, ?1\) \? \[/.test(input)) return input
+      if (/(?<!\.)\.\.\.\(1, ?1, ?1, ?1, ?1\) \? \[/.test(input)) return input
       const at = input.lastIndexOf('messages.restartAppHostMenu')
       if (at < 0) throw new Error('restart-menu-anchor-not-found')
       const start = Math.max(0, at - 6000)
-      const matches = [...input.slice(start, at).matchAll(/\.\.([A-Za-z_$][\w$.]*(?:\(\))?) \? \[/g)]
+      const matches = [...input.slice(start, at).matchAll(/(?<!\.)\.\.\.([A-Za-z_$][\w$.]*(?:\(\))?) \? \[/g)]
       if (matches.length === 0) throw new Error('restart-menu-gate-not-found')
       const match = matches[matches.length - 1]
       const index = start + match.index
