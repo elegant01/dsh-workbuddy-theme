@@ -2083,6 +2083,22 @@ export function apply(ctx) {
             sendJson(res, 200, { session, model: resolveDefaultRoute(ctx) })
             return
           }
+          // 每日简报：今日 + 昨日消耗与连续活跃天数，一天弹一次（数据与概览卡同口径）。
+          if (req.method === 'GET' && url.pathname === `${ACTIVITY_BASE}/brief`) {
+            if (!guarded(req, res)) return
+            const blank = (date) => ({ date, tokens: 0, turns: 0, sessions: 0 })
+            let brief = { today: blank(dayKeyOf(Date.now())), yesterday: blank(dayKeyOf(Date.now() - 86_400_000)), streak: 0 }
+            try {
+              const scan = await usageHeatmap(ctx)
+              const pick = (date) => {
+                const rec = scan.days.find((d) => d.d === date)
+                return rec === undefined ? blank(date) : { date, tokens: rec.t, turns: rec.r, sessions: rec.s }
+              }
+              brief = { today: pick(brief.today.date), yesterday: pick(brief.yesterday.date), streak: scan.streak }
+            } catch { /* 扫描失败按 0 返回 */ }
+            sendJson(res, 200, brief)
+            return
+          }
           // 今日消耗（每日提醒卡）：从用量热力图取当天一格，与概览卡同口径。
           if (req.method === 'GET' && url.pathname === `${ACTIVITY_BASE}/today`) {
             if (!guarded(req, res)) return

@@ -280,6 +280,7 @@
     openSession: '/dsh-familiars/activity/open-session',
     focus: '/dsh-familiars/activity/focus',
     today: '/dsh-familiars/activity/today',
+    brief: '/dsh-familiars/activity/brief',
     search: '/dsh-familiars/activity/search',
     pets: '/dsh-familiars/pet/state',
     winState: '/dsh-familiars/deskpet/state',
@@ -847,29 +848,35 @@
     }).catch(() => { careApiDead = true })
   }
 
-  /* 每日成本提醒：每天第一次醒来（宠物窗启动）弹一次当日消耗卡，纯展示不操作。 */
+  /* 每日简报：每天第一次醒来（宠物窗启动）弹一次——今日/昨日消耗（tokens、轮数、
+     会话）+ 连续活跃天数 + 饲料余额。今昨两天都没跑过就不弹，不制造纯打扰。 */
   function localDateKey() {
     const d = new Date()
     const p = (n) => String(n).padStart(2, '0')
     return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate())
   }
-  async function maybeDailyTokenReminder() {
+  async function maybeDailyBrief() {
     if (careApiDead || !careEnabled || care === null) return
     if (!window.wbPet || typeof window.wbPet.infoCard !== 'function') return
     const today = localDateKey()
     if (care.lastTokenReminderDate === today) return
     try {
-      const info = await getJson(API.today)
-      // 今天还没跑过就不弹：没内容还要人点 × 的提醒是纯打扰。
-      if (!info || !Number.isFinite(info.turns) || info.turns === 0) return
+      const info = await getJson(API.brief)
+      if (!info || !info.today) return
+      const t = info.today
+      const y = info.yesterday || { tokens: 0, turns: 0, sessions: 0 }
+      // 今昨两天都没内容就不弹：没内容还要人点 × 的提醒是纯打扰。
+      if ((Number(t.turns) || 0) === 0 && (Number(y.turns) || 0) === 0) return
+      const rows = [
+        ['今日', formatCompactTokens(t.tokens) + ' tok · ' + t.turns + ' 轮 · ' + t.sessions + ' 会话'],
+        ['昨日', formatCompactTokens(y.tokens) + ' tok · ' + y.turns + ' 轮 · ' + y.sessions + ' 会话'],
+      ]
+      if (Number.isFinite(info.streak) && info.streak > 1) rows.push(['连续活跃', String(info.streak) + ' 天'])
+      if (Number.isFinite(care.feed)) rows.push(['饲料', String(care.feed) + ' 份'])
       window.wbPet.infoCard({
-        title: '今日消耗',
-        rows: [
-          ['Tokens', formatCompactTokens(info.tokens)],
-          ['轮数', String(info.turns)],
-          ['会话', String(info.sessions)],
-        ],
-        foot: '成本提醒，一天只弹这一次',
+        title: '每日简报',
+        rows,
+        foot: '一天只弹这一次，双击我可随时看当前会话',
       })
       await postJson(API.reminded, { date: today })
       if (care !== null) care.lastTokenReminderDate = today
@@ -1567,7 +1574,7 @@
     applyScale(window.wbPet?.initialScale || 1, false)
     loadPet()
     loadActivity(false)
-    loadCare().then(() => maybeDailyTokenReminder())
+    loadCare().then(() => maybeDailyBrief())
     syncScale()
     setInterval(syncScale, 300)
     setInterval(() => loadActivity(false), 5000)
