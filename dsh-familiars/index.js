@@ -26,6 +26,7 @@ const META_BASE = '/dsh-familiars/meta'
 const EGGS_BASE = '/dsh-familiars/eggs'
 const CARE_BASE = '/dsh-familiars/care'
 const PETCHAT_BASE = '/dsh-familiars/petchat'
+const DRESS_BASE = '/dsh-familiars/dress'
 const RESTART_BASE = '/dsh-familiars/restart'
 const DSML_BASE = '/dsh-familiars/dsml'
 
@@ -1187,6 +1188,8 @@ function careDefaultState() {
     gameWins: 0,
     lastGameFavorAt: 0,
     reactionBest: 0,
+    // 装扮：宠物 id -> 已穿戴配饰 id 列表（解锁裁决在 /care/dress，读取只透传）。
+    dress: {},
     settings: { enabled: true, chat: false, drink: true },
   }
 }
@@ -1212,6 +1215,13 @@ function careNormalize(raw) {
   base.gameWins = int(raw.gameWins)
   base.lastGameFavorAt = int(raw.lastGameFavorAt)
   base.reactionBest = int(raw.reactionBest)
+  if (raw.dress !== null && typeof raw.dress === 'object' && !Array.isArray(raw.dress)) {
+    for (const [pet, ids] of Object.entries(raw.dress)) {
+      if (!CLEAN_ID.test(pet) || !Array.isArray(ids)) continue
+      const clean = ids.filter((id) => typeof id === 'string' && id.length <= 96).slice(0, 16)
+      if (clean.length > 0) base.dress[pet] = clean
+    }
+  }
   if (raw.settings !== null && typeof raw.settings === 'object') {
     if (raw.settings.enabled === false) base.settings.enabled = false
     if (raw.settings.chat === true) base.settings.chat = true
@@ -1490,6 +1500,129 @@ async function careGame(ctx, payload) {
   }
   const eggs = await recordMiniGameEgg(ctx, game, rewarded)
   return { status: 200, body: { ok: true, favor: state.favor, gained, best: state.reactionBest, newBest, eggs } }
+}
+
+/* ---- 装扮系统：配饰目录 = 包内内置（pet-window/dress/）+ 社区目录
+   （~/.dsh/workbuddy-theme/dress/<包>/dress.json，格式见 docs/DRESS-PACK.md）。
+   解锁门槛是好感点数；穿戴方案按宠物 id 记在养成状态里（care.dress）。 ---- */
+const DRESS_DIR = join(dirname(fileURLToPath(import.meta.url)), 'pet-window', 'dress')
+const DRESS_ITEM_ID = /^[a-z0-9][a-z0-9-]{0,31}$/
+const DRESS_ITEM_FILE = /^[a-z0-9][a-z0-9-]{0,63}\.(svg|png|webp)$/
+const DRESS_MAX_ITEMS = 16
+
+function dressCommunityRoot() {
+  const home = process.env.DSH_HOME ?? join(homedir(), '.dsh')
+  return join(home, 'workbuddy-theme', 'dress')
+}
+
+/* 逐项校验：坏项丢弃而不是整包拒收。返回可直接给客户端的条目（含素材 URL）。 */
+function dressNormalizeItems(rawItems, fileExists, makeUrl, idPrefix) {
+  const out = []
+  if (!Array.isArray(rawItems)) return out
+  for (const raw of rawItems) {
+    if (raw === null || typeof raw !== 'object') continue
+    const id = typeof raw.id === 'string' ? raw.id : ''
+    const file = typeof raw.file === 'string' ? raw.file : ''
+    if (!DRESS_ITEM_ID.test(id) || !DRESS_ITEM_FILE.test(file)) continue
+    const x = Number(raw.x)
+    const y = Number(raw.y)
+    const w = Number(raw.w)
+    if (!Number.isFinite(x) || x < 0 || x > 100 || !Number.isFinite(y) || y < -20 || y > 100 || !Number.isFinite(w) || w < 5 || w > 150) continue
+    if (!fileExists(file)) continue
+    out.push({
+      id: idPrefix + id,
+      name: typeof raw.name === 'string' && raw.name !== '' ? raw.name.slice(0, 16) : id,
+      favor: Number.isSafeInteger(raw.favor) && raw.favor > 0 ? raw.favor : 0,
+      x, y, w,
+      url: makeUrl(file),
+    })
+    if (out.length >= 64) break
+  }
+  return out
+}
+
+async function loadDressCatalog() {
+  const items = []
+  try {
+    const raw = JSON.parse(await readFile(join(DRESS_DIR, 'index.json'), 'utf8'))
+    items.push(...dressNormalizeItems(
+      raw?.items,
+      () => true, // 内置素材随包分发，存在性由发版保证
+      (file) => `${DRESS_BASE}/asset/${file}`,
+      '',
+    ))
+  } catch { /* 内置清单缺失时只剩社区包 */ }
+  let packs = []
+  try {
+    packs = (await readdir(dressCommunityRoot(), { withFileTypes: true }))
+      .filter((entry) => entry.isDirectory() && CLEAN_ID.test(entry.name))
+      .map((entry) => entry.name)
+  } catch { /* 没有社区目录 */ }
+  for (const pack of packs) {
+    const dir = join(dressCommunityRoot(), pack)
+    try {
+      const raw = JSON.parse(await readFile(join(dir, 'dress.json'), 'utf8'))
+      items.push(...dressNormalizeItems(
+        raw?.items,
+        (file) => existsSync(join(dir, file)),
+        (file) => `${DRESS_BASE}/asset/ext/${encodeURIComponent(pack)}/${file}`,
+        `${pack}/`,
+      ))
+    } catch { /* 坏包跳过 */ }
+  }
+  return items
+}
+
+/* 穿戴：客户端提交一串配饰 id，服务端按当前好感裁决——未解锁与未知 id 一律丢弃，
+   返回实际保存的列表；方案按宠物 id 分档（多宠物档案各自绑定）。 */
+async function careDressSave(ctx, payload) {
+  const pet = typeof payload?.pet === 'string' ? payload.pet : ''
+  if (!CLEAN_ID.test(pet)) {
+    return { status: 400, body: { error: 'pet required' } }
+  }
+  const wanted = Array.isArray(payload?.items) ? payload.items.slice(0, DRESS_MAX_ITEMS) : []
+  const catalog = await loadDressCatalog()
+  const byId = new Map(catalog.map((item) => [item.id, item]))
+  const state = await loadCareStore(ctx)
+  const saved = []
+  const skipped = []
+  for (const raw of wanted) {
+    if (typeof raw !== 'string') continue
+    const item = byId.get(raw)
+    if (item === undefined) {
+      skipped.push({ id: raw, reason: 'unknown' })
+      continue
+    }
+    if (item.favor > state.favor) {
+      skipped.push({ id: raw, reason: 'locked', favor: item.favor })
+      continue
+    }
+    saved.push(raw)
+  }
+  if (!state.dress || typeof state.dress !== 'object' || Array.isArray(state.dress)) state.dress = {}
+  if (saved.length > 0) state.dress[pet] = saved
+  else delete state.dress[pet]
+  const ok = await saveCareStore(ctx, state)
+  return { status: ok ? 200 : 500, body: { ok, items: saved, skipped } }
+}
+
+const DRESS_ASSET_TYPES = { svg: 'image/svg+xml', png: 'image/png', webp: 'image/webp' }
+async function dressAssetResponse(res, dir, file) {
+  if (!DRESS_ITEM_FILE.test(file)) {
+    sendJson(res, 404, { error: 'asset not found' })
+    return
+  }
+  let bytes = null
+  try {
+    bytes = await readFile(join(dir, file))
+  } catch { /* 不存在走 404 */ }
+  if (bytes === null) {
+    sendJson(res, 404, { error: 'asset not found' })
+    return
+  }
+  const ext = file.slice(file.lastIndexOf('.') + 1)
+  res.writeHead(200, { 'content-type': DRESS_ASSET_TYPES[ext] ?? 'application/octet-stream', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' })
+  res.end(bytes)
 }
 
 /* 会话检索（宠物指令「找 xxx」）：扫最近改动的会话日志，标题/正文摘要包含关键词即命中。
@@ -2191,6 +2324,15 @@ export function apply(ctx) {
             sendJson(res, 200, await careSignin(ctx))
             return
           }
+          // 装扮穿戴：按当前好感裁决解锁，方案按宠物 id 分档保存。
+          if (req.method === 'POST' && path === `${CARE_BASE}/dress`) {
+            if (!guarded(req, res)) return
+            let payload
+            try { payload = await readJsonBody(req, 4096) } catch { payload = null }
+            const result = await careDressSave(ctx, payload)
+            sendJson(res, result.status, result.body)
+            return
+          }
           // 小游戏奖励：赢家好感（5 分钟冷却）+ 反应测试最好成绩。
           if (req.method === 'POST' && path === `${CARE_BASE}/game`) {
             if (!guarded(req, res)) return
@@ -2248,6 +2390,44 @@ export function apply(ctx) {
           sendJson(res, 404, { error: 'not found' })
         })().catch(() => {
           if (!res.headersSent) sendJson(res, 500, { error: 'petchat failed' })
+          else res.end()
+        })
+      },
+    })
+    // 装扮：配饰目录与素材文件。目录含解锁门槛（好感点数），穿戴裁决在 /care/dress。
+    add({
+      kind: 'prefix',
+      path: DRESS_BASE,
+      handler: (req, res) => {
+        void (async () => {
+          const url = new URL(req.url ?? '/', 'http://localhost')
+          const path = url.pathname
+          if (req.method === 'GET' && path === `${DRESS_BASE}/catalog`) {
+            if (!guarded(req, res)) return
+            sendJson(res, 200, { items: await loadDressCatalog() })
+            return
+          }
+          if (req.method === 'GET' && path.startsWith(`${DRESS_BASE}/asset/ext/`)) {
+            if (!guarded(req, res)) return
+            const rest = path.slice(`${DRESS_BASE}/asset/ext/`.length)
+            const slash = rest.indexOf('/')
+            const pack = slash === -1 ? '' : decodeURIComponent(rest.slice(0, slash))
+            const file = slash === -1 ? '' : rest.slice(slash + 1)
+            if (!CLEAN_ID.test(pack) || file === '') {
+              sendJson(res, 404, { error: 'asset not found' })
+              return
+            }
+            await dressAssetResponse(res, join(dressCommunityRoot(), pack), file)
+            return
+          }
+          if (req.method === 'GET' && path.startsWith(`${DRESS_BASE}/asset/`)) {
+            if (!guarded(req, res)) return
+            await dressAssetResponse(res, DRESS_DIR, path.slice(`${DRESS_BASE}/asset/`.length))
+            return
+          }
+          sendJson(res, 404, { error: 'not found' })
+        })().catch(() => {
+          if (!res.headersSent) sendJson(res, 500, { error: 'dress route failed' })
           else res.end()
         })
       },

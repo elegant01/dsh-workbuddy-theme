@@ -42,6 +42,9 @@
     background-size: calc(var(--pet) * 8) calc(var(--pet-h) * var(--rows));
     background-position: 0 0;
   }
+  /* ---- 装扮层：配饰按宠物框百分比定位（x 中心 / y 顶 / w 宽），缩放免费跟随 ---- */
+  #dress-layer { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+  #dress-layer img { position: absolute; transform: translateX(-50%); height: auto; }
   #sprite.pose-rest { background-position: 0 0; }
   #sprite.breathe { animation: frame-idle 1.16s steps(6, end) 1; }
   #sprite.pose-running { animation: frame-run .72s steps(6, end) infinite; }
@@ -238,6 +241,24 @@
   .msg-reaction.armed { background: #dc2626; color: #fff; cursor: wait; }
   .msg-reaction.go { background: #16a34a; color: #fff; }
 
+  /* ---- 装扮面板：复用聊天窗外壳（mode=dress），列表替换聊天区 ---- */
+  body.mode-dress #chat { display: flex; }
+  body.mode-dress #pet, body.mode-dress #bubble { display: none; }
+  body.mode-dress #chat-games, body.mode-dress #chat-input-row, body.mode-dress #chat-log { display: none; }
+  #dress-panel { display: none; flex: 1; overflow-y: auto; padding: 8px; flex-direction: column; gap: 6px; scrollbar-width: thin; }
+  body.mode-dress #dress-panel { display: flex; }
+  .dress-item {
+    display: flex; align-items: center; gap: 8px; padding: 6px 8px;
+    border: 1px solid var(--line); border-radius: 10px; background: #fff; cursor: pointer;
+  }
+  .dress-item:hover { border-color: rgba(15, 23, 42, .3); }
+  .dress-item.on { border-color: #e0517a; box-shadow: inset 0 0 0 1px #e0517a; }
+  .dress-item.locked { opacity: .45; cursor: default; }
+  .dress-item img { flex: none; width: 34px; height: 34px; object-fit: contain; }
+  .dress-name { flex: 1; min-width: 0; font-size: 11px; color: var(--text); }
+  .dress-state { flex: none; font-size: 10px; color: var(--muted); }
+  .dress-item.on .dress-state { color: #e0517a; }
+
 </style>
 </head>
 <body>
@@ -259,6 +280,7 @@
         <button type="button" class="game-btn" data-game="reaction">反应测试</button>
       </div>
       <div id="chat-log"></div>
+      <div id="dress-panel"></div>
       <div id="chat-input-row">
         <input id="chat-input" type="text" maxlength="500" placeholder="说点什么，或「找 + 关键词」搜会话">
         <button type="button" id="chat-send">发送</button>
@@ -266,13 +288,14 @@
     </div>
     <div id="pet" title="拖动移动；单击抚摸；双击会话卡；右键菜单">
       <div id="sprite" class="pose-rest"></div>
+      <div id="dress-layer"></div>
     </div>
   </div>
 <script>
 (() => {
   const params = new URLSearchParams(location.search)
   const rawMode = params.get('mode')
-  const mode = rawMode === 'bubble' ? 'bubble' : rawMode === 'chat' ? 'chat' : 'pet'
+  const mode = rawMode === 'bubble' ? 'bubble' : rawMode === 'chat' ? 'chat' : rawMode === 'dress' ? 'dress' : 'pet'
   document.body.classList.add('mode-' + mode)
 
   const API = {
@@ -295,6 +318,8 @@
     game: '/dsh-familiars/care/game',
     reminded: '/dsh-familiars/care/reminded',
     petchat: '/dsh-familiars/petchat',
+    dressCatalog: '/dsh-familiars/dress/catalog',
+    dress: '/dsh-familiars/care/dress',
   }
   const HEADERS = { 'x-dsh-workbuddy': 'dsh' }
   const bubble = document.getElementById('bubble')
@@ -609,6 +634,7 @@
       care = info && typeof info.state === 'object' && info.state !== null ? info.state : null
       careEnabled = care === null || !care.settings || care.settings.enabled !== false
       careApiDead = false
+      applyDress()
     } catch { /* 宿主未重启/接口未就绪：保持现状，下轮再试 */ }
   }
 
@@ -769,6 +795,43 @@
     } catch {
       careApiDead = true
       playAction('hop')
+    }
+  }
+
+  /* ---------------- 装扮（配饰层） ----------------
+     目录含解锁门槛；穿戴方案在宿主养成状态里按宠物 id 分档。
+     配饰按宠物框百分比定位，缩放/淡化/拖拽都随 #pet 容器免费生效。 */
+  const dressLayer = document.getElementById('dress-layer')
+  let dressCatalogMap = null
+  let dressAppliedSig = ''
+  async function loadDressCatalog() {
+    try {
+      const info = await getJson(API.dressCatalog)
+      dressCatalogMap = new Map((Array.isArray(info.items) ? info.items : []).map((item) => [item.id, item]))
+    } catch { dressCatalogMap = null }
+    dressAppliedSig = ''
+  }
+  function applyDress() {
+    if (dressLayer === null) return
+    const ids = dressCatalogMap !== null && care !== null && care.dress !== null && typeof care.dress === 'object' && Array.isArray(care.dress[petId])
+      ? care.dress[petId]
+      : []
+    // 签名没变不重建：心跳每 15 秒跑一次 loadPet，反复 innerHTML 会闪图。
+    const sig = petId + '|' + ids.join(',')
+    if (sig === dressAppliedSig) return
+    dressAppliedSig = sig
+    dressLayer.innerHTML = ''
+    if (dressCatalogMap === null) return
+    for (const id of ids) {
+      const item = dressCatalogMap.get(id)
+      if (item === undefined) continue
+      const img = document.createElement('img')
+      img.src = item.url
+      img.alt = ''
+      img.style.left = item.x + '%'
+      img.style.top = item.y + '%'
+      img.style.width = item.w + '%'
+      dressLayer.appendChild(img)
     }
   }
 
@@ -1140,6 +1203,86 @@
     chatInput.focus()
   }
 
+  /* ---------------- 装扮面板（mode=dress） ---------------- */
+
+  async function initDress() {
+    document.getElementById('chat-close').addEventListener('click', () => {
+      if (window.wbPet && window.wbPet.chatClose) window.wbPet.chatClose()
+    })
+    const panel = document.getElementById('dress-panel')
+    chatTitle.textContent = '装扮'
+    panel.innerHTML = '<div class="msg sys">正在读取装扮…</div>'
+    // 与 initChat 同一套宠物定位：面板装扮的是当前这只。
+    try {
+      const state = await getJson(API.pets)
+      const list = Array.isArray(state.pets) ? state.pets : []
+      if (petId === '') {
+        const winState = await getJson(API.winState)
+        if (winState && typeof winState.petId === 'string') petId = winState.petId
+      }
+      const info = list.find((p) => p.id === petId) || list[0]
+      if (info) petId = info.id
+    } catch { /* 拿不到就用页面自带 petId */ }
+    let catalog = null
+    try {
+      const info = await getJson(API.dressCatalog)
+      catalog = Array.isArray(info.items) ? info.items : []
+    } catch { catalog = null }
+    if (catalog === null) {
+      panel.innerHTML = '<div class="msg sys">装扮接口未就绪：宿主需要重启后生效。</div>'
+      return
+    }
+    await loadCare()
+    if (care === null) {
+      panel.innerHTML = '<div class="msg sys">养成接口未就绪：宿主需要重启后生效。</div>'
+      return
+    }
+    const favor = Number(care.favor) || 0
+    chatTitle.textContent = '装扮（好感 ' + favor + '）'
+    const equipped = new Set(care.dress !== null && typeof care.dress === 'object' && Array.isArray(care.dress[petId]) ? care.dress[petId] : [])
+    panel.innerHTML = ''
+    if (catalog.length === 0) {
+      panel.innerHTML = '<div class="msg sys">还没有可用的配饰。</div>'
+      return
+    }
+    for (const item of catalog) {
+      const locked = item.favor > favor
+      const row = document.createElement('div')
+      row.className = 'dress-item' + (locked ? ' locked' : equipped.has(item.id) ? ' on' : '')
+      const img = document.createElement('img')
+      img.src = item.url
+      img.alt = ''
+      const name = document.createElement('span')
+      name.className = 'dress-name'
+      name.textContent = item.name
+      const state = document.createElement('span')
+      state.className = 'dress-state'
+      state.textContent = locked ? '好感 ' + item.favor + ' 解锁' : equipped.has(item.id) ? '已穿戴' : ''
+      row.append(img, name, state)
+      if (!locked) {
+        row.addEventListener('click', () => {
+          if (equipped.has(item.id)) equipped.delete(item.id)
+          else equipped.add(item.id)
+          const on = equipped.has(item.id)
+          row.classList.toggle('on', on)
+          state.textContent = on ? '已穿戴' : ''
+          postJson(API.dress, { pet: petId, items: [...equipped] }).then((result) => {
+            if (result && result.ok === true && care !== null) {
+              if (care.dress === null || typeof care.dress !== 'object') care.dress = {}
+              care.dress[petId] = Array.isArray(result.items) ? result.items : []
+            }
+            if (window.wbPet && window.wbPet.dressChanged) window.wbPet.dressChanged()
+          }).catch(() => { /* 保存失败下轮打开面板以服务端为准 */ })
+        })
+      }
+      panel.appendChild(row)
+    }
+    const hint = document.createElement('div')
+    hint.className = 'msg sys'
+    hint.textContent = '方案按宠物各自保存；社区配饰包格式见插件 docs/DRESS-PACK.md'
+    panel.appendChild(hint)
+  }
+
   function escapeHtml(text) {
     return String(text).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]))
   }
@@ -1444,6 +1587,7 @@
         else if (action === 'feed') feedPet()
         else if (action === 'signin') void signinPet()
         else if (action === 'pomodoro') togglePomodoro()
+        else if (action === 'dress-changed') void loadCare()
         else if (action === 'detail') void showCareDetail()
         else if (action === 'next-skin') void nextSkin()
       })
@@ -1568,11 +1712,14 @@
     setInterval(() => loadActivity(false), 5000)
   } else if (mode === 'chat') {
     void initChat()
+  } else if (mode === 'dress') {
+    void initDress()
   } else {
     bindPet()
     startBreatheLoop()
     applyScale(window.wbPet?.initialScale || 1, false)
     loadPet()
+    loadDressCatalog().then(() => applyDress())
     loadActivity(false)
     loadCare().then(() => maybeDailyBrief())
     syncScale()

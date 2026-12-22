@@ -2,6 +2,17 @@
 
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## 0.10.0 — 2026-12-22
+
+### 新增
+
+- **装扮系统**（右键菜单「装扮」）：
+  - 6 件内置配饰（派对帽 / 墨镜 / 蝴蝶结 / 围巾 / 星星徽章 / 小王冠），按好感点数逐步解锁（0–150），面板里锁定的配饰标注「好感 N 解锁」；
+  - 穿戴方案按宠物各自保存（多宠物档案独立绑定），配饰按宠物框百分比定位，缩放、淡化、拖拽自动跟随；
+  - 服务端裁决解锁：好感不够的配饰即使伪造请求也穿不上（`POST /dsh-familiars/care/dress`）；
+  - **社区配饰包**：`~/.dsh/workbuddy-theme/dress/<包名>/` 放 `dress.json` + 透明底 SVG/PNG/WebP 即被自动发现（格式规范见 [docs/DRESS-PACK.md](docs/DRESS-PACK.md)），无需重启 DSH；
+  - 新增宿主路由 `GET /dsh-familiars/dress/catalog`、`GET /dress/asset/...`。
+
 ## 0.9.0 — 2026-12-22
 
 ### 新增

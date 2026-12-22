@@ -29,6 +29,8 @@ contextBridge.exposeInMainWorld('wbPet', {
   chatClose: () => ipcRenderer.send('wb-pet:chat-close'),
   // 番茄钟运行状态：主进程据此把菜单项换成「取消番茄钟」。
   pomodoroState: (running) => ipcRenderer.send('wb-pet:pomodoro-state', running),
+  // 装扮面板保存后通知宠物窗刷新配饰层。
+  dressChanged: () => ipcRenderer.send('wb-pet:dress-changed'),
   // 气泡页加载完成后报到：主进程据此补发「创建前就到了」的 toast 命令。
   ready: () => ipcRenderer.send('wb-pet:ready'),
   onCommand: (callback) => {

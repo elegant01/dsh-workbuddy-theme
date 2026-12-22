@@ -165,10 +165,11 @@ function createPet() {
 const CHAT_WIDTH = 264
 const CHAT_HEIGHT = 380
 
-function chatUrl() {
+let chatWinMode = 'chat'
+function chatUrl(mode) {
   try {
     const url = new URL(WIDGET_URL)
-    url.searchParams.set('mode', 'chat')
+    url.searchParams.set('mode', mode === 'dress' ? 'dress' : 'chat')
     return url.href
   } catch { return WIDGET_URL }
 }
@@ -193,9 +194,11 @@ function positionChat() {
   chatWin.setBounds(bounds)
 }
 
-function showChat() {
+function showChat(mode) {
   if (!petWin || petWin.isDestroyed()) return
+  const want = mode === 'dress' ? 'dress' : 'chat'
   if (!chatWin || chatWin.isDestroyed()) {
+    chatWinMode = want
     chatWin = new BrowserWindow({
       width: CHAT_WIDTH,
       height: CHAT_HEIGHT,
@@ -203,7 +206,7 @@ function showChat() {
       ...windowPrefs(),
     })
     chatWin.setAlwaysOnTop(true, 'screen-saver')
-    chatWin.loadURL(chatUrl())
+    chatWin.loadURL(chatUrl(want))
     chatWin.once('ready-to-show', () => {
       if (!chatWin || chatWin.isDestroyed()) return
       positionChat()
@@ -211,6 +214,11 @@ function showChat() {
     })
     chatWin.on('closed', () => { chatWin = null })
     return
+  }
+  // 同一个外壳复用：模式不同就整页换载（聊天 ↔ 装扮）。
+  if (chatWinMode !== want) {
+    chatWinMode = want
+    chatWin.loadURL(chatUrl(want))
   }
   positionChat()
   if (!chatWin.isVisible()) chatWin.showInactive()
@@ -452,7 +460,8 @@ ipcMain.on('wb-pet:menu', (event, payload) => {
     { label: '每日签到', click: () => sendPet('signin') },
     { label: '喂食', click: () => sendPet('feed') },
     { label: pomodoroRunning ? '取消番茄钟' : '番茄专注（25 分钟）', click: () => sendPet('pomodoro') },
-    { label: '和宠物聊聊 / 玩游戏', click: () => showChat() },
+    { label: '和宠物聊聊 / 玩游戏', click: () => showChat('chat') },
+    { label: '装扮', click: () => showChat('dress') },
     { label: '宠物详情', click: () => sendPet('detail') },
     { label: '换下一只宠物', click: () => sendPet('next-skin') },
     { type: 'separator' },
@@ -481,6 +490,8 @@ ipcMain.on('wb-pet:drag-by', (event, dx, dy) => {
   positionChat()
 })
 ipcMain.on('wb-pet:chat-close', () => { hideChat() })
+// 装扮面板换完装：宠物页重新拉养成状态并刷新配饰层。
+ipcMain.on('wb-pet:dress-changed', () => { if (petWin && !petWin.isDestroyed()) petWin.webContents.send('wb-pet:cmd', 'dress-changed') })
 ipcMain.on('wb-pet:drag-end', () => { dragOrigin = null })
 ipcMain.on('wb-pet:pomodoro-state', (event, running) => { pomodoroRunning = running === true })
 ipcMain.on('wb-pet:quit', () => { closeAll() })
