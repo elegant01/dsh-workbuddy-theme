@@ -2407,8 +2407,8 @@ export function apply(ctx) {
             sendJson(res, 200, { items: await loadDressCatalog() })
             return
           }
+          // 素材与宠物精灵图同级：<img>/CSS 背景发不出自定义头，按公开素材放行。
           if (req.method === 'GET' && path.startsWith(`${DRESS_BASE}/asset/ext/`)) {
-            if (!guarded(req, res)) return
             const rest = path.slice(`${DRESS_BASE}/asset/ext/`.length)
             const slash = rest.indexOf('/')
             const pack = slash === -1 ? '' : decodeURIComponent(rest.slice(0, slash))
@@ -2421,7 +2421,6 @@ export function apply(ctx) {
             return
           }
           if (req.method === 'GET' && path.startsWith(`${DRESS_BASE}/asset/`)) {
-            if (!guarded(req, res)) return
             await dressAssetResponse(res, DRESS_DIR, path.slice(`${DRESS_BASE}/asset/`.length))
             return
           }
