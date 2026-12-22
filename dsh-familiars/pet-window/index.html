@@ -813,22 +813,30 @@
     } catch { dressCatalogMap = null }
     dressAppliedSig = ''
   }
-  /* 贴脸配饰：宽 = 脸宽 × dw，视觉中线（vcy）压眼线（eyeY），dx/dy 微调。
-     svgH 按宠物框高宽比换算（% 高度 = % 宽度 ÷ 素材宽高比 ÷ 框高宽比）。 */
-  function dressFaceAnchor(item) {
+  /* 身体锚点：face 视觉中线（vcy）压眼线；head 素材底边落头顶（+dy 嵌入）；
+     neck 素材顶边落颈线。宽缺省用绝对 w，给 dw 则 = 脸宽 × dw。
+     svgH 按宠物框高宽比换算（% 高度 = % 宽度 ÷ 素材宽高比 ÷ 框高宽比）。
+     宠物没标 top/neck 时按 eyeY 估算（头顶 −25 / 颈线 +8）。 */
+  function dressBodyAnchor(item) {
     const face = petFaceMap.get(petId)
     if (face === undefined) return null
     const ratio = v3Info !== null ? v3Info.frame.h / v3Info.frame.w : 130 / 120
     const aspect = Number.isFinite(item.aspect) ? item.aspect : 1
-    const dw = Number.isFinite(item.dw) ? item.dw : 1.7
-    const vcy = Number.isFinite(item.vcy) ? item.vcy : 0.5
-    const w = Math.max(5, Math.min(150, face.w * dw))
+    const w = Number.isFinite(item.dw)
+      ? Math.max(5, Math.min(150, face.w * item.dw))
+      : item.w
     const svgH = w / (aspect * ratio)
-    return {
-      x: face.cx + (Number.isFinite(item.dx) ? item.dx : 0),
-      y: face.eyeY + (Number.isFinite(item.dy) ? item.dy : 0) - vcy * svgH,
-      w,
+    const dx = Number.isFinite(item.dx) ? item.dx : 0
+    const dy = Number.isFinite(item.dy) ? item.dy : 0
+    const top = Number.isFinite(face.top) ? face.top : face.eyeY - 25
+    const neck = Number.isFinite(face.neck) ? face.neck : face.eyeY + 8
+    if (item.anchor === 'face') {
+      const vcy = Number.isFinite(item.vcy) ? item.vcy : 0.5
+      return { x: face.cx + dx, y: face.eyeY + dy - vcy * svgH, w }
     }
+    if (item.anchor === 'head') return { x: face.cx + dx, y: top + dy - svgH, w }
+    if (item.anchor === 'neck') return { x: face.cx + dx, y: neck + dy, w }
+    return null
   }
   function applyDress() {
     if (dressLayer === null) return
@@ -844,9 +852,9 @@
     for (const id of ids) {
       const item = dressCatalogMap.get(id)
       if (item === undefined) continue
-      // 贴脸锚点优先（宠物有 face 元数据时）；其次按宠物覆盖；最后通用绝对锚点。
+      // 身体锚点优先（宠物有 face 元数据时）；其次按宠物覆盖；最后通用绝对锚点。
       let anchor = null
-      if (item.anchor === 'face') anchor = dressFaceAnchor(item)
+      if (item.anchor === 'face' || item.anchor === 'head' || item.anchor === 'neck') anchor = dressBodyAnchor(item)
       if (anchor === null) {
         anchor = item.pets !== null && typeof item.pets === 'object' && item.pets[petId] !== undefined
           ? item.pets[petId]

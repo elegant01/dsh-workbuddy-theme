@@ -347,7 +347,7 @@ async function readManifest(dir, id) {
       }
       if (meta.actions.idle === undefined) return null
     }
-    // 脸元数据（贴脸配饰落位用）：宠物清单可选声明 {cx, eyeY, w}，占帧宽高的 %。
+    // 脸/头颈元数据（配饰落位用）：宠物清单可选声明 {cx, eyeY, w, top, neck}，占帧宽高的 %。
     if (json.face !== null && typeof json.face === 'object' && !Array.isArray(json.face)) {
       const cx = Number(json.face.cx)
       const eyeY = Number(json.face.eyeY)
@@ -355,6 +355,10 @@ async function readManifest(dir, id) {
       if (Number.isFinite(cx) && cx >= 0 && cx <= 100 && Number.isFinite(eyeY) && eyeY >= 0 && eyeY <= 100
         && Number.isFinite(fw) && fw >= 5 && fw <= 80) {
         meta.face = { cx, eyeY, w: fw }
+        const top = Number(json.face.top)
+        const neck = Number(json.face.neck)
+        if (Number.isFinite(top) && top >= 0 && top <= 100) meta.face.top = top
+        if (Number.isFinite(neck) && neck >= 0 && neck <= 100) meta.face.neck = neck
       }
     }
     return meta
@@ -533,11 +537,12 @@ const BUILTIN_PET_SOURCES = [
    数值按人工点档的墨镜对照图反推（渲染公式回代，结果与点档一致）；
    下载的 pet.json 里没有 face 时用这份兜底，社区宠物在自己的清单里声明。 */
 const BUILTIN_PET_FACE = {
-  'dsh-maid': { cx: 48, eyeY: 41, w: 20 },
-  'gpt-girl': { cx: 47, eyeY: 44, w: 24 },
-  'claude-girl': { cx: 54, eyeY: 45, w: 31 },
-  'gemini-girl': { cx: 50, eyeY: 41, w: 18 },
-  'qwen-girl': { cx: 49, eyeY: 42, w: 18 },
+  // top = 头顶（帧透明区下缘，实测）；neck = 颈线（按 eyeY + 8 估，围巾/徽章落位经回代校准）。
+  'dsh-maid': { cx: 48, eyeY: 41, w: 20, top: 18, neck: 49 },
+  'gpt-girl': { cx: 47, eyeY: 44, w: 24, top: 8, neck: 52 },
+  'claude-girl': { cx: 54, eyeY: 45, w: 31, top: 12, neck: 53 },
+  'gemini-girl': { cx: 50, eyeY: 41, w: 18, top: 6, neck: 49 },
+  'qwen-girl': { cx: 49, eyeY: 42, w: 18, top: 10, neck: 50 },
 }
 const BUILTIN_FETCH_TIMEOUT_MS = 60_000
 const builtinPetDownloads = new Map()
@@ -1571,11 +1576,12 @@ function dressNormalizeItems(rawItems, fileExists, makeUrl, idPrefix) {
       }
       if (Object.keys(pets).length > 0) item.pets = pets
     }
-    /* 贴脸锚点：anchor:'face' 时不按绝对坐标，渲染端用宠物 face 元数据落位。
-       dw 宽倍率（对脸宽）、vcy 素材视觉中线（0–1，眼镜约 0.525）、aspect 宽高比、
-       dx/dy 微调（占帧 %）。缺 face 的宠物退回绝对 x/y/w。 */
-    if (raw.anchor === 'face') {
-      item.anchor = 'face'
+    /* 身体锚点：anchor = face（眼线）/ head（头顶）/ neck（颈线）时不按绝对坐标，
+       渲染端用宠物 face 元数据落位。dw 宽倍率（对脸宽，缺省走绝对 w）、
+       vcy 素材视觉中线（0–1，眼镜约 0.525）、aspect 宽高比、dx/dy 微调（占帧 %）。
+       缺 face 的宠物退回绝对 x/y/w。 */
+    if (raw.anchor === 'face' || raw.anchor === 'head' || raw.anchor === 'neck') {
+      item.anchor = raw.anchor
       if (Number.isFinite(Number(raw.dw)) && Number(raw.dw) > 0.3 && Number(raw.dw) <= 4) item.dw = Number(raw.dw)
       if (Number.isFinite(Number(raw.vcy)) && Number(raw.vcy) >= 0 && Number(raw.vcy) <= 1) item.vcy = Number(raw.vcy)
       if (Number.isFinite(Number(raw.aspect)) && Number(raw.aspect) > 0.2 && Number(raw.aspect) <= 6) item.aspect = Number(raw.aspect)

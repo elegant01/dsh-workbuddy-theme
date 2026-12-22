@@ -6,8 +6,12 @@
       "anchor": "face", "dw": 1.7, "vcy": 0.525, "aspect": 3
     },
     { "id": "bow", "name": "蝴蝶结", "favor": 30, "file": "bow.svg", "x": 70, "y": 5, "w": 32 },
-    { "id": "scarf", "name": "围巾", "favor": 60, "file": "scarf.svg", "x": 50, "y": 50, "w": 72 },
-    { "id": "star-badge", "name": "星星徽章", "favor": 100, "file": "star-badge.svg", "x": 30, "y": 40, "w": 24 },
+    { "id": "scarf", "name": "围巾", "favor": 60, "file": "scarf.svg", "x": 50, "y": 50, "w": 72,
+      "anchor": "neck", "dy": -1, "aspect": 2.61
+    },
+    { "id": "star-badge", "name": "星星徽章", "favor": 100, "file": "star-badge.svg", "x": 30, "y": 40, "w": 24,
+      "anchor": "neck", "dx": -20, "dy": -10, "aspect": 1
+    },
     { "id": "crown", "name": "小王冠", "favor": 150, "file": "crown.svg", "x": 50, "y": 2, "w": 44 }
   ]
 }
