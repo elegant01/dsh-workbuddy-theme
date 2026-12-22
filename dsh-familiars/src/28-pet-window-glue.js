@@ -96,7 +96,6 @@
     // 开窗失败/页面没出来时的原因：设置页常驻一条，应用内再弹一次 toast（不靠 hover）。
     const PET_WINDOW_PAGE_FAIL = '宠物窗进程已启动，但页面没有加载出来（宿主准入被拒或宠物图集加载失败）。重启 DSH 后再试。'
     const PET_WINDOW_NO_PETS = '宠物窗页面已加载，但没有可用的宠物图集。'
-    let petWindowProbeTimer = null
     let petWindowToastAt = 0
     function petWindowToast(text) {
       const now = Date.now()
@@ -133,13 +132,52 @@
       }
       if (petWindowErrorText !== '') setPetWindowError('')
     }
-    function schedulePetWindowProbe() {
-      if (petWindowProbeTimer !== null) clearTimeout(petWindowProbeTimer)
-      petWindowProbeTimer = setTimeout(() => {
-        petWindowProbeTimer = null
-        if (!petWindowEnabled()) return
-        petWindowState().then((state) => { if (petWindowEnabled()) judgePetWindowState(state, true) })
-      }, 9000)
+    /* 拉起重试环：apply 时的第一次 open 常撞上宿主启动/热重载竞态
+       （路由还没注册→404；令牌服务没就绪→页面被准入拦成透明僵尸窗），
+       只试一次就等于「开关开着但窗永远不出来」。5 秒一拍最多 8 拍：
+       进程没起→重拉；进程在但页面没 ready→杀僵尸重拉；页面 ready 才收工。 */
+    let petWindowBootTimer = null
+    let petWindowBootAttempts = 0
+    function clearPetWindowBoot() {
+      if (petWindowBootTimer !== null) { clearTimeout(petWindowBootTimer); petWindowBootTimer = null }
+      petWindowBootAttempts = 0
+    }
+    function schedulePetWindowBoot() {
+      clearPetWindowBoot()
+      petWindowBootAttempts = 8
+      const tick = async () => {
+        petWindowBootTimer = null
+        if (!petsEnabled() || !petWindowEnabled()) return
+        const state = await petWindowState()
+        const up = state !== null && state.open === true
+        const pageOk = up && (typeof state.ready !== 'boolean' || state.ready === true)
+        if (pageOk) {
+          petWindowSeenOpen = true
+          petWindowOpenedAt = Date.now()
+          petWindowOpenKnown = true
+          judgePetWindowState(state, false)
+          return
+        }
+        if (petWindowBootAttempts <= 0) {
+          judgePetWindowState(state, true)
+          return
+        }
+        petWindowBootAttempts -= 1
+        if (up) {
+          // 僵尸窗（进程活着、页面 401/没图集）：不杀重拉永远好不了。
+          await petWindowRequest('close')
+          petWindowOpenKnown = false
+        }
+        const pet = await currentPetId()
+        const result = await petWindowRequest('open', { pet })
+        if (result !== null && result.ok === true && result.open === true) {
+          petWindowSeenOpen = true
+          petWindowOpenedAt = Date.now()
+          petWindowOpenKnown = true
+        }
+        petWindowBootTimer = setTimeout(tick, 5000)
+      }
+      petWindowBootTimer = setTimeout(tick, 5000)
     }
     async function applyPetWindowState() {
       if (!petsEnabled()) {
@@ -179,9 +217,10 @@
           petWindowSeenOpen = true
           petWindowOpenedAt = Date.now()
           petWindowOpenKnown = true
-          schedulePetWindowProbe()
         }
       }
+      // 成败都挂重试环：竞态失败会自愈，一切正常时第一拍就确认收工。
+      schedulePetWindowBoot()
       notifyGate()
     }
     function writePetWindowEnabled(on) {
@@ -189,7 +228,7 @@
       try { localStorage.setItem(PET_WINDOW_SWITCH_KEY, on ? '1' : '0') } catch { /* 隐私模式写不了，忽略 */ }
       if (!on) {
         petWindowSeenOpen = false
-        if (petWindowProbeTimer !== null) { clearTimeout(petWindowProbeTimer); petWindowProbeTimer = null }
+        clearPetWindowBoot()
         setPetWindowError('')
       }
       notifyGate()
@@ -257,6 +296,8 @@
             if (!petWindowSeenOpen) return
             // 拉起后十几秒内退出多半是重启竞态（旧宠物进程还占着配置目录），别把开关误关。
             if (Date.now() - petWindowOpenedAt < 15_000) return
+            // 重试环正在杀僵尸重拉：中途的 open=false 是刻意的，不能当成「用户关了窗」。
+            if (petWindowBootTimer !== null) return
             petWindowSeenOpen = false
             try { localStorage.setItem(PET_WINDOW_SWITCH_KEY, '0') } catch { /* 忽略 */ }
             setPetWindowError('')
