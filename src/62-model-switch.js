@@ -6,9 +6,24 @@
      * 先于菜单打开）快照旧值，点菜单项取新值；两者不同才算一次有效切换。
      * 「对话中途」口径：可见的 [data-chat-flow] 里已有 [data-message-bubble]；
      * 空会话换模型不算中途，分隔线与 toast 都不出。
-     * 分隔线只插在 DOM（不写会话文件）：切走会话或宿主重排列表后不保留。 */
+     * 任务进行中（可见的思考状态行 data-chat-running 或流式内容 data-streaming）
+     * 切换模型也不出提示。
+     * 分隔线只插在 DOM（不写会话文件）：切走会话或宿主重排列表后不保留；
+     * 当前会话发出新消息（消息气泡数增加）时也移除。 */
     function installModelSwitchHooks() {
       let from = null
+
+      const dropOnNewMessage = () => {
+        for (const divider of document.querySelectorAll('.dsh-wb-model-switch')) {
+          const flow = divider.closest('[data-chat-flow]')
+          if (flow === null) continue
+          const baseline = Number(divider.dataset.bubbleCount)
+          if (!Number.isFinite(baseline)) continue
+          if (flow.querySelectorAll('[data-message-bubble]').length > baseline) divider.remove()
+        }
+      }
+      const observer = new MutationObserver(dropOnNewMessage)
+      observer.observe(document.body, { childList: true, subtree: true })
 
       const readModel = (root) => {
         const span = root.querySelector('[data-model-id][data-provider-id]')
@@ -44,11 +59,15 @@
       document.addEventListener('click', onClick, true)
       return () => {
         document.removeEventListener('click', onClick, true)
+        observer.disconnect()
       }
     }
 
     function applyModelSwitch(from, to) {
       if (!isEnabled() || !modelSwitchEnabled()) return
+      const running = Array.from(document.querySelectorAll('[data-chat-running], [data-streaming]'))
+        .some((el) => el.getClientRects().length > 0)
+      if (running) return
       const flows = Array.from(document.querySelectorAll('[data-chat-flow]'))
         .filter((el) => el.closest('[hidden], [inert]') === null)
       const flow = flows.find((el) => el.querySelector('[data-message-bubble]') !== null)
@@ -61,6 +80,7 @@
       divider.className = 'dsh-wb-model-switch'
       divider.setAttribute('role', 'separator')
       divider.textContent = '模型已从 ' + from.label + ' 更换为 ' + to.label
+      divider.dataset.bubbleCount = String(flow.querySelectorAll('[data-message-bubble]').length)
 
       // 找真正的滚动容器：data-conversation-scroll 可能是外层包装，
       // 往它写 scrollTop 会把整个面板顶上跑（「往上滚」的错觉来源）。

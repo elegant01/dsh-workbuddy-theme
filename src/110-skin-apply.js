@@ -185,6 +185,7 @@
       track(installThinkingHooks())
       track(installModelSwitchHooks())
       track(installAutomationCards())
+      track(installScheduleSessionPins())
       track(installMenuEntryHooks())
       track(installScrollShade())
 
