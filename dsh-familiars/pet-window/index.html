@@ -771,6 +771,56 @@
     }
   }
 
+  /* ---------------- 番茄钟与喝水提醒 ---------------- */
+
+  /* 番茄专注：25 分钟纯本机计时（不加好感、不烧 token）。
+     到点庆祝 + 气泡提醒；中途再点菜单项即取消。 */
+  const POMODORO_MS = 25 * 60 * 1000
+  let pomodoroTimer = null
+  let pomodoroEndAt = 0
+  function setPomodoroState(running) {
+    if (window.wbPet && window.wbPet.pomodoroState) window.wbPet.pomodoroState(running)
+  }
+  function togglePomodoro() {
+    lastInteractAt = Date.now()
+    if (pomodoroTimer !== null) {
+      clearTimeout(pomodoroTimer)
+      pomodoroTimer = null
+      pomodoroEndAt = 0
+      setPomodoroState(false)
+      if (window.wbPet && window.wbPet.toast) window.wbPet.toast('番茄钟已取消')
+      return
+    }
+    pomodoroEndAt = Date.now() + POMODORO_MS
+    pomodoroTimer = setTimeout(() => {
+      pomodoroTimer = null
+      pomodoroEndAt = 0
+      setPomodoroState(false)
+      if (v3Info !== null && v3ActionMeta('celebrate') !== null) v3Play('celebrate', true)
+      else playAction('hop')
+      floatHeart('专注完成')
+      if (window.wbPet && window.wbPet.toast) window.wbPet.toast('番茄钟到点！起来活动 5 分钟')
+    }, POMODORO_MS)
+    setPomodoroState(true)
+    playAction(v3ActionMeta('working') !== null ? 'working' : 'hop')
+    if (window.wbPet && window.wbPet.toast) window.wbPet.toast('专注 25 分钟开始，到点我叫你')
+  }
+
+  /* 喝水提醒：每 45 分钟一句「喝点水」，深夜（23–07）不打扰；
+     开关在宿主养成设置里（settings.drink，默认开），关掉就不提醒。 */
+  const DRINK_GAP_MS = 45 * 60 * 1000
+  let drinkToastAt = Date.now()
+  function maybeDrinkReminder() {
+    if (careApiDead || !careEnabled || care === null || !care.settings || care.settings.drink === false) return
+    const hour = new Date().getHours()
+    if (hour >= 23 || hour < 7) return
+    const now = Date.now()
+    if (now - drinkToastAt < DRINK_GAP_MS) return
+    drinkToastAt = now
+    if (v3Info !== null && !dragging && v3ActionMeta('mutter') !== null) v3Play('mutter', true, 60)
+    if (window.wbPet && window.wbPet.toast) window.wbPet.toast('喝点水，起来走走')
+  }
+
   /* 右键「换下一只宠物」：循环切换，写回宿主后客户端会记住这只。 */
   async function nextSkin() {
     lastInteractAt = Date.now()
@@ -1386,6 +1436,7 @@
         if (action === 'scaled') applyScale(value, false)
         else if (action === 'feed') feedPet()
         else if (action === 'signin') void signinPet()
+        else if (action === 'pomodoro') togglePomodoro()
         else if (action === 'detail') void showCareDetail()
         else if (action === 'next-skin') void nextSkin()
       })
@@ -1521,6 +1572,7 @@
     setInterval(syncScale, 300)
     setInterval(() => loadActivity(false), 5000)
     setInterval(() => loadCare(), 60_000)
+    setInterval(maybeDrinkReminder, 60_000)
     // 探活：宿主被强杀时 exit 钩子不执行，窗口会成孤儿。连续三轮连不上就自己退出。
     let heartbeatFails = 0
     setInterval(async () => {

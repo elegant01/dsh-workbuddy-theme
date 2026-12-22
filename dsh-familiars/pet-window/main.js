@@ -31,6 +31,8 @@ let bubbleHeight = 0
 let bubbleHideTimer = null
 // 用户点 × 关掉过的会话 id 列表：这些卡片不再出现，直到同一会话重新开跑。
 let bubbleDismissedIds = []
+// 番茄钟状态由宠物页维护，菜单只按它换文案并转发 toggle。
+let pomodoroRunning = false
 // 文字气泡（彩蛋/完成提醒）展示期间，活动同步不要把它收掉。
 let bubbleToastUntil = 0
 let petScale = 1
@@ -449,6 +451,7 @@ ipcMain.on('wb-pet:menu', (event, payload) => {
   const template = [
     { label: '每日签到', click: () => sendPet('signin') },
     { label: '喂食', click: () => sendPet('feed') },
+    { label: pomodoroRunning ? '取消番茄钟' : '番茄专注（25 分钟）', click: () => sendPet('pomodoro') },
     { label: '和宠物聊聊 / 玩游戏', click: () => showChat() },
     { label: '宠物详情', click: () => sendPet('detail') },
     { label: '换下一只宠物', click: () => sendPet('next-skin') },
@@ -479,6 +482,7 @@ ipcMain.on('wb-pet:drag-by', (event, dx, dy) => {
 })
 ipcMain.on('wb-pet:chat-close', () => { hideChat() })
 ipcMain.on('wb-pet:drag-end', () => { dragOrigin = null })
+ipcMain.on('wb-pet:pomodoro-state', (event, running) => { pomodoroRunning = running === true })
 ipcMain.on('wb-pet:quit', () => { closeAll() })
 ipcMain.on('wb-pet:reload', () => { if (petWin && !petWin.isDestroyed()) petWin.reload() })
 

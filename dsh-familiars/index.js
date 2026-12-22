@@ -1187,7 +1187,7 @@ function careDefaultState() {
     gameWins: 0,
     lastGameFavorAt: 0,
     reactionBest: 0,
-    settings: { enabled: true, chat: false },
+    settings: { enabled: true, chat: false, drink: true },
   }
 }
 
@@ -1215,6 +1215,7 @@ function careNormalize(raw) {
   if (raw.settings !== null && typeof raw.settings === 'object') {
     if (raw.settings.enabled === false) base.settings.enabled = false
     if (raw.settings.chat === true) base.settings.chat = true
+    if (raw.settings.drink === false) base.settings.drink = false
   }
   return base
 }
@@ -2147,6 +2148,7 @@ export function apply(ctx) {
             if (payload.settings !== null && typeof payload.settings === 'object') {
               if (typeof payload.settings.enabled === 'boolean') state.settings.enabled = payload.settings.enabled
               if (typeof payload.settings.chat === 'boolean') state.settings.chat = payload.settings.chat
+              if (typeof payload.settings.drink === 'boolean') state.settings.drink = payload.settings.drink
             }
             const ok = await saveCareStore(ctx, state)
             sendJson(res, ok ? 200 : 500, { ok, state })

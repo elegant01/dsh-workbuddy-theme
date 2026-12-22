@@ -27,6 +27,8 @@ contextBridge.exposeInMainWorld('wbPet', {
   infoCard: (payload) => ipcRenderer.send('wb-pet:info', payload),
   // 迷你聊天窗的 ×：只收聊天窗，不动气泡。
   chatClose: () => ipcRenderer.send('wb-pet:chat-close'),
+  // 番茄钟运行状态：主进程据此把菜单项换成「取消番茄钟」。
+  pomodoroState: (running) => ipcRenderer.send('wb-pet:pomodoro-state', running),
   // 气泡页加载完成后报到：主进程据此补发「创建前就到了」的 toast 命令。
   ready: () => ipcRenderer.send('wb-pet:ready'),
   onCommand: (callback) => {
