@@ -3,13 +3,7 @@
   "items": [
     { "id": "party-hat", "name": "派对帽", "favor": 0, "file": "party-hat.svg", "x": 50, "y": 0, "w": 55 },
     { "id": "sunglasses", "name": "墨镜", "favor": 10, "file": "sunglasses.svg", "x": 50, "y": 35, "w": 34,
-      "pets": {
-        "dsh-maid": { "x": 48, "y": 35, "w": 34 },
-        "gpt-girl": { "x": 47, "y": 35, "w": 40 },
-        "claude-girl": { "x": 54, "y": 35, "w": 52 },
-        "gemini-girl": { "x": 50, "y": 35, "w": 30 },
-        "qwen-girl": { "x": 49, "y": 35, "w": 30 }
-      }
+      "anchor": "face", "dw": 1.7, "vcy": 0.525, "aspect": 3
     },
     { "id": "bow", "name": "蝴蝶结", "favor": 30, "file": "bow.svg", "x": 70, "y": 5, "w": 32 },
     { "id": "scarf", "name": "围巾", "favor": 60, "file": "scarf.svg", "x": 50, "y": 50, "w": 72 },

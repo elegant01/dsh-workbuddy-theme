@@ -804,12 +804,31 @@
   const dressLayer = document.getElementById('dress-layer')
   let dressCatalogMap = null
   let dressAppliedSig = ''
+  // 宠物 face 元数据表：loadPet 时随宠物列表刷新，贴脸配饰按它落位。
+  let petFaceMap = new Map()
   async function loadDressCatalog() {
     try {
       const info = await getJson(API.dressCatalog)
       dressCatalogMap = new Map((Array.isArray(info.items) ? info.items : []).map((item) => [item.id, item]))
     } catch { dressCatalogMap = null }
     dressAppliedSig = ''
+  }
+  /* 贴脸配饰：宽 = 脸宽 × dw，视觉中线（vcy）压眼线（eyeY），dx/dy 微调。
+     svgH 按宠物框高宽比换算（% 高度 = % 宽度 ÷ 素材宽高比 ÷ 框高宽比）。 */
+  function dressFaceAnchor(item) {
+    const face = petFaceMap.get(petId)
+    if (face === undefined) return null
+    const ratio = v3Info !== null ? v3Info.frame.h / v3Info.frame.w : 130 / 120
+    const aspect = Number.isFinite(item.aspect) ? item.aspect : 1
+    const dw = Number.isFinite(item.dw) ? item.dw : 1.7
+    const vcy = Number.isFinite(item.vcy) ? item.vcy : 0.5
+    const w = Math.max(5, Math.min(150, face.w * dw))
+    const svgH = w / (aspect * ratio)
+    return {
+      x: face.cx + (Number.isFinite(item.dx) ? item.dx : 0),
+      y: face.eyeY + (Number.isFinite(item.dy) ? item.dy : 0) - vcy * svgH,
+      w,
+    }
   }
   function applyDress() {
     if (dressLayer === null) return
@@ -825,10 +844,14 @@
     for (const id of ids) {
       const item = dressCatalogMap.get(id)
       if (item === undefined) continue
-      // 按宠物覆盖锚点优先（不同宠物脸型不同），没有就用通用锚点。
-      const anchor = item.pets !== null && typeof item.pets === 'object' && item.pets[petId] !== undefined
-        ? item.pets[petId]
-        : item
+      // 贴脸锚点优先（宠物有 face 元数据时）；其次按宠物覆盖；最后通用绝对锚点。
+      let anchor = null
+      if (item.anchor === 'face') anchor = dressFaceAnchor(item)
+      if (anchor === null) {
+        anchor = item.pets !== null && typeof item.pets === 'object' && item.pets[petId] !== undefined
+          ? item.pets[petId]
+          : item
+      }
       const img = document.createElement('img')
       img.src = item.url
       img.alt = ''
@@ -1612,6 +1635,7 @@
     try {
       const state = await getJson(API.pets)
       const list = Array.isArray(state.pets) ? state.pets : []
+      petFaceMap = new Map(list.filter((p) => p !== null && typeof p === 'object' && p.face !== undefined).map((p) => [p.id, p.face]))
       if (!petId) {
         try {
           const winState = await getJson(API.winState)

@@ -347,6 +347,16 @@ async function readManifest(dir, id) {
       }
       if (meta.actions.idle === undefined) return null
     }
+    // 脸元数据（贴脸配饰落位用）：宠物清单可选声明 {cx, eyeY, w}，占帧宽高的 %。
+    if (json.face !== null && typeof json.face === 'object' && !Array.isArray(json.face)) {
+      const cx = Number(json.face.cx)
+      const eyeY = Number(json.face.eyeY)
+      const fw = Number(json.face.w)
+      if (Number.isFinite(cx) && cx >= 0 && cx <= 100 && Number.isFinite(eyeY) && eyeY >= 0 && eyeY <= 100
+        && Number.isFinite(fw) && fw >= 5 && fw <= 80) {
+        meta.face = { cx, eyeY, w: fw }
+      }
+    }
     return meta
   } catch {
     return null
@@ -464,6 +474,8 @@ async function listPets() {
   for (const [id, dir] of await petDirs()) {
     const meta = await readManifest(dir, id)
     if (meta === null) continue
+    // 清单没声明 face 的内置宠物用插件内置表兜底（下载的清单不含这个字段）。
+    if (meta.face === undefined && BUILTIN_PET_FACE[meta.id] !== undefined) meta.face = BUILTIN_PET_FACE[meta.id]
     if (meta.version >= 3) {
       // 动作包没有整张图集：idle 文件在即认为可用，url 是动作文件的目录级前缀。
       try {
@@ -517,6 +529,16 @@ const BUILTIN_PETS = [
 const BUILTIN_PET_SOURCES = [
   (file) => `https://api.gitcode.com/api/v5/repos/elegant001/dsh-workbuddy-theme-assets/raw/pets/${file}?ref=main`,
 ]
+/* 内置宠物的脸元数据（cx/eyeY/w，占帧宽高的 %）：贴脸类配饰按它自动落位。
+   数值按人工点档的墨镜对照图反推（渲染公式回代，结果与点档一致）；
+   下载的 pet.json 里没有 face 时用这份兜底，社区宠物在自己的清单里声明。 */
+const BUILTIN_PET_FACE = {
+  'dsh-maid': { cx: 48, eyeY: 41, w: 20 },
+  'gpt-girl': { cx: 47, eyeY: 44, w: 24 },
+  'claude-girl': { cx: 54, eyeY: 45, w: 31 },
+  'gemini-girl': { cx: 50, eyeY: 41, w: 18 },
+  'qwen-girl': { cx: 49, eyeY: 42, w: 18 },
+}
 const BUILTIN_FETCH_TIMEOUT_MS = 60_000
 const builtinPetDownloads = new Map()
 
@@ -1548,6 +1570,17 @@ function dressNormalizeItems(rawItems, fileExists, makeUrl, idPrefix) {
         pets[petId] = { x: px, y: py, w: pw }
       }
       if (Object.keys(pets).length > 0) item.pets = pets
+    }
+    /* 贴脸锚点：anchor:'face' 时不按绝对坐标，渲染端用宠物 face 元数据落位。
+       dw 宽倍率（对脸宽）、vcy 素材视觉中线（0–1，眼镜约 0.525）、aspect 宽高比、
+       dx/dy 微调（占帧 %）。缺 face 的宠物退回绝对 x/y/w。 */
+    if (raw.anchor === 'face') {
+      item.anchor = 'face'
+      if (Number.isFinite(Number(raw.dw)) && Number(raw.dw) > 0.3 && Number(raw.dw) <= 4) item.dw = Number(raw.dw)
+      if (Number.isFinite(Number(raw.vcy)) && Number(raw.vcy) >= 0 && Number(raw.vcy) <= 1) item.vcy = Number(raw.vcy)
+      if (Number.isFinite(Number(raw.aspect)) && Number(raw.aspect) > 0.2 && Number(raw.aspect) <= 6) item.aspect = Number(raw.aspect)
+      if (Number.isFinite(Number(raw.dx)) && Math.abs(Number(raw.dx)) <= 50) item.dx = Number(raw.dx)
+      if (Number.isFinite(Number(raw.dy)) && Math.abs(Number(raw.dy)) <= 50) item.dy = Number(raw.dy)
     }
     out.push(item)
     if (out.length >= 64) break

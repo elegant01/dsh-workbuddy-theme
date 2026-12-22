@@ -44,3 +44,19 @@ Required manifest shape:
 ```
 
 The app derives the 11-row layout and look-direction behavior from `spriteVersionNumber: 2`. Omitting it defaults the pet to v1 and causes the 2288-pixel-tall spritesheet to be rejected.
+
+## Optional face metadata (dress-up anchoring)
+
+dsh-familiars 的贴脸配饰（墨镜、口罩等 `anchor: "face"` 的装扮）按宠物声明的脸位置自动落位。在 `pet.json` 里加一次即可（占帧宽高的 %）：
+
+```json
+{
+  "face": { "cx": 48, "eyeY": 41, "w": 20 }
+}
+```
+
+- `cx`：脸中心的水平位置；
+- `eyeY`：眼线的垂直位置；
+- `w`：脸宽（不含头发）。
+
+不声明的宠物戴贴脸配饰时退回配饰自带的通用锚点；头顶/颈部的配饰（帽子、围巾）不受影响。内置五只动作包宠物的脸数据已由插件自带，无需在清单里写。
