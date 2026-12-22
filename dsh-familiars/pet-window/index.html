@@ -825,12 +825,16 @@
     for (const id of ids) {
       const item = dressCatalogMap.get(id)
       if (item === undefined) continue
+      // 按宠物覆盖锚点优先（不同宠物脸型不同），没有就用通用锚点。
+      const anchor = item.pets !== null && typeof item.pets === 'object' && item.pets[petId] !== undefined
+        ? item.pets[petId]
+        : item
       const img = document.createElement('img')
       img.src = item.url
       img.alt = ''
-      img.style.left = item.x + '%'
-      img.style.top = item.y + '%'
-      img.style.width = item.w + '%'
+      img.style.left = anchor.x + '%'
+      img.style.top = anchor.y + '%'
+      img.style.width = anchor.w + '%'
       dressLayer.appendChild(img)
     }
   }

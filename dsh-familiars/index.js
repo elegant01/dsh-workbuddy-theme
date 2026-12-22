@@ -1529,13 +1529,27 @@ function dressNormalizeItems(rawItems, fileExists, makeUrl, idPrefix) {
     const w = Number(raw.w)
     if (!Number.isFinite(x) || x < 0 || x > 100 || !Number.isFinite(y) || y < -20 || y > 100 || !Number.isFinite(w) || w < 5 || w > 150) continue
     if (!fileExists(file)) continue
-    out.push({
+    const item = {
       id: idPrefix + id,
       name: typeof raw.name === 'string' && raw.name !== '' ? raw.name.slice(0, 16) : id,
       favor: Number.isSafeInteger(raw.favor) && raw.favor > 0 ? raw.favor : 0,
       x, y, w,
       url: makeUrl(file),
-    })
+    }
+    // 按宠物覆盖锚点：不同宠物头身比/脸型不同，单一锚点戴不正。
+    if (raw.pets !== null && typeof raw.pets === 'object' && !Array.isArray(raw.pets)) {
+      const pets = {}
+      for (const [petId, anchor] of Object.entries(raw.pets)) {
+        if (!CLEAN_ID.test(petId) || anchor === null || typeof anchor !== 'object') continue
+        const px = Number(anchor.x)
+        const py = Number(anchor.y)
+        const pw = Number(anchor.w)
+        if (!Number.isFinite(px) || px < 0 || px > 100 || !Number.isFinite(py) || py < -20 || py > 100 || !Number.isFinite(pw) || pw < 5 || pw > 150) continue
+        pets[petId] = { x: px, y: py, w: pw }
+      }
+      if (Object.keys(pets).length > 0) item.pets = pets
+    }
+    out.push(item)
     if (out.length >= 64) break
   }
   return out
