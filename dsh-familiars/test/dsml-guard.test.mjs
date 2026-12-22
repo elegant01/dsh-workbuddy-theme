@@ -240,6 +240,36 @@ test('无增量的干净块原样通过', async () => {
   assert.deepEqual(await run(input), input)
 })
 
+test('推理块的 block-end 晚于文本块到达：不改写、不复制文本', async () => {
+  const reasoningEnd = end(0, { type: 'reasoning', text: '先想一想' })
+  const chunks = await run([
+    start(0, 'reasoning'),
+    { type: 'reasoning-delta', index: 0, text: '先想一想' },
+    start(1, 'text'),
+    delta(1, '长歌行'),
+    reasoningEnd,
+    end(1, { type: 'text', text: '长歌行' }),
+    fin('stop'),
+  ])
+  assert.equal(emittedText(chunks), '长歌行')
+  assert.deepEqual(chunks.filter((c) => c.type === 'block-end'), [reasoningEnd, end(1, { type: 'text', text: '长歌行' })])
+  assert.equal(chunks.filter((c) => c.type === 'block-end' && c.block?.type === 'text').length, 1)
+})
+
+test('文本块未收到增量前，别的块 block-end 先到也不误判', async () => {
+  const reasoningEnd = end(0, { type: 'reasoning', text: '先想一想' })
+  const chunks = await run([
+    start(0, 'reasoning'),
+    start(1, 'text'),
+    reasoningEnd,
+    delta(1, '正文'),
+    end(1, { type: 'text', text: '正文' }),
+    fin('stop'),
+  ])
+  assert.equal(emittedText(chunks), '正文')
+  assert.deepEqual(chunks.filter((c) => c.type === 'block-end'), [reasoningEnd, end(1, { type: 'text', text: '正文' })])
+})
+
 test('全文只在 block-end 上的干净长文：不在 probe 阶段被误吞', async () => {
   const input = [start(0, 'text'), end(0, { type: 'text', text: '这是一段没有增量的完整回答。' }), fin('stop')]
   assert.deepEqual(await run(input), input)

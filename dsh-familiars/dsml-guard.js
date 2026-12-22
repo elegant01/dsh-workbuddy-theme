@@ -172,6 +172,8 @@ export async function* filterDsmlStream(source, onNote) {
       continue
     }
 
+    if (chunk.type === 'block-start' && chunk.blockType === 'tool-call') toolCall = true
+
     if (chunk.type === 'block-start' && chunk.blockType === 'text') {
       stage = 'probe'
       stash = [chunk]
@@ -183,6 +185,7 @@ export async function* filterDsmlStream(source, onNote) {
 
     if (stage === 'probe') {
       if (chunk.type === 'text-delta') {
+        if (chunk.index !== openIndex) { yield chunk; continue }
         stash.push(chunk)
         const verdict = judgeOpening(joinedDeltas(stash))
         if (verdict === 'wait') continue
@@ -201,6 +204,8 @@ export async function* filterDsmlStream(source, onNote) {
       }
 
       if (chunk.type === 'block-end') {
+        // 别的块（例如文本之前先开的推理块）收尾：原样放行，继续等本块。
+        if (chunk.index !== openIndex) { yield chunk; continue }
         // 没有增量、全文在 block-end 上的适配器，也要在这里检查
         if (endCarriesTag(chunk)) {
           dropped += 1
@@ -215,17 +220,22 @@ export async function* filterDsmlStream(source, onNote) {
         continue
       }
 
-      // 其它 chunk 不属于文本块：块原样放行，再走常规处理
+      // 其他带索引的外来块 chunk：原样放行，不打断当前文本块判定
+      if (chunk.index !== undefined && chunk.index !== openIndex) { yield chunk; continue }
+
+      // 无索引的控制 chunk（finish / usage 等）：块原样放行，再走常规处理
       for (const held of stash) yield held
       yield* resetBlock()
     }
 
     if (stage === 'pass') {
       if (chunk.type === 'text-delta') {
+        if (chunk.index !== openIndex) { yield chunk; continue }
         yield* feedText(chunk, chunk.text)
         continue
       }
       if (chunk.type === 'block-end') {
+        if (chunk.index !== openIndex) { yield chunk; continue }
         if (endCarriesTag(chunk)) {
           // 最终文本带着增量里没出现过的标签
           tail = ''
@@ -239,20 +249,24 @@ export async function* filterDsmlStream(source, onNote) {
         yield* resetBlock()
         continue
       }
+      if (chunk.index !== undefined && chunk.index !== openIndex) { yield chunk; continue }
       yield* drainTail({ type: 'text-delta', index: openIndex })
       yield* resetBlock()
     }
 
     if (stage === 'void') {
-      if (chunk.type === 'text-delta') continue
+      if (chunk.type === 'text-delta') {
+        if (chunk.index !== openIndex) yield chunk
+        continue
+      }
       if (chunk.type === 'block-end') {
+        if (chunk.index !== openIndex) { yield chunk; continue }
         yield* resetBlock()
         continue
       }
+      if (chunk.index !== undefined && chunk.index !== openIndex) { yield chunk; continue }
       yield* resetBlock()
     }
-
-    if (chunk.type === 'block-start' && chunk.blockType === 'tool-call') toolCall = true
 
     if (chunk.type === 'finish' && dropped > 0 && !toolCall && chunk.reason?.kind === 'stop') {
       note('本轮有 DSML 标签且无工具调用，改写为可重试错误交给宿主重发')
