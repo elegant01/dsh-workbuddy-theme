@@ -1173,9 +1173,15 @@ function careDefaultState() {
     // feedBaseline 首次运行时记下历史总轮数，饲料只算之后的增量；feedSpent 是喂掉的。
     feedBaseline: null,
     feedSpent: 0,
+    // 签到等渠道额外奖励的饲料（与轮次结算的加在一起减喂掉的）。
+    feedBonus: 0,
     fed: 0,
     lastFedAt: 0,
     lastTokenReminderDate: '',
+    // 每日签到：一天一次，连续天数断签归零重算。
+    signinDays: 0,
+    signinStreak: 0,
+    lastSigninDate: '',
     // 小游戏：赢家好感共用 5 分钟冷却（游戏不要钱，奖励必须防刷）；
     // 反应测试最好成绩（毫秒，越小越好，0=没玩过）。
     gameWins: 0,
@@ -1195,8 +1201,12 @@ function careNormalize(raw) {
   base.lastFondleAt = int(raw.lastFondleAt)
   base.lastCheerAt = int(raw.lastCheerAt)
   base.feedSpent = int(raw.feedSpent)
+  base.feedBonus = int(raw.feedBonus)
   base.fed = int(raw.fed)
   base.lastFedAt = int(raw.lastFedAt)
+  base.signinDays = int(raw.signinDays)
+  base.signinStreak = int(raw.signinStreak)
+  base.lastSigninDate = typeof raw.lastSigninDate === 'string' ? raw.lastSigninDate.slice(0, 10) : ''
   base.feedBaseline = Number.isSafeInteger(raw.feedBaseline) && raw.feedBaseline >= 0 ? raw.feedBaseline : null
   base.lastTokenReminderDate = typeof raw.lastTokenReminderDate === 'string' ? raw.lastTokenReminderDate.slice(0, 10) : ''
   base.gameWins = int(raw.gameWins)
@@ -1292,8 +1302,40 @@ async function careWithComputed(ctx) {
     state.feedBaseline = totalTurns
     await saveCareStore(ctx, state)
   }
-  const feed = Math.max(0, totalTurns - state.feedBaseline - state.feedSpent)
+  const feed = Math.max(0, totalTurns - state.feedBaseline - state.feedSpent + state.feedBonus)
   return { ...state, feed, energy: careEnergy(state, Date.now()) }
+}
+
+/* 每日签到：一天一次，+2 好感 +3 饲料；连续 7 天额外 +5 饲料。
+   奖励走 feedBonus 通道，与轮次结算合流，不碰基线/消耗口径。 */
+const SIGNIN_FAVOR = 2
+const SIGNIN_FEED = 3
+const SIGNIN_STREAK_FEED = 5
+async function careSignin(ctx) {
+  const state = await loadCareStore(ctx)
+  const today = dayKeyOf(Date.now())
+  if (state.lastSigninDate === today) {
+    const computed = await careWithComputed(ctx)
+    return { ok: true, already: true, favor: state.favor, feed: computed.feed, signinDays: state.signinDays, signinStreak: state.signinStreak }
+  }
+  const yesterday = dayKeyOf(Date.now() - 86_400_000)
+  state.signinStreak = state.lastSigninDate === yesterday ? state.signinStreak + 1 : 1
+  state.signinDays += 1
+  state.lastSigninDate = today
+  state.favor += SIGNIN_FAVOR
+  state.feedBonus += SIGNIN_FEED
+  let streakBonus = 0
+  if (state.signinStreak > 0 && state.signinStreak % 7 === 0) {
+    state.feedBonus += SIGNIN_STREAK_FEED
+    streakBonus = SIGNIN_STREAK_FEED
+  }
+  await saveCareStore(ctx, state)
+  const computed = await careWithComputed(ctx)
+  return {
+    ok: true, already: false, favor: state.favor, feed: computed.feed,
+    signinDays: state.signinDays, signinStreak: state.signinStreak,
+    gainedFavor: SIGNIN_FAVOR, gainedFeed: SIGNIN_FEED, streakBonus,
+  }
 }
 
 /* 喂食：余额 ≥1 才喂得动，喂完精力回满；没饲料如实报，宠物窗给提示。 */
@@ -2123,6 +2165,12 @@ export function apply(ctx) {
           if (req.method === 'POST' && path === `${CARE_BASE}/feed`) {
             if (!guarded(req, res)) return
             sendJson(res, 200, await careFeed(ctx))
+            return
+          }
+          // 每日签到：一天一次，+2 好感 +3 饲料，连续 7 天额外 +5。
+          if (req.method === 'POST' && path === `${CARE_BASE}/signin`) {
+            if (!guarded(req, res)) return
+            sendJson(res, 200, await careSignin(ctx))
             return
           }
           // 小游戏奖励：赢家好感（5 分钟冷却）+ 反应测试最好成绩。

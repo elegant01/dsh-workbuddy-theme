@@ -33,16 +33,36 @@
 const SEPARATORS = ['｜｜', '||', '｜', '|']
 
 /* 只可能来自泄漏控制语法的开头片段（开标签与闭标签两种）。 */
-const TAG_HEADS = SEPARATORS.flatMap((sep) => [`</${sep}DSML${sep}`, `<${sep}DSML${sep}`])
+const CONTROL_NAMES = [
+  'begin▁of▁sentence', 'end▁of▁sentence', 'separator',
+  'assistant', 'user', 'system', 'im_start', 'im_sep', 'im_end',
+  'meta_sep', 'meta_start', 'fim_prefix', 'fim_middle', 'fim_suffix',
+  'ghissue', 'ghreview', 'ghcontrol', 'ghci', 'python', 'jupyter',
+]
+const TOKEN_SEPARATORS = ['｜', '|']
+const CONTROL_HEADS = CONTROL_NAMES.flatMap((name) =>
+  TOKEN_SEPARATORS.map((sep) => `<${sep}${name}`),
+)
+
+/* 开始片段覆盖 DSML、think 带编号形式，以及已知的模型序列化控制 token。 */
+const TAG_HEADS = [
+  ...SEPARATORS.flatMap((sep) => [`</${sep}DSML${sep}`, `<${sep}DSML${sep}`]),
+  '</think:', '<think:',
+  ...CONTROL_HEADS,
+]
 
 const SEP_PATTERN = '(?:｜｜|\\|\\||｜|\\|)'
-const TAG_RE = new RegExp(`<\\/?${SEP_PATTERN}DSML${SEP_PATTERN}`)
+const TOKEN_SEP_PATTERN = '(?:｜|\\|)'
+const CONTROL_PATTERN = `(?:${CONTROL_NAMES.join('|')})`
+const TAG_RE = new RegExp(
+  `<\\/?(?:${SEP_PATTERN}DSML${SEP_PATTERN}|think:)|<${TOKEN_SEP_PATTERN}${CONTROL_PATTERN}(?=[｜|_>▁])`,
+)
 
 /* 流式外发时压住的尾部字符数：必须长于最长标签前缀，跨增量才拦得住。 */
 const TAIL_HOLD = 16
 
 const RETRY_MESSAGE =
-  '模型输出了 DSML 工具调用标签，但网关没有把它解析成工具调用（正文后带着裸标签，本轮无效）。'
+  '模型输出了未解析的内部控制标记，本轮无效。'
 
 /**
  * 判定一段文本块开头属于哪一类。
@@ -62,14 +82,14 @@ export function judgeOpening(text) {
 }
 
 /** 文本里任何位置带 DSML 标签。 */
-export function hasDsmlTag(text) {
+export function hasControlMarker(text) {
   return TAG_RE.test(text)
 }
 
 /** block-end 自带的整块文本里带标签（有的适配器不发增量，全文只在 block-end 上）。 */
 function endCarriesTag(chunk) {
   const block = chunk.block
-  return block !== null && typeof block === 'object' && block.type === 'text' && hasDsmlTag(block.text ?? '')
+  return block !== null && typeof block === 'object' && block.type === 'text' && hasControlMarker(block.text ?? '')
 }
 
 function joinedDeltas(chunks) {

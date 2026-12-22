@@ -290,6 +290,7 @@
     fondle: '/dsh-familiars/care/fondle',
     cheer: '/dsh-familiars/care/cheer',
     feed: '/dsh-familiars/care/feed',
+    signin: '/dsh-familiars/care/signin',
     game: '/dsh-familiars/care/game',
     reminded: '/dsh-familiars/care/reminded',
     petchat: '/dsh-familiars/petchat',
@@ -699,6 +700,9 @@
       if ((Number(care.gameWins) || 0) > 0 || (Number(care.reactionBest) || 0) > 0) {
         rows.push(['游戏', '赢 ' + (Number(care.gameWins) || 0) + ' 局' + ((Number(care.reactionBest) || 0) > 0 ? ' · 反应纪录 ' + care.reactionBest + 'ms' : '')])
       }
+      if ((Number(care.signinDays) || 0) > 0) {
+        rows.push(['签到', '共 ' + care.signinDays + ' 天 · 连续 ' + (Number(care.signinStreak) || 0) + ' 天'])
+      }
     } else {
       rows.push(['好感度', '宿主未就绪'])
     }
@@ -727,6 +731,40 @@
         return
       }
       if (window.wbPet && window.wbPet.toast) window.wbPet.toast('没饲料了，聊几轮就有')
+    } catch {
+      careApiDead = true
+      playAction('hop')
+    }
+  }
+
+  /* 右键「每日签到」：一天一次，+2 好感 +3 饲料（连续 7 天额外 +5）。
+     签过就如实说，不重复发奖；宿主未重启退回一次跳跃。 */
+  async function signinPet() {
+    lastInteractAt = Date.now()
+    if (careApiDead || !careEnabled) {
+      playAction('hop')
+      return
+    }
+    try {
+      const result = await postJson(API.signin)
+      if (!result || result.ok !== true) throw new Error('bad result')
+      if (typeof result.favor === 'number' && care !== null) {
+        care.favor = result.favor
+        care.signinDays = result.signinDays
+        care.signinStreak = result.signinStreak
+        if (Number.isFinite(result.feed)) care.feed = result.feed
+      }
+      if (result.already === true) {
+        if (window.wbPet && window.wbPet.toast) window.wbPet.toast('今天已经签过啦，明天再来')
+        return
+      }
+      if (v3Info !== null && v3ActionMeta('celebrate') !== null) v3Play('celebrate', true)
+      else playAction('hop')
+      floatHeart('签到 好感 +' + (result.gainedFavor || 2))
+      if (window.wbPet && window.wbPet.toast) {
+        const bonus = Number(result.streakBonus) > 0 ? '，连续 ' + result.signinStreak + ' 天加送 ' + result.streakBonus + ' 份' : ''
+        window.wbPet.toast('签到成功：饲料 +' + (result.gainedFeed || 3) + bonus)
+      }
     } catch {
       careApiDead = true
       playAction('hop')
@@ -839,6 +877,14 @@
       if (typeof result.favor === 'number' && care !== null) care.favor = result.favor
       if (Number.isSafeInteger(result.best) && result.best > 0 && care !== null) care.reactionBest = result.best
       if (result.gained === true) chatAppend('sys', result.newBest === true ? '新纪录！好感 +1' : '赢了！好感 +1')
+      if (Array.isArray(result.eggs)) {
+        for (const egg of result.eggs) {
+          if (egg && typeof egg.text === 'string') {
+            chatAppend('sys', '彩蛋「' + (egg.name || egg.id) + '」点亮：' + egg.text)
+            if (window.wbPet && window.wbPet.toast) window.wbPet.toast('彩蛋「' + (egg.name || egg.id) + '」点亮！')
+          }
+        }
+      }
     }).catch(() => { careApiDead = true })
   }
 
@@ -1339,6 +1385,7 @@
       window.wbPet.onCommand((action, value) => {
         if (action === 'scaled') applyScale(value, false)
         else if (action === 'feed') feedPet()
+        else if (action === 'signin') void signinPet()
         else if (action === 'detail') void showCareDetail()
         else if (action === 'next-skin') void nextSkin()
       })

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { judgeOpening, hasDsmlTag, filterDsmlStream } from '../dsml-guard.js'
+import { judgeOpening, hasControlMarker, filterDsmlStream } from '../dsml-guard.js'
 
 const BAR = '｜'
 const TAG_INVOKE = `</${BAR}${BAR}DSML${BAR}${BAR} invoke>`
@@ -38,8 +38,8 @@ const emittedText = (chunks) => chunks.filter((c) => c.type === 'text-delta').ma
 const leakedTag = (chunks) =>
   chunks.some(
     (c) =>
-      (c.type === 'text-delta' && hasDsmlTag(c.text)) ||
-      (c.type === 'block-end' && hasDsmlTag(c.block?.text ?? '')),
+      (c.type === 'text-delta' && hasControlMarker(c.text)) ||
+      (c.type === 'block-end' && hasControlMarker(c.block?.text ?? '')),
   )
 
 test('judgeOpening：正文立即放行', () => {
@@ -56,15 +56,51 @@ test('judgeOpening：标签前缀未完整时继续等', () => {
   assert.equal(judgeOpening(`</${BAR}${BAR}DSML${BAR}${BAR}`), 'tag')
 })
 
-test('judgeOpening：单竖线与 ASCII 分隔都认', () => {
+test('judgeOpening：DSML、think 与序列化控制 token 都认', () => {
   assert.equal(judgeOpening(`</${BAR}DSML${BAR} invoke>`), 'tag')
   assert.equal(judgeOpening('</||DSML|| invoke>'), 'tag')
+  assert.equal(judgeOpening('</think:6124c78e>'), 'tag')
+  assert.equal(judgeOpening('<think:6124c78e>'), 'tag')
+  assert.equal(judgeOpening('<｜assistant｜>'), 'tag')
+  assert.equal(judgeOpening('<|im_start|>'), 'tag')
 })
 
-test('hasDsmlTag：任意位置命中', () => {
-  assert.equal(hasDsmlTag(`说完了。${TAG_INVOKE}`), true)
-  assert.equal(hasDsmlTag(`a\n${TAG_CALLS}\nb`), true)
-  assert.equal(hasDsmlTag('a < b，x | y || z'), false)
+test('hasControlMarker：任意位置命中', () => {
+  assert.equal(hasControlMarker(`说完了。${TAG_INVOKE}`), true)
+  assert.equal(hasControlMarker(`a\n${TAG_CALLS}\nb`), true)
+  assert.equal(hasControlMarker('a < b，x | y || z'), false)
+})
+
+test('think 标记从正文中间开始时，长标记也不会漏出前缀', async () => {
+  const marker = `</think:${'a'.repeat(80)}>`
+  const chunks = await run(streamOfSlices(['先给结论。', marker.slice(0, 8), marker.slice(8)]))
+  assert.equal(leakedTag(chunks), false)
+  assert.equal(emittedText(chunks), '先给结论。')
+  assert.equal(chunks.at(-1).reason.failure.code, 'EMPTY_RESPONSE')
+})
+
+test('think 标记分拆在多个增量中仍完整拦截', async () => {
+  const chunks = await run(streamOfSlices(['回答 ', '</thi', 'nk:', '6124', 'c78e', '> 尾部']))
+  assert.equal(leakedTag(chunks), false)
+  assert.equal(emittedText(chunks), '回答 ')
+  assert.equal(chunks.at(-1).reason.failure.code, 'EMPTY_RESPONSE')
+})
+
+test('角色与消息边界控制 token 都被拦截', async () => {
+  for (const marker of ['<｜assistant｜>', '<|im_start|>', '<｜meta_sep｜>analysis']) {
+    const chunks = await run(streamOf(`结果：${marker}隐藏内容`))
+    assert.equal(leakedTag(chunks), false, marker)
+    assert.equal(emittedText(chunks), '结果：', marker)
+    assert.equal(chunks.at(-1).reason.failure.code, 'EMPTY_RESPONSE', marker)
+  }
+})
+
+test('较长控制 token 跨增量时不会先泄漏开头', async () => {
+  const marker = '<｜begin▁of▁sentence｜>'
+  const chunks = await run(streamOfSlices(['回答完成。', marker.slice(0, 8), marker.slice(8)]))
+  assert.equal(leakedTag(chunks), false)
+  assert.equal(emittedText(chunks), '回答完成。')
+  assert.equal(chunks.at(-1).reason.failure.code, 'EMPTY_RESPONSE')
 })
 
 test('干净正文原样通过，finish 不动', async () => {
