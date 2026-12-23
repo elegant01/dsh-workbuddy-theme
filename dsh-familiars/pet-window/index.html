@@ -604,6 +604,17 @@
     actionTimer = setTimeout(() => sprite.classList.remove('wave', 'hop'), name === 'hop' ? 760 : 620)
   }
 
+  // 聊天点播动作：v3 按「点播→打招呼→挥手」逐级回退；图集宠物只有挥手/跳两档。
+  function playChatAction(name) {
+    if (dragging) return
+    if (v3Info !== null) {
+      const pick = [name, 'greet', 'wave'].find((n) => typeof n === 'string' && v3ActionMeta(n) !== null)
+      if (pick !== undefined) v3Play(pick, true, 48)
+      return
+    }
+    playAction(name === 'hop' ? 'hop' : 'wave')
+  }
+
   function setRunning(on, left) {
     if (v3Info !== null) {
       if (on === true) v3Play('drag', false)
@@ -622,8 +633,16 @@
       headers: { ...HEADERS, 'content-type': 'application/json' },
       body: JSON.stringify(payload || {}),
       cache: 'no-store',
-    }).then((response) => {
-      if (!response.ok) throw new Error('HTTP ' + response.status)
+    }).then(async (response) => {
+      if (!response.ok) {
+        let detail = ''
+        try {
+          const body = await response.json()
+          const raw = body ? body.error : null
+          detail = typeof raw === 'string' ? raw : String(raw?.message ?? '')
+        } catch { /* 无正文时只留状态码 */ }
+        throw new Error(detail !== '' ? detail : 'HTTP ' + response.status)
+      }
       return response.json()
     })
   }
@@ -1000,6 +1019,35 @@
     chatScroll()
     return el
   }
+
+  /* 聊天动作绑定：认出「让它表演/互动」的话，发送瞬间就让桌上的宠物当场做动作。
+     规则顺序敏感（「跳个舞」先于「跳一下」）；最后一条是兜底——认出在要才艺
+     但没专属绑定的，一律打招呼。动作名白名单在宠物页再校验一次。 */
+  const CHAT_ACTION_RULES = [
+    [/卖个?萌|撒个?娇|装个?可爱/, 'egg-bubbles'],
+    [/捏捏?脸|揉揉?脸|rua/i, 'mutter'],
+    [/跳个?[^，。！？]{0,4}舞|来[段个]舞|蹦个?迪/, 'egg-dance'],
+    [/吐个?泡泡|吹个?泡泡/, 'egg-bubbles'],
+    [/摇摇?尾巴|甩甩?尾巴/, 'egg-tail'],
+    [/鲸鱼/, 'egg-whale'],
+    [/跳一?下|蹦一?蹦|跳一跳|跳个高/, 'hop'],
+    [/庆祝|好耶|耶一?个/, 'celebrate'],
+    [/伸个?懒腰|懒腰/, 'breathe-stretch'],
+    [/打个?哈欠|哈欠|好困/, 'breathe-yawn'],
+    [/吃[点顿个]|零食/, 'snack-chips'],
+    [/睡[一会]觉|去睡|晚安/, 'sleep'],
+    [/思考|想一想/, 'thinking'],
+    [/嘟个?嘴|委屈|生个?气|哭一?个/, 'mutter'],
+    [/打个?招呼|挥挥?手|问个?好|表演|才艺|转个?圈|翻个?跟头|打个?滚|抱一[个下]|亲一[个下]|飞个?吻|卖个?艺|做[个出]动作|动一[个下]|你好|嗨|哈喽|hi|hello/i, 'greet'],
+  ]
+  function matchChatAction(text) {
+    for (const [re, name] of CHAT_ACTION_RULES) if (re.test(text)) return name
+    return null
+  }
+  function sendChatAction(name) {
+    if (typeof name !== 'string' || !/^[a-z-]{1,24}$/.test(name)) return
+    if (window.wbPet && typeof window.wbPet.act === 'function') window.wbPet.act(name)
+  }
   function chatAppendMeta(text) {
     const el = document.createElement('div')
     el.className = 'msg-meta'
@@ -1173,6 +1221,9 @@
       return
     }
     chatAppend('user', text)
+    // 点播动作发送瞬间就播（不等模型回话），它看起来才像「听懂了立刻照做」。
+    const userAct = matchChatAction(text)
+    if (userAct !== null) sendChatAction(userAct)
     chatHistory.push({ role: 'user', content: text })
     chatBusy = true
     chatSend.disabled = true
@@ -1183,12 +1234,15 @@
       chatHistory.push({ role: 'assistant', content: reply })
       if (chatHistory.length > 12) chatHistory = chatHistory.slice(-12)
       chatAppend('pet', reply)
+      // 用户没点动作时，模型回复里带的动作标记才生效（避免一句话播两遍）。
+      if (userAct === null && result && typeof result.action === 'string') sendChatAction(result.action)
       if (result.model) {
         chatAppendMeta(result.model + (Number.isFinite(result.tokens) ? ' · ' + formatCompactTokens(result.tokens) + ' tok' : ''))
       }
-    } catch {
+    } catch (error) {
       chatHistory.pop()
-      chatAppend('sys', '它没听清（模型调用失败或超时），再试一次')
+      const reason = error instanceof Error && error.message !== '' ? error.message : '模型调用失败或超时'
+      chatAppend('sys', '它没听清（' + reason + '），再试一次')
     } finally {
       chatBusy = false
       chatSend.disabled = false
@@ -1625,6 +1679,7 @@
         else if (action === 'dress-changed') void loadCare()
         else if (action === 'detail') void showCareDetail()
         else if (action === 'next-skin') void nextSkin()
+        else if (action === 'play-action') playChatAction(value)
       })
     }
   }

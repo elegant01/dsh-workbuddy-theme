@@ -492,6 +492,11 @@ ipcMain.on('wb-pet:drag-by', (event, dx, dy) => {
 ipcMain.on('wb-pet:chat-close', () => { hideChat() })
 // 装扮面板换完装：宠物页重新拉养成状态并刷新配饰层。
 ipcMain.on('wb-pet:dress-changed', () => { if (petWin && !petWin.isDestroyed()) petWin.webContents.send('wb-pet:cmd', 'dress-changed') })
+// 聊天窗点播动作：动作名只放行动作名格式，具体有没有这档由宠物页按当前宠物裁决。
+ipcMain.on('wb-pet:act', (event, name) => {
+  if (typeof name !== 'string' || !/^[a-z-]{1,24}$/.test(name)) return
+  if (petWin && !petWin.isDestroyed()) petWin.webContents.send('wb-pet:cmd', 'play-action', name)
+})
 ipcMain.on('wb-pet:drag-end', () => { dragOrigin = null })
 ipcMain.on('wb-pet:pomodoro-state', (event, running) => { pomodoroRunning = running === true })
 ipcMain.on('wb-pet:quit', () => { closeAll() })

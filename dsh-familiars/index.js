@@ -480,6 +480,9 @@ async function listPets() {
     if (meta === null) continue
     // 清单没声明 face 的内置宠物用插件内置表兜底（下载的清单不含这个字段）。
     if (meta.face === undefined && BUILTIN_PET_FACE[meta.id] !== undefined) meta.face = BUILTIN_PET_FACE[meta.id]
+    // 内置宠物的显示名以注册表为准：早期下载/远端清单里的旧名（如「蓝毛小女仆」）不沿用。
+    const builtin = BUILTIN_PETS.find((p) => p.id === meta.id)
+    if (builtin !== undefined) meta.name = builtin.name
     if (meta.version >= 3) {
       // 动作包没有整张图集：idle 文件在即认为可用，url 是动作文件的目录级前缀。
       try {
@@ -1394,6 +1397,14 @@ async function careFeed(ctx) {
    走宿主 llm 服务与当前默认路由，与增强提示词同一条调用链；
    独立短上下文（最多 12 条、单条 500 字），不进用户的任何业务会话。 ---- */
 const PETCHAT_MAX_HISTORY = 12
+/* 模型回复里允许带一个动作标记 [[act:动作名]]，服务端剥离后单独下发，
+   聊天窗据此让桌上的宠物当场做动作；白名单外的名字直接丢。 */
+const PETCHAT_ACT_RE = /\[\[act:([a-z-]{1,24})\]\]/
+const PETCHAT_ACT_NAMES = new Set([
+  'greet', 'wave', 'hop', 'celebrate', 'egg-dance', 'mutter', 'sleep',
+  'breathe-stretch', 'breathe-yawn', 'breathe-look', 'breathe-doze',
+  'snack-chips', 'egg-bubbles', 'egg-tail', 'egg-whale', 'thinking',
+])
 const PETCHAT_MAX_MESSAGE = 500
 const PETCHAT_MAX_TOKENS = 300
 const PETCHAT_TIMEOUT_MS = 45_000
@@ -1427,7 +1438,7 @@ async function runPetChat(ctx, payload) {
     return { status: 409, body: { error: { code: 'no_model', message: '未找到可用模型路由' } } }
   }
   const petName = String(payload?.petName ?? '').trim().slice(0, 24) || '小家伙'
-  const system = `你是住在用户电脑桌面上的电子宠物「${petName}」。用简短活泼的中文回复，像宠物一样说话：可爱、直白、偶尔撒娇，每次不超过 80 字。不要用 markdown、不要列清单、不要自称 AI 或语言模型。用户问复杂工作问题时，卖萌提醒它自己只是只宠物，让它去正式会话里问。`
+  const system = `你是住在用户电脑桌面上的电子宠物「${petName}」。用简短活泼的中文回复，像宠物一样说话：可爱、直白、偶尔撒娇，每次不超过 80 字。不要用 markdown、不要列清单、不要自称 AI 或语言模型。用户问复杂工作问题时，卖萌提醒它自己只是只宠物，让它去正式会话里问。用户让你表演动作、或回复特别适合配个动作时，在回复最后另起一行只写 [[act:动作名]]，动作名从这些里选：greet（打招呼）、hop（跳一下）、celebrate（庆祝）、egg-dance（跳舞）、mutter（嘟嘴）、sleep（睡觉）、breathe-stretch（伸懒腰）、breathe-yawn（打哈欠）、snack-chips（吃零食）、egg-bubbles（吐泡泡卖萌）、egg-tail（摇尾巴）、egg-whale（学鲸鱼）、thinking（思考）。只是闲聊就不要带，也不要向用户解释这个标记。`
   const signal = AbortSignal.timeout(PETCHAT_TIMEOUT_MS)
   try {
     const call = await llm.prepareCall({ provider: route.provider, model: route.model, maxTokens: PETCHAT_MAX_TOKENS }, signal)
@@ -1435,7 +1446,12 @@ async function runPetChat(ctx, payload) {
     let tokens = null
     for await (const chunk of call.stream({
       ...call.config,
-      messages: history.map((m) => ({ role: m.role, content: [{ type: 'text', text: m.text }] })),
+      messages: history.map((m) => {
+        const message = { role: m.role, content: [{ type: 'text', text: m.text }] }
+        // 宿主 forAdapter 对 assistant 消息无条件读 source.replayState，缺 source 直接抛 TypeError。
+        if (m.role === 'assistant') message.source = { kind: 'model', provider: route.provider, model: route.model }
+        return message
+      }),
       system,
       purpose: 'pet-chat',
       signal,
@@ -1455,11 +1471,22 @@ async function runPetChat(ctx, payload) {
         if (usage !== null && typeof usage === 'object' && Number.isFinite(usage.totalTokens)) tokens = usage.totalTokens
       }
     }
-    const reply = output.trim()
-    if (reply === '') {
-      return { status: 502, body: { error: { code: 'llm_error', message: '回复为空' } } }
+    let action = null
+    let reply = output.trim()
+    const actMatch = reply.match(PETCHAT_ACT_RE)
+    if (actMatch !== null) {
+      if (PETCHAT_ACT_NAMES.has(actMatch[1])) action = actMatch[1]
+      reply = reply.replace(PETCHAT_ACT_RE, '').trim()
     }
-    return { status: 200, body: { reply, model: route.provider + '/' + route.model, tokens } }
+    if (reply === '') {
+      // 整段只有一个动作标记：动作照做，回复垫一句口癖，不当失败处理。
+      if (action === null) return { status: 502, body: { error: { code: 'llm_error', message: '回复为空' } } }
+      reply = '嘿嘿'
+    }
+    return {
+      status: 200,
+      body: { reply, model: route.provider + '/' + route.model, tokens, ...(action !== null ? { action } : {}) },
+    }
   } catch (error) {
     const code = error?.name === 'TimeoutError' || error?.name === 'AbortError' ? 'timeout' : 'llm_error'
     return { status: code === 'timeout' ? 504 : 502, body: { error: { code, message: String(error?.message ?? error) } } }
