@@ -9,9 +9,21 @@ import { homedir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawn } from 'node:child_process'
-import { zstdDecompressSync } from 'node:zlib'
+import { zstdDecompressSync, zstdDecompress as zstdDecompressCb } from 'node:zlib'
+import { promisify } from 'node:util'
 import { restartMenuStatus } from './restart-patch.js'
 import { filterDsmlStream } from './dsml-guard.js'
+import {
+  YEAR_REPORT_DEADLINE,
+  yearRangeMs,
+  YEAR_REPORT_YEAR,
+  emptyAgg,
+  parseSessionText,
+  mergeAggInto,
+  serializeAgg,
+  reviveAgg,
+  summarize,
+} from './year-report.js'
 
 export const name = 'dsh-familiars'
 export const inject = ['webServer']
@@ -29,6 +41,7 @@ const PETCHAT_BASE = '/dsh-familiars/petchat'
 const DRESS_BASE = '/dsh-familiars/dress'
 const RESTART_BASE = '/dsh-familiars/restart'
 const DSML_BASE = '/dsh-familiars/dsml'
+const YEAR_REPORT_BASE = '/dsh-familiars/year-report'
 
 /* DSML 泄漏守卫（dsml-guard.js）：开关落盘到共享状态目录，host 侧每个请求都要读，
    不能用浏览器 localStorage。默认开：只在检出 DSML 标签时才改写行为，正常流无感。 */
@@ -1140,6 +1153,126 @@ async function saveUsageStore(ctx, store) {
   }
 }
 
+/* ---- 年度使用报告：全量扫 ~/.dsh/sessions 的年度事件，聚合成摘要 JSON。
+   与用量热力图同一套缓存策略（mtime+size 失效、tmp+rename 原子落盘），
+   聚合维度更细（小时分布/工具/模型/字数），另存 year-report-cache.json；
+   纯只读，缓存之外不写任何用户数据。活动期到 2027-01-01，过期路由直接 404。 ---- */
+const YEAR_REPORT_STORE_FILE = 'year-report-cache.json'
+const YEAR_REPORT_CONCURRENCY = 8
+const yrCache = new Map()
+// 扫描进度：客户端轮询 /progress 展示「x/y · %」；inflight 防止并发重复全扫。
+const yrScan = { active: false, total: 0, done: 0 }
+let yrInflight = null
+const zstdDecompress = promisify(zstdDecompressCb)
+
+/* 与 decompressSessionLog 同逻辑但走 libuv 线程池异步解压：
+   全量扫描不卡宿主事件循环，多文件并行解压（2026-12-24 他嫌慢）。 */
+async function decompressSessionLogAsync(buf) {
+  // zstd 帧头 0x28b52ffd：日志是逐帧追加的，按 magic 切帧逐段解压。
+  const offs = []
+  for (let i = 0; i < buf.length - 3; i++) {
+    if (buf[i] === 0x28 && buf[i + 1] === 0xb5 && buf[i + 2] === 0x2f && buf[i + 3] === 0xfd) offs.push(i)
+  }
+  let text = ''
+  for (let k = 0; k < offs.length; k++) {
+    const end = k + 1 < offs.length ? offs[k + 1] : buf.length
+    try { text += (await zstdDecompress(buf.subarray(offs[k], end))).toString('utf8') } catch { /* 跳过坏帧 */ }
+  }
+  return text
+}
+
+function yearReportStorePath(ctx) {
+  let root
+  try { root = ctx.get?.('profileContext')?.dir } catch { /* profileContext 未注入 */ }
+  if (!root) root = join(homedir(), '.dsh', 'profiles', 'desktop')
+  return join(root, 'data', 'dsh-workbuddy-theme', YEAR_REPORT_STORE_FILE)
+}
+
+async function loadYearReportStore(ctx) {
+  try {
+    const j = JSON.parse(await readFile(yearReportStorePath(ctx), 'utf8'))
+    if (j && j.version === 1 && typeof j.files === 'object' && j.files !== null) return j
+  } catch { /* 缺文件或坏文件都当空缓存 */ }
+  return { version: 1, files: {} }
+}
+
+async function saveYearReportStore(ctx, store) {
+  const path = yearReportStorePath(ctx)
+  const tmp = `${path}.${process.pid}.tmp`
+  try {
+    await mkdir(dirname(path), { recursive: true })
+    await writeFile(tmp, JSON.stringify(store))
+    await rename(tmp, path)
+  } catch {
+    await unlink(tmp).catch(() => {})
+  }
+}
+
+async function yearReportScan(ctx) {
+  const range = yearRangeMs(YEAR_REPORT_YEAR)
+  const files = await sessionFiles()
+  const store = await loadYearReportStore(ctx)
+  for (const [p, rec] of Object.entries(store.files)) {
+    if (rec === null || typeof rec !== 'object') continue
+    yrCache.set(p, { mtimeMs: rec.mtimeMs, size: rec.size, agg: reviveAgg(rec.agg) })
+  }
+  const perFile = new Map()
+  let dirty = false
+  let cursor = 0
+  yrScan.active = true
+  yrScan.total = files.length
+  yrScan.done = 0
+  const worker = async () => {
+    while (cursor < files.length) {
+      const path = files[cursor]
+      cursor += 1
+      try {
+        let info
+        try { info = await stat(path) } catch { continue }
+        const cached = yrCache.get(path)
+        if (cached !== undefined && cached.mtimeMs === info.mtimeMs && cached.size === info.size) {
+          perFile.set(path, cached)
+          continue
+        }
+        let buf
+        try { buf = await readFile(path) } catch { continue }
+        const agg = emptyAgg()
+        parseSessionText(await decompressSessionLogAsync(buf), basename(dirname(path)), agg, range)
+        const rec = { mtimeMs: info.mtimeMs, size: info.size, agg }
+        yrCache.set(path, rec)
+        perFile.set(path, rec)
+        dirty = true
+      } finally {
+        yrScan.done += 1
+      }
+    }
+  }
+  try {
+    await Promise.all(Array.from({ length: YEAR_REPORT_CONCURRENCY }, worker))
+  } finally {
+    yrScan.active = false
+  }
+  if (dirty) {
+    // 只持久化本次仍然存在的文件，已删除的会话连缓存一起清掉。
+    const kept = {}
+    for (const [p, rec] of perFile) kept[p] = { mtimeMs: rec.mtimeMs, size: rec.size, agg: serializeAgg(rec.agg) }
+    await saveYearReportStore(ctx, { version: 1, files: kept })
+  }
+  const merged = emptyAgg()
+  for (const rec of perFile.values()) mergeAggInto(merged, rec.agg)
+  const out = summarize(merged)
+  out.files = files.length
+  return out
+}
+
+function yearReportSummary(ctx) {
+  if (yrInflight !== null) return yrInflight
+  yrInflight = yearReportScan(ctx)
+  const clear = () => { yrInflight = null }
+  yrInflight.then(clear, clear)
+  return yrInflight
+}
+
 /* ---- 彩蛋进度持久化：与用量缓存同目录，客户端全权维护内容，
    宿主只做整份读/写（tmp + rename 原子替换），不解析规则。 ---- */
 const EGGS_STORE_FILE = 'easterEggs.json'
@@ -2044,6 +2177,38 @@ export function apply(ctx) {
           sendJson(res, 404, { error: 'not found' })
         })().catch(() => {
           if (!res.headersSent) sendJson(res, 500, { error: 'usage route failed' })
+          else res.end()
+        })
+      },
+    })
+    add({
+      kind: 'prefix',
+      path: YEAR_REPORT_BASE,
+      handler: (req, res) => {
+        void (async () => {
+          const url = new URL(req.url ?? '/', 'http://localhost')
+          if (req.method === 'GET' && url.pathname === `${YEAR_REPORT_BASE}/summary`) {
+            // 年报是限时活动：2027-01-01 起入口与接口一起消失。
+            if (Date.now() >= YEAR_REPORT_DEADLINE) {
+              sendJson(res, 404, { error: 'not found' })
+              return
+            }
+            if (!guarded(req, res)) return
+            sendJson(res, 200, await yearReportSummary(ctx))
+            return
+          }
+          if (req.method === 'GET' && url.pathname === `${YEAR_REPORT_BASE}/progress`) {
+            if (Date.now() >= YEAR_REPORT_DEADLINE) {
+              sendJson(res, 404, { error: 'not found' })
+              return
+            }
+            if (!guarded(req, res)) return
+            sendJson(res, 200, { active: yrScan.active, total: yrScan.total, done: yrScan.done })
+            return
+          }
+          sendJson(res, 404, { error: 'not found' })
+        })().catch(() => {
+          if (!res.headersSent) sendJson(res, 500, { error: 'year report route failed' })
           else res.end()
         })
       },

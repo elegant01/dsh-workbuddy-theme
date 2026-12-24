@@ -21,6 +21,8 @@
          会先渲染一拍 null 再等异步 petInfo 回来——立牌凭空消失又出现，
          同样是「闪一下」（2026-12-15 修复）。缓存让重挂载立即出图。 */
       let lastPet = null
+      // 年报气泡组件类型在 makePerch 层级建一次：放渲染里每次新建类型会整树重挂载。
+      const YearReportBubble = makeYearReportBubble(React)
       return function WorkBuddyPerch() {
         const h = React.createElement
         const [pet, setPet] = React.useState(lastPet)
@@ -152,6 +154,7 @@
             idRow('彩蛋收集', `${eggInfo.litCount}/${eggInfo.total} · ${eggInfo.rating}`),
             idRow('连续打卡', streak > 0 ? `${streak} 天` : '今天第一天'),
           ) : null,
+          h(YearReportBubble, null),
         )
       }
     }

@@ -16,6 +16,7 @@
       attach('conversation.session.header.utilities', { id: 'workbuddy-search', order: 12 }, makeSearchButton(React))
       attach('conversation.input.right', { id: 'workbuddy-enhance', order: 10 }, makeEnhanceButton(React))
       attach('conversation.input.right', { id: 'workbuddy-overview-entry', order: 9 }, makeOverviewEntry(React))
+      attach('conversation.input.right', { id: 'workbuddy-year-report', order: 8 }, makeYearReportEntry(React))
       attach('conversation.input.dock', { id: 'workbuddy-perch', order: 31 }, makePerch(React))
 
       // 0.3.0 新扩展点：会话面板分节 / 划词动作 / 用户消息动作（旧宿主无声明时不回调）。
@@ -44,6 +45,7 @@
 
       // 常驻小部件层 + 门控：不依赖任何宿主服务，先于槽位注册生效。
       track(installWidgetStyle())
+      track(installYearReportStyle())
       applyPetsGate()
       applyTurnModelGate()
       applyOverviewGate()
