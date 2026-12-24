@@ -1,21 +1,31 @@
-import test from 'node:test'
+import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { judgeOpening, hasControlMarker, filterDsmlStream } from '../dsml-guard.js'
+import { judgeOpening, hasControlMarker, filterDsmlStream } from '../src/server/dsml-guard.js'
+
+type TestChunk = {
+  type: string
+  index?: number
+  blockType?: string
+  text?: string
+  block?: { type?: string; text?: string }
+  reason?: { kind?: string; failure?: { code?: string } }
+  [key: string]: unknown
+}
 
 const BAR = '｜'
 const TAG_INVOKE = `</${BAR}${BAR}DSML${BAR}${BAR} invoke>`
 const TAG_CALLS = `</${BAR}${BAR}DSML${BAR}${BAR} calls>`
 
-const start = (index, blockType) => ({ type: 'block-start', index, blockType })
-const delta = (index, text) => ({ type: 'text-delta', index, text })
-const end = (index, block) => ({ type: 'block-end', index, block })
-const fin = (kind) => ({ type: 'finish', reason: { kind } })
+const start = (index: number, blockType: string): TestChunk => ({ type: 'block-start', index, blockType })
+const delta = (index: number, text: string): TestChunk => ({ type: 'text-delta', index, text })
+const end = (index: number, block: TestChunk): TestChunk => ({ type: 'block-end', index, block })
+const fin = (kind: string): TestChunk => ({ type: 'finish', reason: { kind } })
 
-function streamOf(text, kind = 'stop') {
+function streamOf(text: string, kind = 'stop'): TestChunk[] {
   return [start(0, 'text'), delta(0, text), end(0, { type: 'text', text }), fin(kind)]
 }
 
-function streamOfSlices(slices, kind = 'stop') {
+function streamOfSlices(slices: string[], kind = 'stop'): TestChunk[] {
   return [
     start(0, 'text'),
     ...slices.map((text) => delta(0, text)),
@@ -24,21 +34,21 @@ function streamOfSlices(slices, kind = 'stop') {
   ]
 }
 
-async function run(chunks) {
-  const out = []
-  async function* source() {
+async function run(chunks: TestChunk[]): Promise<TestChunk[]> {
+  const out: TestChunk[] = []
+  async function* source(): AsyncGenerator<TestChunk> {
     for (const chunk of chunks) yield chunk
   }
-  for await (const chunk of filterDsmlStream(source(), () => {})) out.push(chunk)
+  for await (const chunk of filterDsmlStream(source(), () => {})) out.push(chunk as TestChunk)
   return out
 }
 
-const emittedText = (chunks) => chunks.filter((c) => c.type === 'text-delta').map((c) => c.text).join('')
+const emittedText = (chunks: TestChunk[]): string => chunks.filter((c) => c.type === 'text-delta').map((c) => c.text ?? '').join('')
 
-const leakedTag = (chunks) =>
+const leakedTag = (chunks: TestChunk[]): boolean =>
   chunks.some(
     (c) =>
-      (c.type === 'text-delta' && hasControlMarker(c.text)) ||
+      (c.type === 'text-delta' && hasControlMarker(c.text ?? '')) ||
       (c.type === 'block-end' && hasControlMarker(c.block?.text ?? '')),
   )
 
@@ -76,14 +86,14 @@ test('think 标记从正文中间开始时，长标记也不会漏出前缀', as
   const chunks = await run(streamOfSlices(['先给结论。', marker.slice(0, 8), marker.slice(8)]))
   assert.equal(leakedTag(chunks), false)
   assert.equal(emittedText(chunks), '先给结论。')
-  assert.equal(chunks.at(-1).reason.failure.code, 'EMPTY_RESPONSE')
+  assert.equal(chunks.at(-1)!.reason!.failure!.code, 'EMPTY_RESPONSE')
 })
 
 test('think 标记分拆在多个增量中仍完整拦截', async () => {
   const chunks = await run(streamOfSlices(['回答 ', '</thi', 'nk:', '6124', 'c78e', '> 尾部']))
   assert.equal(leakedTag(chunks), false)
   assert.equal(emittedText(chunks), '回答 ')
-  assert.equal(chunks.at(-1).reason.failure.code, 'EMPTY_RESPONSE')
+  assert.equal(chunks.at(-1)!.reason!.failure!.code, 'EMPTY_RESPONSE')
 })
 
 test('角色与消息边界控制 token 都被拦截', async () => {
@@ -91,7 +101,7 @@ test('角色与消息边界控制 token 都被拦截', async () => {
     const chunks = await run(streamOf(`结果：${marker}隐藏内容`))
     assert.equal(leakedTag(chunks), false, marker)
     assert.equal(emittedText(chunks), '结果：', marker)
-    assert.equal(chunks.at(-1).reason.failure.code, 'EMPTY_RESPONSE', marker)
+    assert.equal(chunks.at(-1)!.reason!.failure!.code, 'EMPTY_RESPONSE', marker)
   }
 })
 
@@ -100,7 +110,7 @@ test('较长控制 token 跨增量时不会先泄漏开头', async () => {
   const chunks = await run(streamOfSlices(['回答完成。', marker.slice(0, 8), marker.slice(8)]))
   assert.equal(leakedTag(chunks), false)
   assert.equal(emittedText(chunks), '回答完成。')
-  assert.equal(chunks.at(-1).reason.failure.code, 'EMPTY_RESPONSE')
+  assert.equal(chunks.at(-1)!.reason!.failure!.code, 'EMPTY_RESPONSE')
 })
 
 test('干净正文原样通过，finish 不动', async () => {
@@ -117,7 +127,7 @@ test('正文不等整块收完：尾部窗口只压最后几个字符', async ()
   const deltas = chunks.filter((c) => c.type === 'text-delta')
   assert.ok(deltas.length >= 2, '尾部窗口不能攒住整块')
   assert.equal(emittedText(chunks), text)
-  assert.ok(deltas[0].text.length > 16, '第一帧就流出大部分内容')
+  assert.ok(deltas[0]!.text!.length > 16, '第一帧就流出大部分内容')
 })
 
 test('整块纯标签：块整体丢弃，finish 改写成 EMPTY_RESPONSE', async () => {
@@ -125,15 +135,15 @@ test('整块纯标签：块整体丢弃，finish 改写成 EMPTY_RESPONSE', asyn
   assert.equal(emittedText(chunks), '')
   assert.equal(chunks.some((c) => c.type === 'block-start'), false)
   assert.equal(chunks.some((c) => c.type === 'block-end'), false)
-  assert.equal(chunks.at(-1).reason.kind, 'error')
-  assert.equal(chunks.at(-1).reason.failure.code, 'EMPTY_RESPONSE')
+  assert.equal(chunks.at(-1)!.reason!.kind, 'error')
+  assert.equal(chunks.at(-1)!.reason!.failure!.code, 'EMPTY_RESPONSE')
 })
 
 test('标签拆在多个增量里也能认出来', async () => {
   const pieces = ['<', `/${BAR}`, `${BAR}DSML`, `${BAR}${BAR} invoke>`, '\n', TAG_CALLS]
   const chunks = await run(streamOfSlices(pieces))
   assert.equal(emittedText(chunks), '')
-  assert.equal(chunks.at(-1).reason.failure.code, 'EMPTY_RESPONSE')
+  assert.equal(chunks.at(-1)!.reason!.failure!.code, 'EMPTY_RESPONSE')
 })
 
 test('正文后跟标签：截断标签、保留正文、finish 改写', async () => {
@@ -141,8 +151,8 @@ test('正文后跟标签：截断标签、保留正文、finish 改写', async (
   const chunks = await run(streamOf(text))
   assert.equal(leakedTag(chunks), false)
   assert.equal(emittedText(chunks), '我先看下日志。\n')
-  assert.equal(chunks.at(-1).reason.kind, 'error')
-  assert.equal(chunks.at(-1).reason.failure.code, 'EMPTY_RESPONSE')
+  assert.equal(chunks.at(-1)!.reason!.kind, 'error')
+  assert.equal(chunks.at(-1)!.reason!.failure!.code, 'EMPTY_RESPONSE')
 })
 
 test('正文后标签拆增量：照样截断', async () => {
@@ -150,7 +160,7 @@ test('正文后标签拆增量：照样截断', async () => {
   const chunks = await run(streamOfSlices(slices))
   assert.equal(leakedTag(chunks), false)
   assert.equal(emittedText(chunks), '先看 Chrome。')
-  assert.equal(chunks.at(-1).reason.failure.code, 'EMPTY_RESPONSE')
+  assert.equal(chunks.at(-1)!.reason!.failure!.code, 'EMPTY_RESPONSE')
 })
 
 test('标签落在尾部窗口内也跑不掉', async () => {
@@ -158,7 +168,7 @@ test('标签落在尾部窗口内也跑不掉', async () => {
   const chunks = await run(streamOf(text))
   assert.equal(leakedTag(chunks), false)
   assert.ok(emittedText(chunks).startsWith('正文正文正文正文'))
-  assert.equal(chunks.at(-1).reason.failure.code, 'EMPTY_RESPONSE')
+  assert.equal(chunks.at(-1)!.reason!.failure!.code, 'EMPTY_RESPONSE')
 })
 
 test('标签后真有工具调用：只剥标签，finish 保持 tool-call', async () => {
@@ -215,7 +225,7 @@ test('同一轮多个文本块各自过守卫', async () => {
   ])
   assert.equal(leakedTag(chunks), false)
   assert.equal(emittedText(chunks), '第一块干净第二块漏了 ')
-  assert.equal(chunks.at(-1).reason.failure.code, 'EMPTY_RESPONSE')
+  assert.equal(chunks.at(-1)!.reason!.failure!.code, 'EMPTY_RESPONSE')
 })
 
 test('流在块中途结束：不吞已收到的内容', async () => {
@@ -232,7 +242,7 @@ test('全文只在 block-end 上（无增量）：照样检查', async () => {
   const chunks = await run([start(0, 'text'), end(0, { type: 'text', text: `完成。\n${TAG_INVOKE}` }), fin('stop')])
   assert.equal(leakedTag(chunks), false)
   assert.equal(chunks.some((c) => c.type === 'block-end'), false)
-  assert.equal(chunks.at(-1).reason.failure.code, 'EMPTY_RESPONSE')
+  assert.equal(chunks.at(-1)!.reason!.failure!.code, 'EMPTY_RESPONSE')
 })
 
 test('无增量的干净块原样通过', async () => {

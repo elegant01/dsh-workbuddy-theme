@@ -1,4 +1,4 @@
-import test from 'node:test'
+import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   YEAR_REPORT_YEAR,
@@ -10,13 +10,13 @@ import {
   serializeAgg,
   reviveAgg,
   summarize,
-} from '../year-report.js'
+} from '../src/server/year-report.js'
 
 const RANGE = yearRangeMs(YEAR_REPORT_YEAR)
 // 2026-06-15 是周一；用本地中午避开时区边界。
-const T = (m, d, h = 12, min = 0) => new Date(YEAR_REPORT_YEAR, m - 1, d, h, min).getTime()
+const T = (m: number, d: number, h = 12, min = 0) => new Date(YEAR_REPORT_YEAR, m - 1, d, h, min).getTime()
 
-const ev = (type, time, data) => ({ type, time, data })
+const ev = (type: string, time: number, data: Record<string, unknown> = {}) => ({ type, time, data })
 
 test('空聚合成摘要：全零不报错', () => {
   const s = summarize(emptyAgg())

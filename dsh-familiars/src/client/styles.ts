@@ -1,4 +1,4 @@
-    const WIDGET_CSS = `
+export const WIDGET_CSS = `
 /* ============ pets 回退令牌（§5 共享基建复制）============
    theme 未装时 pets 部件的颜色来源：浅色默认写在 :root，深色覆盖用
    html:has(body[data-ds-dark-theme])（与代码库既有暗色选择器同型）。
@@ -223,8 +223,8 @@ html[data-dsh-wb-turnmodel="on"] .dsh-wb-turnmodel-card .dsh-wb-turnmodel-usage-
 }
 @media (hover: hover) {
   .dsh-wb-search-trigger:hover {
-    background: rgba(0, 0, 0, .05);
-    color: var(--dsw-alias-label-primary);
+background: rgba(0, 0, 0, .05);
+color: var(--dsw-alias-label-primary);
   }
 }
 html[data-ds-dark-theme] .dsh-wb-search-trigger:hover {
@@ -1703,4 +1703,5 @@ html[data-dsh-wb-viz="off"] .dsh-wb-viz { display: none !important; }
 .dsh-wb-tt-asc, .dsh-wb-tt-desc { color: var(--wb-control-on, var(--wb-pets-fallback-control-on)); }
 .dsh-wb-tt-asc::after { content: ' ↑'; }
 .dsh-wb-tt-desc::after { content: ' ↓'; }
+
 `

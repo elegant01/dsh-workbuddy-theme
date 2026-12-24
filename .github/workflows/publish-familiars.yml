@@ -57,9 +57,17 @@ jobs:
             console.log("清单 OK:", j.name, j.version);
           '
 
+      - name: 安装依赖
+        run: npm ci
+
+      - name: 类型检查与单元测试
+        run: |
+          npm run typecheck
+          npm test
+
       - name: 构建产物一致性 + 宿主端导出
         run: |
-          node scripts/build-client.mjs --check
+          node scripts/build.mjs --check
           npm pack --dry-run
           node --input-type=module -e '
             const m = await import("./index.js");
