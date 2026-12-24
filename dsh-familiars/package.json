@@ -1,6 +1,6 @@
 {
   "name": "dsh-familiars",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Buddy 陪伴精灵 for DSH Web GUI — 会话内搜索、概览卡、每轮用量标签、增强提示词、小游戏、宠物立牌与透明桌宠窗，可独立安装",
   "keywords": [
     "dsh",
@@ -21,6 +21,9 @@
     "url": "https://github.com/elegant01/dsh-workbuddy-theme/issues"
   },
   "type": "module",
+  "engines": {
+    "dsh": "<0.5.0-0"
+  },
   "scripts": {
     "build": "node scripts/build-client.mjs",
     "test": "node --test \"test/*.test.mjs\""
