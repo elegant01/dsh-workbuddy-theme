@@ -44,8 +44,8 @@ jobs:
       - name: 校验插件清单
         run: |
           node --input-type=module -e '
-            const j = require("./package.json");
-            const fs = require("fs");
+            import fs from "node:fs";
+            const j = JSON.parse(fs.readFileSync("package.json", "utf8"));
             if (!j.dsh?.bundle?.patch) { console.error("缺少 dsh.bundle.patch —— 这样的包装不上"); process.exit(1); }
             if (!fs.existsSync(j.dsh.bundle.patch)) { console.error("dsh.bundle.patch 指向的文件不存在"); process.exit(1); }
             if (!j.main || !fs.existsSync(j.main)) { console.error("main 指向的文件不存在"); process.exit(1); }
