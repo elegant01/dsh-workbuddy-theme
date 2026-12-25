@@ -78,7 +78,7 @@ function saveState() {
   if (!petWin || petWin.isDestroyed()) return;
   try {
     fs.mkdirSync(DATA_DIR, { recursive: true });
-    fs.writeFileSync(STATE_FILE, JSON.stringify({ bounds: petWin.getBounds(), scale: petScale }), "utf8");
+    fs.writeFileSync(STATE_FILE, JSON.stringify({ ...loadState(), bounds: petWin.getBounds(), scale: petScale }), "utf8");
   } catch {
   }
 }
@@ -153,6 +153,9 @@ function createPet() {
     ...windowPrefs()
   });
   petWin.setAlwaysOnTop(true, "screen-saver");
+  petWin.on("blur", () => {
+    if (petWin && !petWin.isDestroyed()) petWin.setAlwaysOnTop(true, "screen-saver");
+  });
   updateShape();
   petWin.loadURL(WIDGET_URL);
   petWin.on("move", scheduleSave);
@@ -453,6 +456,10 @@ import_electron.ipcMain.on("wb-pet:menu", (event, payload) => {
     } },
     { label: "\u5173\u95ED\u5BA0\u7269\u7A97", click: () => closeAll() }
   ];
+  const payloadRecord = payload !== null && typeof payload === "object" ? payload : {};
+  if (payloadRecord.balance === true) {
+    template.splice(8, 0, { label: payloadRecord.provider === "deepseek-account" ? "\u67E5\u8BE2\u8D26\u53F7\u4F59\u989D" : "\u67E5\u8BE2\u5B98\u65B9\u4F59\u989D", click: () => sendPet("balance") });
+  }
   import_electron.Menu.buildFromTemplate(template).popup({
     window: petWin,
     callback: () => {
@@ -485,6 +492,7 @@ import_electron.ipcMain.on("wb-pet:act", (event, name) => {
 });
 import_electron.ipcMain.on("wb-pet:drag-end", () => {
   dragOrigin = null;
+  if (petWin && !petWin.isDestroyed()) petWin.setAlwaysOnTop(true, "screen-saver");
 });
 import_electron.ipcMain.on("wb-pet:pomodoro-state", (event, running) => {
   pomodoroRunning = running === true;

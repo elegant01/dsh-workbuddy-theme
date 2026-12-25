@@ -9,6 +9,8 @@ import type { Pet } from './pet-core.js'
 import { eggCollectionInfo, eggsOnPerchClick, eggsPerchFortune, eggShowPerchNote, eggStreakDays } from './eggs.js'
 import { gateListeners } from './overview.js'
 import { makeYearReportBubble } from './year-report.js'
+import { balanceAutoEnabled, balanceDifference, balanceLines, refreshBalance } from './balance.js'
+import type { BalanceWallet } from './balance.js'
 import type { ReactNS } from './host.js'
 
 /** 宠物立牌：挂 conversation.input.dock（与 theme 的 cwd 名片同槽位各挂各的）。
@@ -48,9 +50,71 @@ export function makePerch(React: ReactNS) {
     const h = React.createElement
     const [pet, setPet] = React.useState<Pet | null>(lastPet)
     const [cardOpen, setCardOpen] = React.useState(false)
+    const [balanceBubble, setBalanceBubble] = React.useState<string[]>([])
     const [, force] = React.useReducer((x: number) => x + 1, 0)
     const pressRef = React.useRef<PerchPress | null>(null)
     const idRef = React.useRef<HTMLDivElement | null>(null)
+    const perchRef = React.useRef<HTMLButtonElement | null>(null)
+    React.useEffect(() => {
+      let live = true
+      let initialized = false
+      let signature = ''
+      let previousWallets: BalanceWallet[] = []
+      let poll: ReturnType<typeof setTimeout> | null = null
+      let hide: ReturnType<typeof setTimeout> | null = null
+      const visible = () => {
+        const node = perchRef.current
+        if (node === null || node.getClientRects().length === 0) return false
+        const style = getComputedStyle(node)
+        return style.display !== 'none' && style.visibility !== 'hidden' && Number(style.opacity) > 0
+      }
+      const pull = async () => {
+        let info: any = null
+        try {
+          const response = await fetch('/dsh-familiars/activity/focus', { headers: { 'x-dsh-workbuddy': 'dsh' }, cache: 'no-store' })
+          if (response.ok) info = await response.json()
+        } catch { /* 下一轮再试 */ }
+        if (!live) return
+        const session = info?.session
+        const supported = info?.model?.provider === 'deepseek-official' || info?.model?.provider === 'deepseek-account'
+        const nextSignature = session === null || session === undefined ? '' : [session.id, session.turns, session.updatedAt, session.lastTurnTokens, session.status].join(':')
+        const balance = info?.balance
+        const nextWallets: BalanceWallet[] = supported && Array.isArray(balance?.wallets) ? balance.wallets : []
+        if (!supported) {
+          initialized = false
+          signature = ''
+          previousWallets = []
+          setBalanceBubble([])
+          if (live) poll = setTimeout(() => { void pull() }, 1500)
+          return
+        }
+        const isNewTurn = initialized && nextSignature !== '' && nextSignature !== signature && session?.status !== 'running'
+        const beforeTurnWallets = previousWallets
+        const tokens = Number(session?.lastTurnTokens)
+        signature = nextSignature
+        initialized = true
+        if (nextWallets.length > 0) previousWallets = nextWallets
+        if (isNewTurn && visible() && balanceAutoEnabled() && Number.isFinite(tokens) && tokens > 0) {
+          try {
+            const state = await refreshBalance()
+            if (live && visible() && state.supported && state.updatedAt > 0 && Date.now() - state.updatedAt <= 10 * 60_000) {
+              const confirmed = balanceDifference(beforeTurnWallets, state.wallets)
+              previousWallets = state.wallets
+              setBalanceBubble(balanceLines(state, tokens, confirmed))
+              if (hide !== null) clearTimeout(hide)
+              hide = setTimeout(() => { if (live) setBalanceBubble([]) }, 8000)
+            }
+          } catch { /* 轮后自动失败不弹错误 */ }
+        }
+        if (live) poll = setTimeout(() => { void pull() }, 1500)
+      }
+      void pull()
+      return () => {
+        live = false
+        if (poll !== null) clearTimeout(poll)
+        if (hide !== null) clearTimeout(hide)
+      }
+    }, [])
     React.useEffect(() => {
       let live = true
       const load = () => {
@@ -158,6 +222,7 @@ export function makePerch(React: ReactNS) {
       h('button', {
         type: 'button',
         className: 'dsh-wb-perch',
+        ref: perchRef,
         title: pet.name + ' · 左键打开设置 · 右键身份牌',
         'aria-label': '打开 Familiars 设置',
         style: petFrameStyle(pet, 72),
@@ -174,6 +239,9 @@ export function makePerch(React: ReactNS) {
         idRow('方块最高', tetrisBest > 0 ? String(tetrisBest) : '还没玩过'),
         idRow('彩蛋收集', `${eggInfo.litCount}/${eggInfo.total} · ${eggInfo.rating}`),
         idRow('连续打卡', streak > 0 ? `${streak} 天` : '今天第一天'),
+      ) : null,
+      balanceBubble.length > 0 ? h('div', { className: 'dsh-wb-perch-balance', role: 'status' },
+        balanceBubble.map((line, index) => h('div', { key: index }, line)),
       ) : null,
       h(YearReportBubble, null),
     )

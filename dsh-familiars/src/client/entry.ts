@@ -14,7 +14,11 @@ import { installYearReportStyle, makeYearReportEntry } from './year-report.js'
 import { makePerch } from './perch.js'
 import { installEggHooks } from './eggs.js'
 import { installBuddyActivity, installBuddyCompletionWatch, makeBuddyPanelSection, makeBuddySectionTrailing, makeBuddySelectionAction, makeBuddyUserAction } from './buddy-slots.js'
+import { installModelDefaultErrorWatch } from './model-defaults.js'
+import { installWorkspaceModelMenu } from './workspace-model-menu.js'
+import { installScheduleModelEntry } from './schedule-model-entry.js'
 import { installPetCareSync } from './pet-care.js'
+import { installBalanceSync } from './balance.js'
 import { applyPetsGate, focusState, setHostCtx, teardown, track } from './runtime.js'
 import type { ReactNS, HostCtx, SlotsService } from './host.js'
 
@@ -30,7 +34,7 @@ export function configureReact(loader: (id: string) => unknown): void {
 
 configureReact(require)
 
-export const inject = ['slots']
+export const inject = ['slots', 'contextMenus']
 const WIDGET_STYLE_ID = 'dsh-familiars-css'
 
 function installWidgetStyle(): () => void {
@@ -90,10 +94,14 @@ export function apply(ctx: HostCtx): () => void {
   track(installPetHooks())
   track(installPetThinkingWatch())
   installPetCareSync()
+  track(installBalanceSync())
   track(installEggHooks())
   track(watchPendingSessions())
   installBuddyActivity(ctx)
   installBuddyCompletionWatch(ctx)
+  track(installModelDefaultErrorWatch())
+  track(installWorkspaceModelMenu(ctx, React))
+  track(installScheduleModelEntry())
   void syncPetWindow()
   window.addEventListener('focus', () => { focusState.lastFocusAt = Date.now() })
   if (document.hasFocus()) focusState.lastFocusAt = Date.now()

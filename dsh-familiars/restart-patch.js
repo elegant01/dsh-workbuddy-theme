@@ -1,10 +1,9 @@
-import { copyFile, readFile, rename, stat, writeFile } from "node:fs/promises";
+import { copyFile, open, readFile, stat } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
 const q = String.fromCharCode(34);
-const align4 = (value) => value + 3 & ~3;
 const ENTRY_MARKER = "label: messages.restartApplication + " + q + " DeepSeek Harness" + q;
 function locateAsar() {
   if (process.platform !== "win32") return null;
@@ -48,18 +47,20 @@ async function readDesktopVersion(asarPath) {
   return "unknown";
 }
 const backupPathFor = (asarPath, version) => asarPath + "." + version + ".dsh-familiars.pristine";
-async function readAsarMain(asarPath) {
-  const original = await readFile(asarPath);
+function parseAsarMain(original) {
   const jsonLength = original.readUInt32LE(12);
   const paddedLength = original.readUInt32LE(8) - 4;
   const dataStart = 16 + paddedLength;
-  if (dataStart > original.length || jsonLength <= 0) throw new Error("invalid-asar-header");
+  if (dataStart > original.length || jsonLength <= 0 || jsonLength > paddedLength) throw new Error("invalid-asar-header");
   const header = JSON.parse(original.subarray(16, 16 + jsonLength).toString("utf8"));
   const node = locateMainNode(header);
   const data = original.subarray(dataStart);
   const offset = Number(node.offset);
   const main = data.subarray(offset, offset + Number(node.size));
-  return { original, header, node, data, main };
+  return { original, header, node, data, dataStart, main };
+}
+async function readAsarMain(asarPath) {
+  return parseAsarMain(await readFile(asarPath));
 }
 function patchMain(source) {
   let text = source;
@@ -135,7 +136,7 @@ function patchMain(source) {
   }
   return text;
 }
-function rebuildAsar(header, data, replacement, mainNode) {
+function rebuildAsar(header, data, replacement, mainNode, paddedLength) {
   mainNode.size = replacement.length;
   mainNode.offset = String(data.length);
   const digest = createHash("sha256").update(replacement).digest("hex");
@@ -146,13 +147,42 @@ function rebuildAsar(header, data, replacement, mainNode) {
   }
   mainNode.integrity = { algorithm: "SHA256", hash: digest, blockSize, blocks };
   const json = Buffer.from(JSON.stringify(header), "utf8");
-  const padded = align4(json.length);
+  if (paddedLength < json.length || paddedLength % 4 !== 0) throw new Error("asar-header-size-changed");
   const prefix = Buffer.alloc(16);
   prefix.writeUInt32LE(4, 0);
-  prefix.writeUInt32LE(padded + 8, 4);
-  prefix.writeUInt32LE(padded + 4, 8);
+  prefix.writeUInt32LE(paddedLength + 8, 4);
+  prefix.writeUInt32LE(paddedLength + 4, 8);
   prefix.writeUInt32LE(json.length, 12);
-  return Buffer.concat([prefix, json, Buffer.alloc(padded - json.length), data, replacement]);
+  return Buffer.concat([prefix, json, Buffer.alloc(paddedLength - json.length), data, replacement]);
+}
+async function writeAll(handle, data, position) {
+  let written = 0;
+  while (written < data.length) {
+    const result = await handle.write(data, written, data.length - written, position + written);
+    if (result.bytesWritten <= 0) throw new Error("asar-write-incomplete");
+    written += result.bytesWritten;
+  }
+}
+async function commitAsarHeader(asarPath, current, header, appended = Buffer.alloc(0)) {
+  if (header.length !== current.dataStart) throw new Error("asar-header-size-changed");
+  const handle = await open(asarPath, "r+");
+  try {
+    if (appended.length > 0) await writeAll(handle, appended, current.original.length);
+    await writeAll(handle, header, 0);
+    await handle.sync();
+  } catch (error) {
+    try {
+      await writeAll(handle, current.original.subarray(0, current.dataStart), 0);
+      await handle.sync();
+    } catch {
+    }
+    throw error;
+  } finally {
+    await handle.close();
+  }
+}
+function validMain(entry) {
+  return entry.main.length === Number(entry.node.size) && createHash("sha256").update(entry.main).digest("hex") === entry.node.integrity?.hash;
 }
 async function installRestartMenuOnce(asarOverride) {
   const asarPath = asarOverride ?? locateAsar();
@@ -164,10 +194,8 @@ async function installRestartMenuOnce(asarOverride) {
     const failure = error;
     return { ok: false, code: "asar-not-found", detail: `${asarPath}: ${String(failure?.code ?? error)}` };
   }
-  const { header, node, data, main } = entry;
-  if (main.length !== Number(node.size) || createHash("sha256").update(main).digest("hex") !== node.integrity?.hash) {
-    return { ok: false, code: "main-integrity-mismatch" };
-  }
+  const { header, node, data, dataStart, main } = entry;
+  if (!validMain(entry)) return { ok: false, code: "main-integrity-mismatch" };
   const patched = Buffer.from(patchMain(main.toString("utf8")), "utf8");
   if (patched.equals(main)) return { ok: true, changed: false };
   const desktopVersion = await readDesktopVersion(asarPath);
@@ -177,10 +205,13 @@ async function installRestartMenuOnce(asarOverride) {
   } catch {
     await copyFile(asarPath, backupPath, 0);
   }
-  const rebuilt = rebuildAsar(header, data, patched, node);
-  const tempPath = asarPath + ".dsh-familiars.tmp";
-  await writeFile(tempPath, rebuilt);
-  await rename(tempPath, asarPath);
+  const rebuilt = rebuildAsar(header, data, patched, node, dataStart - 16);
+  if (!rebuilt.subarray(dataStart, entry.original.length).equals(entry.original.subarray(dataStart))) {
+    throw new Error("asar-data-changed");
+  }
+  await commitAsarHeader(asarPath, entry, rebuilt.subarray(0, dataStart), rebuilt.subarray(entry.original.length));
+  const verified = await readAsarMain(asarPath);
+  if (!validMain(verified) || !verified.main.equals(patched)) throw new Error("restart-patch-verification-failed");
   return { ok: true, changed: true, backup: backupPath };
 }
 async function uninstallRestartMenuOnce(asarOverride) {
@@ -201,16 +232,28 @@ async function uninstallRestartMenuOnce(asarOverride) {
   } catch {
     return { ok: false, code: "backup-missing" };
   }
+  let pristine;
   try {
-    const jsonLength = backup.readUInt32LE(12);
-    JSON.parse(backup.subarray(16, 16 + jsonLength).toString("utf8"));
+    pristine = parseAsarMain(backup);
   } catch {
     return { ok: false, code: "backup-invalid" };
   }
-  if (backup.includes(ENTRY_MARKER)) return { ok: false, code: "backup-invalid" };
-  const tempPath = asarPath + ".dsh-familiars.restore-tmp";
-  await writeFile(tempPath, backup);
-  await rename(tempPath, asarPath);
+  if (pristine.main.includes(ENTRY_MARKER) || !validMain(pristine) || pristine.dataStart !== entry.dataStart || !entry.original.subarray(entry.dataStart, entry.dataStart + pristine.data.length).equals(pristine.data)) {
+    return { ok: false, code: "backup-invalid" };
+  }
+  await commitAsarHeader(asarPath, entry, backup.subarray(0, pristine.dataStart));
+  const verified = await readAsarMain(asarPath);
+  if (!validMain(verified) || !verified.main.equals(pristine.main)) throw new Error("restart-restore-verification-failed");
+  try {
+    const handle = await open(asarPath, "r+");
+    try {
+      await handle.truncate(backup.length);
+      await handle.sync();
+    } finally {
+      await handle.close();
+    }
+  } catch {
+  }
   return { ok: true, changed: true, restored: backupPath };
 }
 async function restartMenuStatus(asarOverride) {

@@ -89,7 +89,7 @@ function saveState(): void {
   if (!petWin || petWin.isDestroyed()) return
   try {
     fs.mkdirSync(DATA_DIR, { recursive: true })
-    fs.writeFileSync(STATE_FILE, JSON.stringify({ bounds: petWin.getBounds(), scale: petScale }), 'utf8')
+    fs.writeFileSync(STATE_FILE, JSON.stringify({ ...loadState(), bounds: petWin.getBounds(), scale: petScale }), 'utf8')
   } catch { /* 落盘失败下次用默认位置 */ }
 }
 
@@ -168,6 +168,11 @@ function createPet(): void {
     ...windowPrefs(),
   })
   petWin.setAlwaysOnTop(true, 'screen-saver')
+  // Windows 透明异形窗拖动/交互后可能丢置顶；宠物没有任务栏入口，被盖住就等于丢了。
+  // 失焦时补挂一次（setAlwaysOnTop 不抢焦点），拖动结束另有补偿。
+  petWin.on('blur', () => {
+    if (petWin && !petWin.isDestroyed()) petWin.setAlwaysOnTop(true, 'screen-saver')
+  })
   updateShape()
   petWin.loadURL(WIDGET_URL)
   petWin.on('move', scheduleSave)
@@ -488,6 +493,10 @@ ipcMain.on('wb-pet:menu', (event, payload) => {
     { label: '重新加载', click: () => { if (petWin && !petWin.isDestroyed()) petWin.reload(); if (bubbleWin && !bubbleWin.isDestroyed()) bubbleWin.webContents.reload() } },
     { label: '关闭宠物窗', click: () => closeAll() },
   ]
+  const payloadRecord = payload !== null && typeof payload === 'object' ? payload as { balance?: unknown; provider?: unknown } : {}
+  if (payloadRecord.balance === true) {
+    template.splice(8, 0, { label: payloadRecord.provider === 'deepseek-account' ? '查询账号余额' : '查询官方余额', click: () => sendPet('balance') })
+  }
   Menu.buildFromTemplate(template).popup({
     window: petWin,
     callback: () => { if (petWin && !petWin.isDestroyed()) petWin.webContents.send('wb-pet:cmd', 'menu-closed') },
@@ -515,7 +524,11 @@ ipcMain.on('wb-pet:act', (event, name: unknown) => {
   if (typeof name !== 'string' || !/^[a-z-]{1,24}$/.test(name)) return
   if (petWin && !petWin.isDestroyed()) petWin.webContents.send('wb-pet:cmd', 'play-action', name)
 })
-ipcMain.on('wb-pet:drag-end', () => { dragOrigin = null })
+ipcMain.on('wb-pet:drag-end', () => {
+  dragOrigin = null
+  // 拖动是置顶丢失的高发路径，拖完立刻补回。
+  if (petWin && !petWin.isDestroyed()) petWin.setAlwaysOnTop(true, 'screen-saver')
+})
 ipcMain.on('wb-pet:pomodoro-state', (event, running: unknown) => { pomodoroRunning = running === true })
 ipcMain.on('wb-pet:quit', () => { closeAll() })
 ipcMain.on('wb-pet:reload', () => { if (petWin && !petWin.isDestroyed()) petWin.reload() })

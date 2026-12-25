@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
 import { zstdDecompressSync, zstdDecompress as zstdDecompressCb } from "node:zlib";
 import { promisify } from "node:util";
-import { restartMenuStatus } from "./restart-patch.js";
+import { installRestartMenu, restartMenuStatus, uninstallRestartMenu } from "./restart-patch.js";
 import { filterDsmlStream } from "./dsml-guard.js";
 import {
   YEAR_REPORT_DEADLINE,
@@ -19,6 +19,13 @@ import {
   reviveAgg,
   summarize
 } from "./year-report.js";
+import {
+  MODEL_DEFAULTS_BASE,
+  installModelDefaults,
+  modelDefaultsView,
+  updateModelDefault
+} from "./model-defaults.js";
+import { createBalanceService } from "./balance.js";
 function errorMessage(error) {
   return error instanceof Error ? error.message : String(error);
 }
@@ -33,6 +40,7 @@ const inject = ["webServer"];
 const BASE = "/dsh-familiars/pet";
 const CLEAN_ID = /^[a-zA-Z0-9][a-zA-Z0-9 _-]{0,63}$/;
 const ACTIVITY_BASE = "/dsh-familiars/activity";
+const BALANCE_BASE = "/dsh-familiars/balance";
 const PET_WINDOW_BASE = "/dsh-familiars/deskpet";
 const ENHANCE_BASE = "/dsh-familiars/enhance";
 const META_BASE = "/dsh-familiars/meta";
@@ -118,15 +126,48 @@ async function scheduleRestartEntry(action) {
   if (process.platform !== "win32") return { ok: false, code: "unsupported-platform" };
   const status = await restartEntryStatusSafe();
   if (status.ok) {
-    if (action === "install" && status.patched) return { ok: true, already: true, patched: true };
-    if (action === "uninstall" && !status.patched) return { ok: true, already: true, patched: false };
+    if (action === "install" && status.patched) {
+      await rm(restartPendingPath(), { force: true }).catch(() => {
+      });
+      return { ok: true, already: true, patched: true };
+    }
+    if (action === "uninstall" && !status.patched) {
+      await rm(restartPendingPath(), { force: true }).catch(() => {
+      });
+      return { ok: true, already: true, patched: false };
+    }
     if (action === "uninstall" && !status.backupAvailable) return { ok: false, code: "backup-missing" };
+  }
+  let deferred = {};
+  try {
+    const immediate = action === "uninstall" ? await uninstallRestartMenu(status.ok ? status.asar : null) : await installRestartMenu(status.ok ? status.asar : null);
+    if (immediate.ok) {
+      await mkdir(restartStateDir(), { recursive: true });
+      await rm(restartPendingPath(), { force: true });
+      const result = { ...immediate, applied: true, action, at: (/* @__PURE__ */ new Date()).toISOString() };
+      await writeFile(restartResultPath(), JSON.stringify(result));
+      await appendFile(restartLogPath(), `${(/* @__PURE__ */ new Date()).toISOString()} immediate: ${JSON.stringify(result)}
+`).catch(() => {
+      });
+      return result;
+    }
+    if (immediate.code !== "asar-not-found") return immediate;
+    deferred = immediate;
+  } catch (error) {
+    const code = errorCode(error);
+    if (!["EPERM", "EBUSY", "EACCES", "ENOENT"].includes(code ?? "")) {
+      return { ok: false, code: "apply-failed", detail: errorMessage(error) };
+    }
+    deferred = { code, detail: errorMessage(error) };
   }
   await mkdir(restartStateDir(), { recursive: true });
   const generation = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
   await writeFile(restartPendingPath(), JSON.stringify({ action, generation, at: (/* @__PURE__ */ new Date()).toISOString() }));
   const watcher = await spawnRestartWatcher(action, generation, status.ok ? status.asar : null);
   if (!watcher.ok) return watcher;
+  await appendFile(restartLogPath(), `${(/* @__PURE__ */ new Date()).toISOString()} deferred: ${JSON.stringify({ generation, immediate: deferred })}
+`).catch(() => {
+  });
   return { ok: true, scheduled: true };
 }
 async function probeStatusExternal() {
@@ -177,13 +218,18 @@ async function restartEntryState() {
       return null;
     }
   };
+  const pending = await readJson(restartPendingPath());
+  const result = await readJson(restartResultPath());
+  const settled = pending && result?.generation === pending.generation && result?.ok === true;
+  if (settled) await rm(restartPendingPath(), { force: true }).catch(() => {
+  });
   const state = {
     ok: true,
     patched: status.ok ? status.patched : null,
     backupAvailable: status.ok ? status.backupAvailable : null,
     statusError: status.ok ? null : status.detail ?? status.code,
-    pending: await readJson(restartPendingPath()),
-    result: await readJson(restartResultPath())
+    pending: settled ? null : pending,
+    result
   };
   try {
     await mkdir(restartStateDir(), { recursive: true });
@@ -2002,12 +2048,21 @@ function apply(ctx) {
   } catch (error) {
     guardNote(`llm/stream \u5B88\u536B\u6CE8\u518C\u5931\u8D25\uFF1A${error instanceof Error ? error.message : String(error)}`);
   }
+  const disposeModelDefaults = installModelDefaults(ctx, logger);
+  const balance = createBalanceService(ctx, {
+    route: () => resolveDefaultRoute(ctx),
+    stateFile: join(process.env.DSH_HOME ?? join(homedir(), ".dsh"), "workbuddy-theme", "pet-window.json"),
+    accountVersion: async () => (await pluginMeta()).version
+  });
+  balance.start();
   let webServer;
   try {
     webServer = ctx.get("webServer");
   } catch {
   }
   if (!webServer) return () => {
+    balance.stop();
+    disposeModelDefaults();
   };
   const install = () => {
     const disposers = [];
@@ -2019,6 +2074,78 @@ function apply(ctx) {
       sendJson(res, 403, { error: "forbidden" });
       return false;
     };
+    add({
+      kind: "prefix",
+      path: MODEL_DEFAULTS_BASE,
+      handler: (req, res) => {
+        void (async () => {
+          const url = new URL(req.url ?? "/", "http://localhost");
+          if (req.method === "GET" && url.pathname === MODEL_DEFAULTS_BASE) {
+            if (!guarded(req, res)) return;
+            sendJson(res, 200, await modelDefaultsView(ctx));
+            return;
+          }
+          if (req.method === "PUT" && url.pathname === MODEL_DEFAULTS_BASE) {
+            if (!guarded(req, res)) return;
+            let payload;
+            try {
+              payload = await readJsonBody(req, 4096);
+            } catch {
+              sendJson(res, 400, { error: { code: "bad_body", message: "\u8BF7\u6C42\u4F53\u4E0D\u662F\u5408\u6CD5 JSON" } });
+              return;
+            }
+            const result = await updateModelDefault(ctx, payload);
+            sendJson(res, result.status, result.body);
+            return;
+          }
+          sendJson(res, 404, { error: "not found" });
+        })().catch((error) => {
+          if (!res.headersSent) sendJson(res, 500, { error: { code: "model_defaults_failed", message: errorMessage(error) } });
+          else res.end();
+        });
+      }
+    });
+    add({
+      kind: "prefix",
+      path: BALANCE_BASE,
+      handler: (req, res) => {
+        void (async () => {
+          if (!guarded(req, res)) return;
+          const path = new URL(req.url ?? "/", "http://localhost").pathname;
+          if (req.method === "GET" && path === BALANCE_BASE) {
+            sendJson(res, 200, balance.snapshot());
+            return;
+          }
+          if (req.method === "POST" && path === `${BALANCE_BASE}/refresh`) {
+            try {
+              sendJson(res, 200, await balance.query());
+            } catch (error) {
+              sendJson(res, 502, { ...balance.snapshot(), error: errorMessage(error) });
+            }
+            return;
+          }
+          if (req.method === "PUT" && path === `${BALANCE_BASE}/settings`) {
+            let payload;
+            try {
+              payload = await readJsonBody(req, 4096);
+            } catch {
+              payload = null;
+            }
+            if (typeof payload?.enabled !== "boolean") {
+              sendJson(res, 400, { error: "enabled required" });
+              return;
+            }
+            await balance.setEnabled(payload.enabled);
+            sendJson(res, 200, balance.snapshot());
+            return;
+          }
+          sendJson(res, 404, { error: "not found" });
+        })().catch(() => {
+          if (!res.headersSent) sendJson(res, 500, { error: "balance route failed" });
+          else res.end();
+        });
+      }
+    });
     add({
       kind: "prefix",
       path: RESTART_BASE,
@@ -2368,7 +2495,7 @@ function apply(ctx) {
               }
             } catch {
             }
-            sendJson(res, 200, { session, model: resolveDefaultRoute(ctx) });
+            sendJson(res, 200, { session, model: resolveDefaultRoute(ctx), balance: balance.snapshot() });
             return;
           }
           if (req.method === "GET" && url.pathname === `${ACTIVITY_BASE}/brief`) {
@@ -2660,6 +2787,7 @@ function apply(ctx) {
               problem: petWindowReadyProblem,
               action: petWindowPendingAction,
               toast: petWindowPendingToast,
+              balanceNotice: balance.snapshot().notice,
               shadeDim: petWindowShadeDim,
               ...currentPetThinkingState()
             });
@@ -2801,6 +2929,8 @@ function apply(ctx) {
       });
     }, 3e3);
     return () => {
+      balance.stop();
+      disposeModelDefaults();
       stopPetWindow();
       for (const dispose of disposers) {
         try {

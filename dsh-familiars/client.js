@@ -1412,6 +1412,30 @@ html[data-dsh-wb-pet="on"][data-dsh-wb-perch-always="on"] .dsh-wb-perch { displa
   z-index: 6;
 }
 
+/* \u5B98\u65B9 API \u8F6E\u540E\u7528\u91CF\uFF1A\u72EC\u7ACB\u6C14\u6CE1\uFF0C\u4E0D\u4E0E\u5F69\u86CB\u7684 4 \u79D2\u5355\u5B9E\u4F8B note \u4E92\u76F8\u8986\u76D6\u3002 */
+.dsh-wb-perch-balance {
+  position: absolute;
+  right: 82px;
+  top: 50%;
+  transform: translateY(-50%);
+  min-width: 118px;
+  max-width: 190px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  background: var(--dsw-alias-bg-layer-1, #fff);
+  border: 1px solid var(--dsw-alias-border-secondary, rgba(15, 23, 42, .1));
+  box-shadow: 0 4px 10px rgba(15, 23, 42, .14);
+  font-size: 11px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-primary);
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 5;
+}
+.dsh-wb-perch-balance > div:first-child {
+  color: var(--dsw-alias-label-secondary);
+}
+
 /* \u6E38\u620F\u7ED3\u675F\u6D6E\u5C42\u91CC\u7684\u5F69\u86CB\u884C\u3002 */
 .dsh-wb-ov-go-eggs {
   display: flex;
@@ -1740,6 +1764,200 @@ html[data-dsh-wb-viz="off"] .dsh-wb-viz { display: none !important; }
 .dsh-wb-tt-asc, .dsh-wb-tt-desc { color: var(--wb-control-on, var(--wb-pets-fallback-control-on)); }
 .dsh-wb-tt-asc::after { content: ' \u2191'; }
 .dsh-wb-tt-desc::after { content: ' \u2193'; }
+
+/* ============ \u5DE5\u4F5C\u533A\u9ED8\u8BA4\u6A21\u578B\uFF1A\u22EF \u83DC\u5355\u5F39\u7A97 ============ */
+.dsh-wb-model-default-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: var(--dsw-alias-bg-mask, rgba(0, 0, 0, .32));
+  color: var(--dsw-alias-label-primary);
+  font-family: var(--dsw-font-sans, sans-serif);
+}
+.dsh-wb-model-default-dialog {
+  display: flex;
+  flex-direction: column;
+  width: min(440px, 100%);
+  max-height: min(680px, calc(100vh - 48px));
+  border: .5px solid var(--dsw-alias-border-l2);
+  border-radius: 8px;
+  background: var(--dsw-alias-bg-layer-1, var(--dsw-alias-bg-base));
+  box-shadow: 0 12px 36px rgba(0, 0, 0, .18);
+  overflow: hidden;
+}
+.dsh-wb-model-default-title { padding: 18px 20px 2px; font-size: 16px; font-weight: 600; line-height: 24px; }
+.dsh-wb-model-default-subtitle { padding: 4px 20px 0; font-size: 13px; line-height: 20px; }
+.dsh-wb-model-default-path {
+  padding: 0 20px;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+  line-height: 18px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.dsh-wb-model-default-desc {
+  padding: 10px 20px 12px;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  line-height: 19px;
+}
+.dsh-wb-model-default-search-row { position: relative; flex-shrink: 0; margin: 2px 20px 3px; }
+.dsh-wb-model-default-search {
+  box-sizing: border-box;
+  width: 100%;
+  height: 30px;
+  padding: 5px 7px;
+  border: 0 solid transparent;
+  border-radius: var(--dsw-radius-md);
+  outline: none;
+  background: transparent;
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 12px;
+  line-height: normal;
+}
+.dsh-wb-model-default-search::placeholder { color: var(--dsw-alias-label-caption); }
+.dsh-wb-model-default-search:focus { border-color: transparent; }
+.dsh-wb-model-default-search:not(:placeholder-shown) { padding-right: 34px; }
+.dsh-wb-model-default-search-clear {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  cursor: pointer;
+}
+.dsh-wb-model-default-search-clear:hover { background: var(--dsw-alias-interactive-bg-hover); }
+.dsh-wb-model-default-search-clear[hidden] { display: none; }
+.dsh-wb-model-default-options {
+  min-height: 96px;
+  max-height: 360px;
+  margin: 0 12px;
+  padding: 4px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  --dsh-scrollbar-thumb: var(--dsw-alias-scrollbar-bg-l2);
+  --dsh-scrollbar-thumb-hover: var(--dsw-alias-scrollbar-hover-l2);
+}
+.dsh-wb-model-default-group { position: relative; }
+.dsh-wb-model-default-group + .dsh-wb-model-default-group { margin-top: 3px; }
+.dsh-wb-model-default-group-start { position: absolute; top: 0; left: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.dsh-wb-model-default-provider {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 4px 7px 2px;
+  border-radius: var(--dsw-radius-md);
+  background: transparent;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 500;
+}
+.dsh-wb-model-default-provider[data-stuck] { background: var(--dsw-alias-menu-group-header-fill, var(--dsw-alias-bg-layer-1)); }
+.dsh-wb-model-default-option {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 34px;
+  padding: 5px 7px;
+  border: 0;
+  border-radius: var(--dsw-radius-md);
+  outline: none;
+  background: transparent;
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 13px;
+  line-height: 18px;
+  text-align: left;
+  cursor: pointer;
+}
+.dsh-wb-model-default-option:hover,
+.dsh-wb-model-default-option:focus-visible { background: var(--dsw-alias-interactive-bg-hover); }
+.dsh-wb-model-default-option.is-on { background: transparent; }
+.dsh-wb-model-default-option-copy { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.dsh-wb-model-default-option-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dsh-wb-model-default-option-check {
+  display: grid;
+  place-items: center;
+  flex: 0 0 14px;
+  margin-left: auto;
+  color: var(--dsw-alias-label-primary);
+  visibility: hidden;
+}
+.dsh-wb-model-default-option.is-on .dsh-wb-model-default-option-check { visibility: visible; }
+.dsh-wb-model-default-loading { padding: 22px 10px; color: var(--dsw-alias-label-tertiary); font-size: 12px; line-height: 20px; text-align: center; }
+.dsh-wb-model-default-error { padding: 0 20px; color: var(--dsw-alias-text-danger, #d92d20); font-size: 12px; line-height: 18px; }
+.dsh-wb-model-default-error:not(:empty) { padding-top: 10px; }
+.dsh-wb-model-default-footer { display: flex; justify-content: flex-end; gap: 8px; padding: 16px 20px 18px; }
+.dsh-wb-model-default-footer button {
+  min-width: 68px;
+  padding: 5px 13px;
+  border: .5px solid var(--dsw-alias-border-l2);
+  border-radius: 5px;
+  font: inherit;
+  font-size: 13px;
+  line-height: 20px;
+  cursor: pointer;
+}
+.dsh-wb-model-default-footer button:disabled { opacity: .45; cursor: default; }
+.dsh-wb-model-default-cancel { background: transparent; color: var(--dsw-alias-label-secondary); }
+.dsh-wb-model-default-cancel:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover); }
+.dsh-wb-model-default-save {
+  border-color: var(--wb-control-on, var(--wb-pets-fallback-control-on)) !important;
+  background: var(--wb-control-on, var(--wb-pets-fallback-control-on));
+  color: var(--dsw-alias-label-inverse, #fff);
+}
+@media (max-width: 520px) {
+  .dsh-wb-model-default-overlay { padding: 12px; }
+  .dsh-wb-model-default-dialog { max-height: calc(100vh - 24px); }
+}
+
+section[data-testid="task-manager-page"] .olCj9W_listRows > li { position: relative; }
+.dsh-wb-schedule-model-card-button {
+  position: absolute;
+  z-index: 3;
+  top: 16px;
+  right: 100px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .15s, color .15s, background-color .15s;
+}
+.dsh-wb-schedule-model-card-button svg { flex: none; }
+section[data-testid="task-manager-page"] .olCj9W_listRows > li:hover > .dsh-wb-schedule-model-card-button,
+section[data-testid="task-manager-page"] .olCj9W_listRows > li:focus-within > .dsh-wb-schedule-model-card-button {
+  opacity: 1;
+  pointer-events: auto;
+}
+.dsh-wb-schedule-model-card-button:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--wb-control-on, var(--wb-pets-fallback-control-on)); }
 
 `;
 
@@ -6149,6 +6367,81 @@ function installPetCareSync() {
   pushPetCareSettings();
 }
 
+// src/client/balance.ts
+var BASE = "/dsh-familiars/balance";
+var HEADERS = { "x-dsh-workbuddy": "dsh" };
+var KEY = "dsh-familiars:balance-auto";
+function balanceAutoEnabled() {
+  try {
+    return localStorage.getItem(KEY) !== "off";
+  } catch {
+    return true;
+  }
+}
+function writeBalanceAuto(enabled) {
+  try {
+    localStorage.setItem(KEY, enabled ? "on" : "off");
+  } catch {
+  }
+}
+async function refreshBalance() {
+  const response = await fetch(`${BASE}/refresh`, { method: "POST", headers: HEADERS, cache: "no-store" });
+  const value = await response.json().catch(() => null);
+  if (!response.ok) throw new Error(typeof value?.error === "string" ? value.error : "\u5B98\u65B9\u4F59\u989D\u67E5\u8BE2\u5931\u8D25");
+  return value;
+}
+function installBalanceSync() {
+  let stopped = false;
+  let queued = false;
+  let last = "";
+  const push = async () => {
+    if (queued || stopped) return;
+    queued = true;
+    try {
+      const enabled = balanceAutoEnabled();
+      if (last === "" || enabled !== (last === "on")) {
+        await fetch(`${BASE}/settings`, {
+          method: "PUT",
+          headers: { ...HEADERS, "content-type": "application/json" },
+          body: JSON.stringify({ enabled }),
+          cache: "no-store"
+        }).catch(() => {
+        });
+        last = enabled ? "on" : "off";
+      }
+    } finally {
+      queued = false;
+    }
+  };
+  void push();
+  const timer = setInterval(() => {
+    void push();
+  }, 1500);
+  return () => {
+    stopped = true;
+    clearInterval(timer);
+  };
+}
+function balanceDifference(before, after) {
+  for (const next of after) {
+    const previous = before.find((item) => item.currency === next.currency);
+    if (!previous) continue;
+    const amount = (Number(previous.total) - Number(next.total)) * 1e6 / 1e6;
+    if (Number.isFinite(amount) && amount > 0) return { currency: next.currency, amount: (Math.round(amount * 1e6) / 1e6).toFixed(6).replace(/0+$/, "").replace(/\.$/, "") };
+  }
+  return null;
+}
+function displayBalance(value) {
+  const amount = Number(value);
+  return Number.isFinite(amount) ? amount.toFixed(2) : value;
+}
+function balanceLines(state, tokens, cost) {
+  const lines = [`\u672C\u8F6E ${tokens.toLocaleString("en-US")} tok`];
+  for (const wallet of state.wallets) lines.push(`${wallet.currency} ${displayBalance(wallet.total)}`);
+  if (cost !== null) lines.push(`\u672C\u6B21\u6263\u8D39 ${cost.currency} ${cost.amount}`);
+  return lines;
+}
+
 // src/client/settings.ts
 var FAMILIARS_META_API = "/dsh-familiars/meta/state";
 var RESTART_ENTRY_API = "/dsh-familiars/restart";
@@ -6212,13 +6505,29 @@ function makeSection(React2) {
     const catalog = props.catalog;
     const groups = catalog && Array.isArray(catalog.providers) ? catalog.providers : [];
     let display = findCatalogModel(catalog, props.value);
-    if (display === null && props.value === "" && catalog && catalog.default) {
+    if (display === null && props.value === "" && props.emptyLabel === void 0 && catalog && catalog.default) {
       display = findCatalogModel(catalog, catalog.default.provider + "/" + catalog.default.model);
     }
     const triggerName = h("span", {
       className: "dsh-wb-modelpick-name" + (display === null ? " is-empty" : ""),
       ...display === null ? {} : { "data-model-id": display.modelId, "data-provider-id": display.providerId }
-    }, display !== null ? display.name : "\u8BF7\u9009\u62E9\u6A21\u578B");
+    }, display !== null ? display.name : props.value === "" && props.emptyLabel !== void 0 ? props.emptyLabel : "\u8BF7\u9009\u62E9\u6A21\u578B");
+    const emptyItem = props.emptyLabel === void 0 ? null : h(
+      "button",
+      {
+        key: "follow-default",
+        type: "button",
+        role: "menuitemradio",
+        "aria-checked": props.value === "" ? "true" : "false",
+        className: "dsh-wb-modelpick-item" + (props.value === "" ? " is-on" : ""),
+        onClick: () => {
+          props.onChange("");
+          setOpen(false);
+        }
+      },
+      h("span", null, props.emptyLabel),
+      props.value === "" ? h("span", { className: "dsh-wb-modelpick-check", "aria-hidden": "true" }, "\u2713") : null
+    );
     return h(
       "div",
       { className: "dsh-wb-modelpick", ref: rootRef },
@@ -6238,7 +6547,7 @@ function makeSection(React2) {
       open ? h(
         "div",
         { className: "dsh-wb-modelpick-menu", role: "menu" },
-        groups.length === 0 ? h("div", { className: "dsh-wb-modelpick-empty" }, "\u6A21\u578B\u5217\u8868\u4E0D\u53EF\u7528\uFF08\u9700\u91CD\u542F DSH \u540E\u53EF\u7528\uFF09") : groups.map((group) => h(
+        groups.length === 0 && emptyItem === null ? h("div", { className: "dsh-wb-modelpick-empty" }, "\u6A21\u578B\u5217\u8868\u4E0D\u53EF\u7528\uFF08\u9700\u91CD\u542F DSH \u540E\u53EF\u7528\uFF09") : [emptyItem, ...groups.map((group) => h(
           "div",
           { key: group.id, className: "dsh-wb-modelpick-group" },
           h("div", { className: "dsh-wb-modelpick-group-title" }, group.name),
@@ -6262,7 +6571,7 @@ function makeSection(React2) {
               selected ? h("span", { className: "dsh-wb-modelpick-check", "aria-hidden": "true" }, "\u2713") : null
             );
           })
-        ))
+        ))]
       ) : null
     );
   }
@@ -6306,6 +6615,7 @@ function makeSection(React2) {
     const [petCare, setPetCare] = React2.useState(petCareEnabled);
     const [petChat, setPetChat] = React2.useState(petChatEnabled);
     const [petDrink, setPetDrink] = React2.useState(petDrinkEnabled);
+    const [balanceAuto, setBalanceAuto] = React2.useState(balanceAutoEnabled);
     const [petWinError, setPetWinError] = React2.useState(petWindowErrorText);
     const [restartEntry, setRestartEntry] = React2.useState("off");
     const [restartEntryBusy, setRestartEntryBusy] = React2.useState(false);
@@ -6581,10 +6891,12 @@ function makeSection(React2) {
           throw new Error(messages[code] ?? "\u64CD\u4F5C\u5931\u8D25\uFF0C\u5BBF\u4E3B\u6587\u4EF6\u672A\u4FEE\u6539\u3002");
         }
         setRestartEntry(id);
-        if (result.already) {
+        if (result.applied) {
+          setRestartEntryStatus(id === "on" ? "\u5DF2\u542F\u7528\uFF1A\u4E0B\u6B21\u91CD\u542F DSH \u540E\uFF0C\u5E94\u7528\u83DC\u5355\u548C\u7CFB\u7EDF\u6258\u76D8\u4F1A\u663E\u793A\u91CD\u542F\u9879\u3002" : "\u5DF2\u5173\u95ED\uFF1A\u4E0B\u6B21\u91CD\u542F DSH \u540E\u6062\u590D\u5BBF\u4E3B\u539F\u59CB\u83DC\u5355\u3002");
+        } else if (result.already) {
           setRestartEntryStatus(id === "on" ? "\u91CD\u542F\u5165\u53E3\u5DF2\u662F\u542F\u7528\u72B6\u6001\u3002" : "\u91CD\u542F\u5165\u53E3\u5DF2\u662F\u5173\u95ED\u72B6\u6001\u3002");
         } else {
-          setRestartEntryStatus(id === "on" ? "\u5DF2\u5B89\u6392\u542F\u7528\uFF1A\u9000\u51FA\u5E76\u91CD\u542F DSH \u540E\uFF0C\u5E94\u7528\u83DC\u5355\u548C\u7CFB\u7EDF\u6258\u76D8\u4F1A\u663E\u793A\u91CD\u542F\u9879\u3002" : "\u5DF2\u5B89\u6392\u5173\u95ED\uFF1A\u9000\u51FA DSH \u65F6\u81EA\u52A8\u8FD8\u539F\u539F\u59CB app.asar\uFF0C\u91CD\u542F\u540E\u751F\u6548\u3002");
+          setRestartEntryStatus(id === "on" ? "\u5BBF\u4E3B\u6587\u4EF6\u6682\u65F6\u88AB\u5360\u7528\uFF0C\u5DF2\u5B89\u6392\u542F\u7528\uFF1A\u5B8C\u5168\u9000\u51FA DSH \u65F6\u81EA\u52A8\u5B8C\u6210\uFF0C\u4E0B\u6B21\u542F\u52A8\u751F\u6548\u3002" : "\u5BBF\u4E3B\u6587\u4EF6\u6682\u65F6\u88AB\u5360\u7528\uFF0C\u5DF2\u5B89\u6392\u5173\u95ED\uFF1A\u5B8C\u5168\u9000\u51FA DSH \u65F6\u81EA\u52A8\u8FD8\u539F\uFF0C\u4E0B\u6B21\u542F\u52A8\u751F\u6548\u3002");
         }
       } catch (error) {
         setRestartEntryStatus(error instanceof Error ? error.message : "\u64CD\u4F5C\u5931\u8D25\u3002");
@@ -6753,7 +7065,7 @@ function makeSection(React2) {
       }),
       h(Row, {
         label: "\u5E94\u7528\u91CD\u542F\u5165\u53E3",
-        desc: "\u5728\u5E94\u7528\u83DC\u5355\u548C\u7CFB\u7EDF\u6258\u76D8\u663E\u793A\u201C\u91CD\u542F DeepSeek Harness\u201D\uFF0C\u91CD\u542F\u6CBF\u7528\u5BBF\u4E3B\u4EFB\u52A1\u786E\u8BA4\u3002DSH \u8FD0\u884C\u4E2D\u6539\u4E0D\u4E86 app.asar\uFF0C\u5F00/\u5173\u90FD\u5728\u9000\u51FA\u5E76\u91CD\u542F DSH \u540E\u751F\u6548\uFF1B\u5173\u95ED\u4F1A\u81EA\u52A8\u8FD8\u539F\u539F\u59CB\u5907\u4EFD\u3002",
+        desc: "\u5728\u5E94\u7528\u83DC\u5355\u548C\u7CFB\u7EDF\u6258\u76D8\u663E\u793A\u201C\u91CD\u542F DeepSeek Harness\u201D\uFF0C\u91CD\u542F\u6CBF\u7528\u5BBF\u4E3B\u4EFB\u52A1\u786E\u8BA4\u3002\u5F00\u5173\u7ACB\u5373\u5199\u5165\u5BBF\u4E3B\uFF0C\u4E0B\u6B21\u91CD\u542F\u751F\u6548\uFF1B\u5173\u95ED\u4F1A\u8FD8\u539F\u539F\u59CB\u5907\u4EFD\u3002",
         control: h(Segmented, {
           value: restartEntry,
           options: [
@@ -6806,6 +7118,19 @@ function makeSection(React2) {
             const next = id === "on";
             writePetThinkingEnabled(next);
             setPetThinking(next);
+          }
+        })
+      }),
+      h(Row, {
+        label: "\u5B98\u65B9 / \u8D26\u53F7\u4F59\u989D\u63D0\u9192",
+        desc: "\u4EC5\u5F53\u524D\u6A21\u578B\u8D70 DeepSeek \u5B98\u65B9 API \u6216 DSH \u8D26\u53F7\u65F6\u751F\u6548\uFF1A\u542F\u52A8\u540E\u67E5\u8BE2\u4E00\u6B21\uFF0C\u4E4B\u540E\u6BCF 30 \u5206\u949F\u5237\u65B0\uFF1B\u7ACB\u724C\u53EF\u89C1\u65F6\u6BCF\u8F6E\u7ED3\u675F\u663E\u793A\u672C\u8F6E tokens\u3001\u6700\u65B0\u4F59\u989D\u548C\u53EF\u786E\u8BA4\u7684\u6263\u8D39\uFF0C\u4F59\u989D\u8DE8\u4F4E\u6863\u4F4D\u6216\u8017\u5C3D\u65F6\u63D0\u9192\u3002\u63D2\u4EF6\u6269\u5C55\u6A21\u578B\u4E0D\u67E5\u8BE2\u3001\u4E0D\u663E\u793A\u3002\u5B98\u65B9 API \u4F7F\u7528\u5BBF\u4E3B Key\uFF1BDSH \u8D26\u53F7\u76F4\u63A5\u8BFB\u5BBF\u4E3B\u8D26\u53F7\u94B1\u5305\uFF0C\u4E0D\u9700\u8981 Key\u3002\u5173\u95ED\u540E\u505C\u6B62\u81EA\u52A8\u67E5\u8BE2\u4E0E\u63D0\u9192\uFF0C\u684C\u5BA0\u53F3\u952E\u4ECD\u53EF\u624B\u52A8\u67E5\u8BE2\u3002\u9ED8\u8BA4\u5F00\u3002",
+        control: h(Segmented, {
+          value: balanceAuto ? "on" : "off",
+          options: [{ id: "on", label: "\u5F00" }, { id: "off", label: "\u5173" }],
+          onChange: (id) => {
+            const next = id === "on";
+            writeBalanceAuto(next);
+            setBalanceAuto(next);
           }
         })
       }),
@@ -8147,9 +8472,79 @@ function makePerch(React2) {
     const h = React2.createElement;
     const [pet, setPet] = React2.useState(lastPet);
     const [cardOpen, setCardOpen] = React2.useState(false);
+    const [balanceBubble, setBalanceBubble] = React2.useState([]);
     const [, force] = React2.useReducer((x) => x + 1, 0);
     const pressRef = React2.useRef(null);
     const idRef = React2.useRef(null);
+    const perchRef = React2.useRef(null);
+    React2.useEffect(() => {
+      let live = true;
+      let initialized = false;
+      let signature = "";
+      let previousWallets = [];
+      let poll = null;
+      let hide = null;
+      const visible = () => {
+        const node = perchRef.current;
+        if (node === null || node.getClientRects().length === 0) return false;
+        const style = getComputedStyle(node);
+        return style.display !== "none" && style.visibility !== "hidden" && Number(style.opacity) > 0;
+      };
+      const pull = async () => {
+        let info = null;
+        try {
+          const response = await fetch("/dsh-familiars/activity/focus", { headers: { "x-dsh-workbuddy": "dsh" }, cache: "no-store" });
+          if (response.ok) info = await response.json();
+        } catch {
+        }
+        if (!live) return;
+        const session = info?.session;
+        const supported = info?.model?.provider === "deepseek-official" || info?.model?.provider === "deepseek-account";
+        const nextSignature = session === null || session === void 0 ? "" : [session.id, session.turns, session.updatedAt, session.lastTurnTokens, session.status].join(":");
+        const balance = info?.balance;
+        const nextWallets = supported && Array.isArray(balance?.wallets) ? balance.wallets : [];
+        if (!supported) {
+          initialized = false;
+          signature = "";
+          previousWallets = [];
+          setBalanceBubble([]);
+          if (live) poll = setTimeout(() => {
+            void pull();
+          }, 1500);
+          return;
+        }
+        const isNewTurn = initialized && nextSignature !== "" && nextSignature !== signature && session?.status !== "running";
+        const beforeTurnWallets = previousWallets;
+        const tokens = Number(session?.lastTurnTokens);
+        signature = nextSignature;
+        initialized = true;
+        if (nextWallets.length > 0) previousWallets = nextWallets;
+        if (isNewTurn && visible() && balanceAutoEnabled() && Number.isFinite(tokens) && tokens > 0) {
+          try {
+            const state = await refreshBalance();
+            if (live && visible() && state.supported && state.updatedAt > 0 && Date.now() - state.updatedAt <= 10 * 6e4) {
+              const confirmed = balanceDifference(beforeTurnWallets, state.wallets);
+              previousWallets = state.wallets;
+              setBalanceBubble(balanceLines(state, tokens, confirmed));
+              if (hide !== null) clearTimeout(hide);
+              hide = setTimeout(() => {
+                if (live) setBalanceBubble([]);
+              }, 8e3);
+            }
+          } catch {
+          }
+        }
+        if (live) poll = setTimeout(() => {
+          void pull();
+        }, 1500);
+      };
+      void pull();
+      return () => {
+        live = false;
+        if (poll !== null) clearTimeout(poll);
+        if (hide !== null) clearTimeout(hide);
+      };
+    }, []);
     React2.useEffect(() => {
       let live = true;
       const load = () => {
@@ -8254,6 +8649,7 @@ function makePerch(React2) {
       h("button", {
         type: "button",
         className: "dsh-wb-perch",
+        ref: perchRef,
         title: pet.name + " \xB7 \u5DE6\u952E\u6253\u5F00\u8BBE\u7F6E \xB7 \u53F3\u952E\u8EAB\u4EFD\u724C",
         "aria-label": "\u6253\u5F00 Familiars \u8BBE\u7F6E",
         style: petFrameStyle(pet, 72),
@@ -8273,8 +8669,461 @@ function makePerch(React2) {
         idRow("\u5F69\u86CB\u6536\u96C6", `${eggInfo.litCount}/${eggInfo.total} \xB7 ${eggInfo.rating}`),
         idRow("\u8FDE\u7EED\u6253\u5361", streak > 0 ? `${streak} \u5929` : "\u4ECA\u5929\u7B2C\u4E00\u5929")
       ) : null,
+      balanceBubble.length > 0 ? h(
+        "div",
+        { className: "dsh-wb-perch-balance", role: "status" },
+        balanceBubble.map((line, index) => h("div", { key: index }, line))
+      ) : null,
       h(YearReportBubble, null)
     );
+  };
+}
+
+// src/client/model-defaults.ts
+var MODEL_DEFAULTS_API = "/dsh-familiars/model-defaults";
+async function loadModelDefaults() {
+  const value = await jsonOrNull(MODEL_DEFAULTS_API);
+  return value !== null && Array.isArray(value.workspaces) && Array.isArray(value.schedules) ? value : null;
+}
+async function saveModelDefault(scope, id, selection) {
+  const response = await fetch(MODEL_DEFAULTS_API, {
+    method: "PUT",
+    headers: { "content-type": "application/json", "x-dsh-workbuddy": "dsh" },
+    body: JSON.stringify({ scope, id, selection }),
+    cache: "no-store"
+  });
+  const result = await response.json().catch(() => null);
+  if (!response.ok || result === null || !Array.isArray(result.workspaces) || !Array.isArray(result.schedules)) {
+    throw new Error(result?.error?.message ?? "\u4FDD\u5B58\u5931\u8D25\uFF08HTTP " + response.status + "\uFF09");
+  }
+  return result;
+}
+function installModelDefaultErrorWatch() {
+  let live = true;
+  let timer = null;
+  let initialized = false;
+  const seen = /* @__PURE__ */ new Set();
+  const pull = async () => {
+    const state = await loadModelDefaults();
+    if (!live) return;
+    if (state !== null) {
+      const current = /* @__PURE__ */ new Set();
+      for (const error of state.errors ?? []) {
+        const key = error.scope + ":" + error.id + ":" + String(error.time);
+        current.add(key);
+        if (initialized && !seen.has(key)) {
+          try {
+            eggShowLocalToast("\u6A21\u578B\u9ED8\u8BA4\u503C\u672A\u751F\u6548\uFF1A" + error.message);
+          } catch {
+          }
+        }
+      }
+      seen.clear();
+      for (const key of current) seen.add(key);
+      initialized = true;
+    }
+    timer = setTimeout(pull, 1e4);
+  };
+  void pull();
+  return () => {
+    live = false;
+    if (timer !== null) clearTimeout(timer);
+  };
+}
+
+// src/client/workspace-model-menu.ts
+var closeActiveDialog = null;
+var WORKSPACE_MODEL_ICON_SRC = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke-width="1"><ellipse cx="7" cy="4" rx="5.5" ry="2" stroke="#6b7280"></ellipse><path d="M1.5 4V12C1.5 13.1 4 14 7 14H8.5M12.5 4V8M1.5 8C1.5 9.1 4 10 7 10H8.5" stroke="#6b7280"></path><path d="M12.8936 10.0361L13.2061 10.5566C13.2296 10.5959 13.2651 10.6562 13.3027 10.707C13.3469 10.7666 13.4148 10.8431 13.5195 10.9023C13.6244 10.9617 13.725 10.9801 13.7988 10.9873C13.8619 10.9934 13.9318 10.9932 13.9775 10.9932H14.6162L14.8896 11.4502L14.5947 11.9443C14.5698 11.9859 14.5312 12.0483 14.5029 12.1084C14.4781 12.1611 14.4514 12.2312 14.4395 12.3164L14.4326 12.4072L14.4395 12.4971C14.4514 12.5825 14.4781 12.6532 14.5029 12.7061C14.5312 12.7661 14.5689 12.8287 14.5938 12.8701L14.8896 13.3633L14.6162 13.8213H13.9775C13.9318 13.8213 13.8619 13.821 13.7988 13.8271C13.7433 13.8326 13.6728 13.8442 13.5967 13.875L13.5195 13.9121C13.4148 13.9714 13.3469 14.0478 13.3027 14.1074C13.265 14.1583 13.2296 14.2186 13.2061 14.2578L12.8936 14.7783H12.3115L11.999 14.2578C11.9755 14.2186 11.9401 14.1583 11.9023 14.1074C11.8693 14.0628 11.823 14.0083 11.7578 13.959L11.6855 13.9121L11.6074 13.875C11.5316 13.8445 11.4615 13.8325 11.4062 13.8271C11.3432 13.821 11.2733 13.8213 11.2275 13.8213H10.5889L10.3135 13.3633L10.6104 12.8701C10.6352 12.8287 10.6739 12.7661 10.7021 12.7061C10.7352 12.6357 10.7724 12.534 10.7725 12.4072C10.7724 12.2804 10.7352 12.1788 10.7021 12.1084C10.6739 12.0483 10.6353 11.9859 10.6104 11.9443L10.3135 11.4502L10.5889 10.9932H11.2275C11.2733 10.9932 11.3432 10.9934 11.4062 10.9873C11.4801 10.9801 11.5808 10.9616 11.6855 10.9023C11.7903 10.843 11.8582 10.7666 11.9023 10.707C11.94 10.6562 11.9755 10.5959 11.999 10.5566L12.3115 10.0361H12.8936Z" stroke="#6b7280" stroke-miterlimit="10"></path></svg>'
+);
+function element(tag, className, text) {
+  const node = document.createElement(tag);
+  node.className = className;
+  if (text !== void 0) node.textContent = text;
+  return node;
+}
+function spriteIcon(id, size) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("width", String(size));
+  svg.setAttribute("height", String(size));
+  svg.setAttribute("data-icon", id);
+  svg.setAttribute("aria-hidden", "true");
+  const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+  use.setAttribute("href", "#" + id);
+  svg.appendChild(use);
+  return svg;
+}
+function makeWorkspaceModelIcon(React2) {
+  return function WorkspaceModelIcon(props) {
+    const size = typeof props.size === "number" ? props.size : 16;
+    return React2.createElement("img", {
+      src: WORKSPACE_MODEL_ICON_SRC,
+      width: size,
+      height: size,
+      alt: "",
+      "data-icon": "dsw-icon-data-outline-regular",
+      "aria-hidden": "true"
+    });
+  };
+}
+function selectionFromValue(value) {
+  const slash = value.indexOf("/");
+  if (value === "" || slash <= 0 || slash === value.length - 1) return null;
+  return { provider: value.slice(0, slash), model: value.slice(slash + 1) };
+}
+function selectionValue(selection) {
+  return selection === null ? "" : selection.provider + "/" + selection.model;
+}
+function fuzzyMatch(query, text) {
+  const normalized = query.trim().toLocaleLowerCase();
+  if (normalized === "") return true;
+  const candidate = text.toLocaleLowerCase();
+  let at = 0;
+  for (const char of normalized) {
+    at = candidate.indexOf(char, at);
+    if (at < 0) return false;
+    at += 1;
+  }
+  return true;
+}
+function openModelDefaultDialog(target) {
+  closeActiveDialog?.();
+  const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  const overlay = element("div", "dsh-wb-model-default-overlay");
+  const panel = element("div", "dsh-wb-model-default-dialog");
+  panel.setAttribute("role", "dialog");
+  panel.setAttribute("aria-modal", "true");
+  panel.setAttribute("aria-labelledby", "dsh-wb-model-default-title");
+  const title = element("div", "dsh-wb-model-default-title", "\u9009\u62E9\u9ED8\u8BA4\u6A21\u578B");
+  title.id = "dsh-wb-model-default-title";
+  const subtitle = element("div", "dsh-wb-model-default-subtitle", target.displayTitle);
+  const path = element("div", "dsh-wb-model-default-path", target.path ?? "");
+  path.title = target.path ?? "";
+  if (target.path === void 0 || target.path === "") path.hidden = true;
+  const explanation = element("div", "dsh-wb-model-default-desc", target.scope === "workspace" ? "\u53EA\u7528\u4E8E\u8FD9\u4E2A\u5DE5\u4F5C\u533A\u4EE5\u540E\u65B0\u5EFA\u7684\u4F1A\u8BDD\uFF1B\u5DF2\u6709\u4F1A\u8BDD\u548C DSH \u5168\u5C40\u9ED8\u8BA4\u6A21\u578B\u4E0D\u53D8\u3002" : "\u53EA\u7528\u4E8E\u8FD9\u4E2A\u81EA\u52A8\u5316\u4EFB\u52A1\u4E0B\u4E00\u6B21\u6267\u884C\uFF1B\u7559\u7A7A\u65F6\u8DDF\u968F\u6240\u5C5E\u5DE5\u4F5C\u533A\u6216 DSH \u9ED8\u8BA4\u3002");
+  const searchRow = element("div", "dsh-wb-model-default-search-row");
+  searchRow.hidden = false;
+  const search = element("input", "dsh-wb-model-default-search");
+  search.type = "text";
+  search.placeholder = "\u641C\u7D22\u6A21\u578B";
+  search.setAttribute("aria-label", "\u641C\u7D22\u6A21\u578B");
+  search.setAttribute("role", "searchbox");
+  const clearSearch = element("button", "dsh-wb-model-default-search-clear");
+  clearSearch.type = "button";
+  clearSearch.setAttribute("aria-label", "\u6E05\u7A7A\u641C\u7D22");
+  clearSearch.hidden = true;
+  clearSearch.appendChild(spriteIcon("dsw-icon-close-fill-regular", 14));
+  searchRow.append(search, clearSearch);
+  const options = element("div", "dsh-wb-model-default-options scrollable");
+  options.setAttribute("role", "menu");
+  options.setAttribute("aria-label", "\u6A21\u578B");
+  const loading = element("div", "dsh-wb-model-default-loading", "\u6B63\u5728\u8BFB\u53D6\u6A21\u578B\u5217\u8868\u2026");
+  options.appendChild(loading);
+  const error = element("div", "dsh-wb-model-default-error");
+  error.setAttribute("role", "alert");
+  panel.append(title, subtitle, path, explanation, searchRow, options, error);
+  overlay.appendChild(panel);
+  document.body.appendChild(overlay);
+  let live = true;
+  let busy = false;
+  let ready = false;
+  let value = "";
+  let query = "";
+  let groups = [];
+  const optionButtons = /* @__PURE__ */ new Set();
+  const close = () => {
+    if (!live) return;
+    live = false;
+    document.removeEventListener("keydown", onKey, true);
+    overlay.remove();
+    if (closeActiveDialog === close) closeActiveDialog = null;
+    previousFocus?.focus();
+  };
+  closeActiveDialog = close;
+  const syncSelection = () => {
+    for (const button of optionButtons) {
+      const selected = button.dataset.value === value;
+      button.classList.toggle("is-on", selected);
+      button.setAttribute("aria-checked", selected ? "true" : "false");
+      button.disabled = busy;
+    }
+  };
+  const select = (next) => {
+    if (!ready || busy) return;
+    if (next === value) {
+      close();
+      return;
+    }
+    busy = true;
+    error.textContent = "";
+    syncSelection();
+    saveModelDefault(target.scope, target.id, selectionFromValue(next)).then(() => {
+      if (!live) return;
+      try {
+        eggShowLocalToast(target.scope === "workspace" ? "\u5DF2\u4FDD\u5B58\u300C" + target.displayTitle + "\u300D\u7684\u9ED8\u8BA4\u6A21\u578B\uFF0C\u4EE5\u540E\u65B0\u5EFA\u4F1A\u8BDD\u751F\u6548" : "\u5DF2\u4FDD\u5B58\u81EA\u52A8\u5316\u4EFB\u52A1\u300C" + target.displayTitle + "\u300D\u7684\u9ED8\u8BA4\u6A21\u578B");
+      } catch {
+      }
+      close();
+    }).catch((reason) => {
+      if (!live) return;
+      busy = false;
+      error.textContent = reason instanceof Error ? reason.message : "\u4FDD\u5B58\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5\u3002";
+      syncSelection();
+    });
+  };
+  const addOption = (next, label, parent, provider) => {
+    const button = element("button", "dsh-wb-model-default-option");
+    button.type = "button";
+    button.dataset.value = next;
+    button.title = label;
+    button.setAttribute("role", "menuitemradio");
+    button.setAttribute("aria-checked", "false");
+    const copy = element("span", "dsh-wb-model-default-option-copy");
+    const name = element("span", "dsh-wb-model-default-option-name", label);
+    if (provider !== void 0) {
+      name.dataset.providerId = provider;
+      name.dataset.modelId = next.slice(next.indexOf("/") + 1);
+    }
+    copy.appendChild(name);
+    const check = element("span", "dsh-wb-model-default-option-check");
+    check.appendChild(spriteIcon("dsw-icon-check-outline-regular", 14));
+    check.setAttribute("aria-hidden", "true");
+    button.append(copy, check);
+    button.addEventListener("click", () => select(next));
+    optionButtons.add(button);
+    parent.appendChild(button);
+  };
+  const syncStickyHeadings = () => {
+    const top = options.getBoundingClientRect().top;
+    for (const section of options.querySelectorAll("[data-menu-group]")) {
+      const heading = section.querySelector("[data-menu-group-heading]");
+      if (heading === null) continue;
+      const rect = section.getBoundingClientRect();
+      heading.toggleAttribute("data-stuck", rect.top <= top + 1 && rect.bottom > top + 20);
+    }
+  };
+  options.addEventListener("scroll", syncStickyHeadings);
+  const renderOptions = (focusSelected = false) => {
+    options.replaceChildren();
+    optionButtons.clear();
+    if (query.trim() === "") addOption("", "\u8DDF\u968F DSH \u9ED8\u8BA4", options);
+    let visibleModels = 0;
+    for (const group of groups) {
+      const models = group.models.filter((model) => fuzzyMatch(query, model.name + " " + model.id));
+      if (models.length === 0) continue;
+      visibleModels += models.length;
+      const section = element("section", "dsh-wb-model-default-group");
+      section.setAttribute("role", "group");
+      section.dataset.menuGroup = "";
+      const start = element("span", "dsh-wb-model-default-group-start");
+      start.setAttribute("aria-hidden", "true");
+      start.dataset.menuGroupStart = "";
+      const heading = element("div", "dsh-wb-model-default-provider", group.name || group.id);
+      heading.dataset.menuGroupHeading = "";
+      section.append(start, heading);
+      for (const model of models) addOption(group.id + "/" + model.id, model.name || model.id, section, group.id);
+      options.appendChild(section);
+    }
+    if (visibleModels === 0 && query.trim() !== "") {
+      options.appendChild(element("div", "dsh-wb-model-default-loading", "\u6CA1\u6709\u5339\u914D\u7684\u6A21\u578B"));
+    }
+    syncSelection();
+    syncStickyHeadings();
+    if (focusSelected) {
+      const selected = [...optionButtons].find((button) => button.dataset.value === value);
+      selected?.scrollIntoView({ block: "nearest" });
+      (selected ?? search).focus();
+    }
+  };
+  const onKey = (event) => {
+    if (event.key === "Escape") {
+      event.stopPropagation();
+      close();
+      return;
+    }
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      const buttons = [...optionButtons].filter((button) => !button.disabled);
+      if (buttons.length > 0) {
+        event.preventDefault();
+        const current = buttons.findIndex((button) => button === document.activeElement);
+        const offset = event.key === "ArrowDown" ? 1 : -1;
+        const next = current < 0 ? offset > 0 ? 0 : buttons.length - 1 : (current + offset + buttons.length) % buttons.length;
+        buttons[next].focus();
+        return;
+      }
+    }
+    if (event.key !== "Tab") return;
+    const focusable = [...panel.querySelectorAll('button:not(:disabled), input:not(:disabled), [tabindex="0"]')];
+    if (focusable.length === 0) return;
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  };
+  document.addEventListener("keydown", onKey, true);
+  overlay.addEventListener("mousedown", (event) => {
+    if (event.target === overlay) close();
+  });
+  search.addEventListener("input", () => {
+    query = search.value;
+    clearSearch.hidden = query === "";
+    renderOptions();
+  });
+  clearSearch.addEventListener("click", () => {
+    search.value = "";
+    query = "";
+    clearSearch.hidden = true;
+    renderOptions();
+    search.focus();
+  });
+  void Promise.all([loadModelDefaults(), enhanceCatalog()]).then(([defaults, rawCatalog]) => {
+    if (!live) return;
+    loading.remove();
+    const configured = target.scope === "workspace" ? defaults?.workspaces.find((item) => item.id === target.id) : defaults?.schedules.find((item) => item.id === target.id);
+    if (defaults === null || configured === void 0) {
+      error.textContent = target.scope === "workspace" ? "\u6A21\u578B\u914D\u7F6E\u63A5\u53E3\u672A\u5C31\u7EEA\uFF0C\u8BF7\u6574\u542F DSH \u540E\u518D\u8BD5\u3002" : "\u81EA\u52A8\u5316\u4EFB\u52A1\u5DF2\u4E0D\u5B58\u5728\uFF0C\u8BF7\u5237\u65B0\u540E\u91CD\u8BD5\u3002";
+      options.appendChild(element("div", "dsh-wb-model-default-loading", target.scope === "workspace" ? "\u6682\u65F6\u65E0\u6CD5\u8BFB\u53D6\u8FD9\u4E2A\u5DE5\u4F5C\u533A\u3002" : "\u6682\u65F6\u65E0\u6CD5\u8BFB\u53D6\u8FD9\u4E2A\u81EA\u52A8\u5316\u4EFB\u52A1\u3002"));
+      return;
+    }
+    value = selectionValue(configured.selection);
+    groups = rawCatalog?.providers ?? [];
+    const modelCount = groups.reduce((total, group) => total + (Array.isArray(group.models) ? group.models.length : 0), 0);
+    if (modelCount === 0) {
+      options.appendChild(element("div", "dsh-wb-model-default-loading", "DSH \u6A21\u578B\u5217\u8868\u4E3A\u7A7A\u3002"));
+      return;
+    }
+    ready = true;
+    searchRow.style.display = modelCount > 4 ? "block" : "none";
+    renderOptions(true);
+  }).catch(() => {
+    if (!live) return;
+    loading.textContent = "\u6A21\u578B\u5217\u8868\u8BFB\u53D6\u5931\u8D25\uFF0C\u8BF7\u5173\u95ED\u540E\u91CD\u8BD5\u3002";
+  });
+}
+function installWorkspaceModelMenu(ctx, React2) {
+  const contextMenus = ctx.contextMenus ?? ctx.get("contextMenus");
+  if (!contextMenus || typeof contextMenus.register !== "function") return () => {
+  };
+  const disposers = [];
+  const slots = ctx.get("slots");
+  if (React2 !== null && slots) {
+    try {
+      disposers.push(slots.inject("contextMenu.icon", function* () {
+        yield slots.register({
+          name: "contextMenu.icon",
+          key: "workspace.familiarsDefaultModel"
+        }, makeWorkspaceModelIcon(React2));
+      }));
+    } catch {
+    }
+  }
+  disposers.push(contextMenus.register({
+    id: "workspace.familiarsDefaultModel",
+    target: "workspace",
+    order: 200,
+    resolve: (target) => [{
+      id: "familiars-default-model",
+      label: "\u9009\u62E9\u9ED8\u8BA4\u6A21\u578B",
+      icon: { key: "workspace.familiarsDefaultModel", src: WORKSPACE_MODEL_ICON_SRC },
+      run: () => openModelDefaultDialog({ scope: "workspace", id: target.workspaceId, displayTitle: target.displayTitle, path: target.path })
+    }]
+  }));
+  return () => {
+    for (const dispose2 of disposers) {
+      try {
+        dispose2?.();
+      } catch {
+      }
+    }
+    closeActiveDialog?.();
+  };
+}
+
+// src/client/schedule-model-entry.ts
+function taskRecord(row) {
+  let fiber = null;
+  for (const key of Object.getOwnPropertyNames(row)) {
+    if (key.startsWith("__reactFiber$")) {
+      fiber = row[key];
+      break;
+    }
+  }
+  let current = fiber;
+  for (let depth = 0; current !== null && depth < 16; depth += 1) {
+    const props = current.memoizedProps;
+    const record = props !== null && typeof props === "object" ? props.record : null;
+    if (record !== null && typeof record === "object") {
+      const candidate = record;
+      if (typeof candidate.id === "string" && candidate.id !== "") {
+        return {
+          id: candidate.id,
+          ...typeof candidate.name === "string" ? { name: candidate.name } : {},
+          ...typeof candidate.prompt === "string" ? { prompt: candidate.prompt } : {}
+        };
+      }
+    }
+    current = current.return;
+  }
+  return null;
+}
+function addButton(row, record) {
+  const item = row.parentElement;
+  if (item === null) return;
+  let button = item.querySelector(":scope > .dsh-wb-schedule-model-card-button");
+  if (button === null) {
+    button = document.createElement("button");
+    button.type = "button";
+    button.className = "dsh-wb-schedule-model-card-button";
+    button.innerHTML = '<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true"><ellipse cx="7" cy="4" rx="5.5" ry="2"></ellipse><path d="M1.5 4v8c0 1.1 2.5 2 5.5 2h1M12.5 4v4M1.5 8c0 1.1 2.5 2 5.5 2h1"></path></svg>';
+    button.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      const current = taskRecord(row);
+      if (current === null) return;
+      openModelDefaultDialog({ scope: "schedule", id: current.id, displayTitle: current.name || "\u81EA\u52A8\u5316\u4EFB\u52A1" });
+    });
+    item.appendChild(button);
+  }
+  const label = record.name || "\u81EA\u52A8\u5316\u4EFB\u52A1";
+  button.title = "\u8BBE\u7F6E\u300C" + label + "\u300D\u7684\u9ED8\u8BA4\u6A21\u578B";
+  button.setAttribute("aria-label", "\u8BBE\u7F6E\u81EA\u52A8\u5316\u4EFB\u52A1\u300C" + label + "\u300D\u7684\u9ED8\u8BA4\u6A21\u578B");
+}
+function installScheduleModelEntry() {
+  let disposed = false;
+  let observer = null;
+  let frame = 0;
+  const pageSelector = 'section[data-testid="task-manager-page"]';
+  const rowSelector = "button.olCj9W_row";
+  const sync = () => {
+    frame = 0;
+    if (disposed) return;
+    const page = document.querySelector(pageSelector);
+    if (page === null) {
+      document.querySelectorAll(".dsh-wb-schedule-model-card-button").forEach((button) => button.remove());
+      return;
+    }
+    for (const row of page.querySelectorAll(rowSelector)) {
+      const record = taskRecord(row);
+      if (record !== null) addButton(row, record);
+    }
+  };
+  const scheduleSync = () => {
+    if (frame !== 0 || disposed) return;
+    frame = requestAnimationFrame(sync);
+  };
+  observer = new MutationObserver(scheduleSync);
+  observer.observe(document.body, { childList: true, subtree: true });
+  sync();
+  return () => {
+    disposed = true;
+    observer?.disconnect();
+    if (frame !== 0) cancelAnimationFrame(frame);
+    document.querySelectorAll(".dsh-wb-schedule-model-card-button").forEach((button) => button.remove());
   };
 }
 
@@ -8289,7 +9138,7 @@ function configureReact(loader) {
   }
 }
 configureReact(require);
-var inject = ["slots"];
+var inject = ["slots", "contextMenus"];
 var WIDGET_STYLE_ID = "dsh-familiars-css";
 function installWidgetStyle() {
   const existing = document.getElementById(WIDGET_STYLE_ID);
@@ -8353,10 +9202,14 @@ function apply(ctx) {
   track(installPetHooks());
   track(installPetThinkingWatch());
   installPetCareSync();
+  track(installBalanceSync());
   track(installEggHooks());
   track(watchPendingSessions());
   installBuddyActivity(ctx);
   installBuddyCompletionWatch(ctx);
+  track(installModelDefaultErrorWatch());
+  track(installWorkspaceModelMenu(ctx, React));
+  track(installScheduleModelEntry());
   void syncPetWindow();
   window.addEventListener("focus", () => {
     focusState.lastFocusAt = Date.now();

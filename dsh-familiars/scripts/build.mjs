@@ -43,7 +43,7 @@ const targets = [
   {
     name: 'server',
     options: {
-      entryPoints: ['src/server/index.ts', 'src/server/dsml-guard.ts', 'src/server/restart-patch.ts', 'src/server/restart-watch.ts', 'src/server/year-report.ts'],
+      entryPoints: ['src/server/index.ts', 'src/server/dsml-guard.ts', 'src/server/restart-patch.ts', 'src/server/restart-watch.ts', 'src/server/year-report.ts', 'src/server/model-defaults.ts', 'src/server/balance.ts'],
       bundle: false,
       format: 'esm',
       platform: 'node',
@@ -67,7 +67,7 @@ const targets = [
   {
     name: 'test',
     options: {
-      entryPoints: ['test/dsml-guard.test.ts', 'test/year-report.test.ts'],
+      entryPoints: ['test/dsml-guard.test.ts', 'test/year-report.test.ts', 'test/model-defaults.test.ts', 'test/balance.test.ts'],
       // 测试直接 import TS 源码并打包成自包含产物，避免引用根目录构建产物造成路径错位。
       bundle: true,
       format: 'esm',

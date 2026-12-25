@@ -1,8 +1,8 @@
-/* 「应用重启入口」开关的守候进程：DSH 运行中 app.asar 被占用无法替换，
-   由设置页登记意图后拉起本脚本，等宿主进程退出再换文件并写结果。
+/* 「应用重启入口」的兜底守候：正常路径在宿主运行中原地更新 asar；
+   仅临时写入失败时登记意图，由本脚本等待宿主退出后重试并写结果。
    用法：node restart-watch.js --action install|uninstall --generation <id>
      --pids 1,2 --pending <path> --result <path> --log <path> [--asar <path>] */
-import { appendFile, readFile, writeFile } from 'node:fs/promises'
+import { appendFile, readFile, rm, writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { dirname, join, resolve } from 'node:path'
@@ -115,6 +115,7 @@ async function main(): Promise<void> {
   result!.at = new Date().toISOString()
   try { await writeFile(resultPath, JSON.stringify(result)) } catch { /* 结果写不进只能丢 */ }
   await log(`done: ${JSON.stringify(result)}`)
+  if (result.ok && !(await superseded())) await rm(pendingPath!, { force: true }).catch(() => {})
 }
 
 main().catch(async (error) => {

@@ -13,7 +13,7 @@ import { zstdDecompressSync, zstdDecompress as zstdDecompressCb } from 'node:zli
 import { promisify } from 'node:util'
 import type { ChildProcess } from 'node:child_process'
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import { restartMenuStatus } from './restart-patch.js'
+import { installRestartMenu, restartMenuStatus, uninstallRestartMenu } from './restart-patch.js'
 import { filterDsmlStream } from './dsml-guard.js'
 import {
   YEAR_REPORT_DEADLINE,
@@ -27,6 +27,13 @@ import {
   summarize,
 } from './year-report.js'
 import type { SerializedYearAgg, YearAgg } from './year-report.js'
+import {
+  MODEL_DEFAULTS_BASE,
+  installModelDefaults,
+  modelDefaultsView,
+  updateModelDefault,
+} from './model-defaults.js'
+import { createBalanceService } from './balance.js'
 
 /** JSON 请求体、会话事件与磁盘缓存来自外部数据，字段在原有运行时分支中校验。 */
 type UnknownJson = any
@@ -296,6 +303,7 @@ export const inject = ['webServer']
 const BASE = '/dsh-familiars/pet'
 const CLEAN_ID = /^[a-zA-Z0-9][a-zA-Z0-9 _-]{0,63}$/
 const ACTIVITY_BASE = '/dsh-familiars/activity'
+const BALANCE_BASE = '/dsh-familiars/balance'
 const PET_WINDOW_BASE = '/dsh-familiars/deskpet'
 
 const ENHANCE_BASE = '/dsh-familiars/enhance'
@@ -327,8 +335,8 @@ async function writeDsmlGuardState(enabled: boolean): Promise<void> {
   await writeFile(dsmlGuardStatePath(), JSON.stringify({ enabled, at: new Date().toISOString() }))
 }
 
-/* 运行中的 DSH 把 app.asar 锁死（rename EPERM，实测），开关只能登记意图：
-   写 pending 文件 + 拉起独立守候进程，宿主退出后再换 asar，结果写 result 文件。 */
+/* asar 支持原地追加主文件并更新定长头部，运行中即可写入，下次普通重启生效。
+   仅在 Windows 临时拒绝写入时登记 pending，由独立守候进程兜底。 */
 const restartStateDir = () => join(process.env.DSH_HOME ?? join(homedir(), '.dsh'), 'workbuddy-theme')
 const restartPendingPath = () => join(restartStateDir(), 'restart-entry-pending.json')
 const restartResultPath = () => join(restartStateDir(), 'restart-entry-result.json')
@@ -381,18 +389,49 @@ function spawnRestartWatcher(action: RestartAction, generation: string, asarPath
 
 async function scheduleRestartEntry(action: RestartAction): Promise<WatcherResult | Record<string, unknown>> {
   if (process.platform !== 'win32') return { ok: false, code: 'unsupported-platform' }
-  // 状态探测失败（宿主内读 asar 被拦）不阻断登记，守候进程在宿主外重试
   const status = await restartEntryStatusSafe()
   if (status.ok) {
-    if (action === 'install' && status.patched) return { ok: true, already: true, patched: true }
-    if (action === 'uninstall' && !status.patched) return { ok: true, already: true, patched: false }
+    if (action === 'install' && status.patched) {
+      await rm(restartPendingPath(), { force: true }).catch(() => {})
+      return { ok: true, already: true, patched: true }
+    }
+    if (action === 'uninstall' && !status.patched) {
+      await rm(restartPendingPath(), { force: true }).catch(() => {})
+      return { ok: true, already: true, patched: false }
+    }
     if (action === 'uninstall' && !status.backupAvailable) return { ok: false, code: 'backup-missing' }
   }
+
+  let deferred: Record<string, unknown> = {}
+  try {
+    const immediate = action === 'uninstall'
+      ? await uninstallRestartMenu(status.ok ? status.asar : null)
+      : await installRestartMenu(status.ok ? status.asar : null)
+    if (immediate.ok) {
+      await mkdir(restartStateDir(), { recursive: true })
+      await rm(restartPendingPath(), { force: true })
+      const result = { ...immediate, applied: true, action, at: new Date().toISOString() }
+      await writeFile(restartResultPath(), JSON.stringify(result))
+      await appendFile(restartLogPath(), `${new Date().toISOString()} immediate: ${JSON.stringify(result)}\n`).catch(() => {})
+      return result
+    }
+    // 宿主内读取失败时由外部 node 守候兜底；完整性、备份等硬错误立即透出。
+    if (immediate.code !== 'asar-not-found') return immediate
+    deferred = immediate
+  } catch (error) {
+    const code = errorCode(error)
+    if (!['EPERM', 'EBUSY', 'EACCES', 'ENOENT'].includes(code ?? '')) {
+      return { ok: false, code: 'apply-failed', detail: errorMessage(error) }
+    }
+    deferred = { code, detail: errorMessage(error) }
+  }
+
   await mkdir(restartStateDir(), { recursive: true })
   const generation = Date.now().toString(36) + Math.random().toString(36).slice(2, 8)
   await writeFile(restartPendingPath(), JSON.stringify({ action, generation, at: new Date().toISOString() }))
   const watcher = await spawnRestartWatcher(action, generation, status.ok ? status.asar : null)
   if (!watcher.ok) return watcher
+  await appendFile(restartLogPath(), `${new Date().toISOString()} deferred: ${JSON.stringify({ generation, immediate: deferred })}\n`).catch(() => {})
   return { ok: true, scheduled: true }
 }
 
@@ -429,13 +468,17 @@ async function restartEntryState() {
   const readJson = async (path: string): Promise<UnknownJson> => {
     try { return JSON.parse(await readFile(path, 'utf8')) } catch { return null }
   }
+  const pending = await readJson(restartPendingPath())
+  const result = await readJson(restartResultPath())
+  const settled = pending && result?.generation === pending.generation && result?.ok === true
+  if (settled) await rm(restartPendingPath(), { force: true }).catch(() => {})
   const state = {
     ok: true,
     patched: status.ok ? status.patched : null,
     backupAvailable: status.ok ? status.backupAvailable : null,
     statusError: status.ok ? null : (status.detail ?? status.code),
-    pending: await readJson(restartPendingPath()),
-    result: await readJson(restartResultPath()),
+    pending: settled ? null : pending,
+    result,
   }
   try {
     await mkdir(restartStateDir(), { recursive: true })
@@ -2352,12 +2395,20 @@ export function apply(ctx: HostContext): (() => void) | undefined {
   } catch (error) {
     guardNote(`llm/stream 守卫注册失败：${error instanceof Error ? error.message : String(error)}`)
   }
+  // 模型默认值只依赖 Agent / Schedule 服务；没有 Web 路由时执行钩仍然要生效。
+  const disposeModelDefaults = installModelDefaults(ctx, logger)
+  const balance = createBalanceService(ctx, {
+    route: () => resolveDefaultRoute(ctx),
+    stateFile: join(process.env.DSH_HOME ?? join(homedir(), '.dsh'), 'workbuddy-theme', 'pet-window.json'),
+    accountVersion: async () => (await pluginMeta()).version,
+  })
+  balance.start()
 
   let webServer: HostService | undefined
   try {
     webServer = ctx.get('webServer')
   } catch { /* 服务未就绪 */ }
-  if (!webServer) return () => {}
+  if (!webServer) return () => { balance.stop(); disposeModelDefaults() }
 
   const install = (): (() => void) => {
     const disposers: Array<(() => void) | undefined> = []
@@ -2370,6 +2421,68 @@ export function apply(ctx: HostContext): (() => void) | undefined {
       sendJson(res, 403, { error: 'forbidden' })
       return false
     }
+    add({
+      kind: 'prefix',
+      path: MODEL_DEFAULTS_BASE,
+      handler: (req, res) => {
+        void (async () => {
+          const url = new URL(req.url ?? '/', 'http://localhost')
+          if (req.method === 'GET' && url.pathname === MODEL_DEFAULTS_BASE) {
+            if (!guarded(req, res)) return
+            sendJson(res, 200, await modelDefaultsView(ctx))
+            return
+          }
+          if (req.method === 'PUT' && url.pathname === MODEL_DEFAULTS_BASE) {
+            if (!guarded(req, res)) return
+            let payload
+            try {
+              payload = await readJsonBody(req, 4096)
+            } catch {
+              sendJson(res, 400, { error: { code: 'bad_body', message: '请求体不是合法 JSON' } })
+              return
+            }
+            const result = await updateModelDefault(ctx, payload)
+            sendJson(res, result.status, result.body)
+            return
+          }
+          sendJson(res, 404, { error: 'not found' })
+        })().catch((error) => {
+          if (!res.headersSent) sendJson(res, 500, { error: { code: 'model_defaults_failed', message: errorMessage(error) } })
+          else res.end()
+        })
+      },
+    })
+    add({
+      kind: 'prefix',
+      path: BALANCE_BASE,
+      handler: (req, res) => {
+        void (async () => {
+          if (!guarded(req, res)) return
+          const path = new URL(req.url ?? '/', 'http://localhost').pathname
+          if (req.method === 'GET' && path === BALANCE_BASE) {
+            sendJson(res, 200, balance.snapshot())
+            return
+          }
+          if (req.method === 'POST' && path === `${BALANCE_BASE}/refresh`) {
+            try { sendJson(res, 200, await balance.query()) }
+            catch (error) { sendJson(res, 502, { ...balance.snapshot(), error: errorMessage(error) }) }
+            return
+          }
+          if (req.method === 'PUT' && path === `${BALANCE_BASE}/settings`) {
+            let payload
+            try { payload = await readJsonBody(req, 4096) } catch { payload = null }
+            if (typeof payload?.enabled !== 'boolean') {
+              sendJson(res, 400, { error: 'enabled required' })
+              return
+            }
+            await balance.setEnabled(payload.enabled)
+            sendJson(res, 200, balance.snapshot())
+            return
+          }
+          sendJson(res, 404, { error: 'not found' })
+        })().catch(() => { if (!res.headersSent) sendJson(res, 500, { error: 'balance route failed' }); else res.end() })
+      },
+    })
     add({
       kind: 'prefix',
       path: RESTART_BASE,
@@ -2730,7 +2843,7 @@ export function apply(ctx: HostContext): (() => void) | undefined {
                 }
               }
             } catch { /* 解析失败按无会话返回 */ }
-            sendJson(res, 200, { session, model: resolveDefaultRoute(ctx) })
+            sendJson(res, 200, { session, model: resolveDefaultRoute(ctx), balance: balance.snapshot() })
             return
           }
           // 每日简报：今日 + 昨日消耗与连续活跃天数，一天弹一次（数据与概览卡同口径）。
@@ -3018,6 +3131,7 @@ export function apply(ctx: HostContext): (() => void) | undefined {
               readyAt: petWindowReadyAt,
               problem: petWindowReadyProblem,
               action: petWindowPendingAction, toast: petWindowPendingToast,
+              balanceNotice: balance.snapshot().notice,
               shadeDim: petWindowShadeDim,
               ...currentPetThinkingState(),
             })
@@ -3131,6 +3245,8 @@ export function apply(ctx: HostContext): (() => void) | undefined {
     // 冷扫描在启动后自动预热：首次打开概览卡就是缓存好的结果，不用等几十秒。
     setTimeout(() => { void usageHeatmap(ctx).catch(() => {}) }, 3000)
     return () => {
+      balance.stop()
+      disposeModelDefaults()
       stopPetWindow()
       for (const dispose of disposers) {
         try { dispose?.() } catch { /* 已注销 */ }

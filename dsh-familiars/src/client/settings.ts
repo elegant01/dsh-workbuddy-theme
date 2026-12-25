@@ -58,6 +58,7 @@ import {
   petDrinkEnabled,
   writePetDrinkEnabled,
 } from './pet-care.js'
+import { balanceAutoEnabled, writeBalanceAuto } from './balance.js'
 import type { AnyProps, ReactNS } from './host.js'
 import type { Pet, PetInfo } from './pet-core.js'
 import type { CSSProperties, MouseEvent as ReactMouseEvent, ReactNode } from 'react'
@@ -112,6 +113,8 @@ interface ModelPickerProps {
   catalog: ModelCatalog | null
   value: string
   disabled?: boolean
+  /** 提供时增加清空项；不传则保持「增强用模型」原有行为。 */
+  emptyLabel?: string
   onChange: (value: string) => void
 }
 
@@ -196,13 +199,27 @@ export function makeSection(React: ReactNS) {
     const catalog = props.catalog
     const groups = catalog && Array.isArray(catalog.providers) ? catalog.providers : []
     let display = findCatalogModel(catalog, props.value)
-    if (display === null && props.value === '' && catalog && catalog.default) {
+    if (display === null && props.value === '' && props.emptyLabel === undefined && catalog && catalog.default) {
       display = findCatalogModel(catalog, catalog.default.provider + '/' + catalog.default.model)
     }
     const triggerName = h('span', {
       className: 'dsh-wb-modelpick-name' + (display === null ? ' is-empty' : ''),
       ...(display === null ? {} : { 'data-model-id': display.modelId, 'data-provider-id': display.providerId }),
-    }, display !== null ? display.name : '请选择模型')
+    }, display !== null ? display.name : props.value === '' && props.emptyLabel !== undefined ? props.emptyLabel : '请选择模型')
+    const emptyItem = props.emptyLabel === undefined ? null : h('button', {
+      key: 'follow-default',
+      type: 'button',
+      role: 'menuitemradio',
+      'aria-checked': props.value === '' ? 'true' : 'false',
+      className: 'dsh-wb-modelpick-item' + (props.value === '' ? ' is-on' : ''),
+      onClick: () => {
+        props.onChange('')
+        setOpen(false)
+      },
+    },
+      h('span', null, props.emptyLabel),
+      props.value === '' ? h('span', { className: 'dsh-wb-modelpick-check', 'aria-hidden': 'true' }, '✓') : null,
+    )
     return h('div', { className: 'dsh-wb-modelpick', ref: rootRef },
       h('button', {
         type: 'button',
@@ -217,9 +234,9 @@ export function makeSection(React: ReactNS) {
       ),
       open
         ? h('div', { className: 'dsh-wb-modelpick-menu', role: 'menu' },
-          groups.length === 0
+          groups.length === 0 && emptyItem === null
             ? h('div', { className: 'dsh-wb-modelpick-empty' }, '模型列表不可用（需重启 DSH 后可用）')
-            : groups.map((group) => h('div', { key: group.id, className: 'dsh-wb-modelpick-group' },
+            : [emptyItem, ...groups.map((group) => h('div', { key: group.id, className: 'dsh-wb-modelpick-group' },
               h('div', { className: 'dsh-wb-modelpick-group-title' }, group.name),
               group.models.map((model) => {
                 const value = group.id + '/' + model.id
@@ -239,7 +256,7 @@ export function makeSection(React: ReactNS) {
                   selected ? h('span', { className: 'dsh-wb-modelpick-check', 'aria-hidden': 'true' }, '✓') : null,
                 )
               }),
-            )),
+            ))],
         )
         : null,
     )
@@ -285,6 +302,7 @@ export function makeSection(React: ReactNS) {
     const [petCare, setPetCare] = React.useState(petCareEnabled)
     const [petChat, setPetChat] = React.useState(petChatEnabled)
     const [petDrink, setPetDrink] = React.useState(petDrinkEnabled)
+    const [balanceAuto, setBalanceAuto] = React.useState(balanceAutoEnabled)
     const [petWinError, setPetWinError] = React.useState(petWindowErrorText)
     const [restartEntry, setRestartEntry] = React.useState('off')
     const [restartEntryBusy, setRestartEntryBusy] = React.useState(false)
@@ -558,12 +576,16 @@ export function makeSection(React: ReactNS) {
           throw new Error(messages[code] ?? '操作失败，宿主文件未修改。')
         }
         setRestartEntry(id)
-        if (result.already) {
+        if (result.applied) {
+          setRestartEntryStatus(id === 'on'
+            ? '已启用：下次重启 DSH 后，应用菜单和系统托盘会显示重启项。'
+            : '已关闭：下次重启 DSH 后恢复宿主原始菜单。')
+        } else if (result.already) {
           setRestartEntryStatus(id === 'on' ? '重启入口已是启用状态。' : '重启入口已是关闭状态。')
         } else {
           setRestartEntryStatus(id === 'on'
-            ? '已安排启用：退出并重启 DSH 后，应用菜单和系统托盘会显示重启项。'
-            : '已安排关闭：退出 DSH 时自动还原原始 app.asar，重启后生效。')
+            ? '宿主文件暂时被占用，已安排启用：完全退出 DSH 时自动完成，下次启动生效。'
+            : '宿主文件暂时被占用，已安排关闭：完全退出 DSH 时自动还原，下次启动生效。')
         }
       } catch (error) {
         setRestartEntryStatus(error instanceof Error ? error.message : '操作失败。')
@@ -709,7 +731,7 @@ export function makeSection(React: ReactNS) {
       }),
       h(Row, {
         label: '应用重启入口',
-        desc: '在应用菜单和系统托盘显示“重启 DeepSeek Harness”，重启沿用宿主任务确认。DSH 运行中改不了 app.asar，开/关都在退出并重启 DSH 后生效；关闭会自动还原原始备份。',
+        desc: '在应用菜单和系统托盘显示“重启 DeepSeek Harness”，重启沿用宿主任务确认。开关立即写入宿主，下次重启生效；关闭会还原原始备份。',
         control: h(Segmented, {
           value: restartEntry,
           options: [
@@ -760,6 +782,19 @@ export function makeSection(React: ReactNS) {
             const next = id === 'on'
             writePetThinkingEnabled(next)
             setPetThinking(next)
+          },
+        }),
+      }),
+      h(Row, {
+        label: '官方 / 账号余额提醒',
+        desc: '仅当前模型走 DeepSeek 官方 API 或 DSH 账号时生效：启动后查询一次，之后每 30 分钟刷新；立牌可见时每轮结束显示本轮 tokens、最新余额和可确认的扣费，余额跨低档位或耗尽时提醒。插件扩展模型不查询、不显示。官方 API 使用宿主 Key；DSH 账号直接读宿主账号钱包，不需要 Key。关闭后停止自动查询与提醒，桌宠右键仍可手动查询。默认开。',
+        control: h(Segmented, {
+          value: balanceAuto ? 'on' : 'off',
+          options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
+          onChange: (id) => {
+            const next = id === 'on'
+            writeBalanceAuto(next)
+            setBalanceAuto(next)
           },
         }),
       }),

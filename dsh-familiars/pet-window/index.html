@@ -132,7 +132,7 @@
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   .info-row { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
-  .info-k { flex: none; width: 34px; font-size: 10px; color: var(--muted); }
+  .info-k { flex: none; width: auto; min-width: 34px; white-space: nowrap; font-size: 10px; color: var(--muted); }
   .info-v {
     flex: 1; min-width: 0; font-size: 11px; color: var(--text);
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
@@ -302,6 +302,7 @@
     state: '/dsh-familiars/activity/state',
     openSession: '/dsh-familiars/activity/open-session',
     focus: '/dsh-familiars/activity/focus',
+    balance: '/dsh-familiars/balance',
     today: '/dsh-familiars/activity/today',
     brief: '/dsh-familiars/activity/brief',
     search: '/dsh-familiars/activity/search',
@@ -369,6 +370,7 @@
   // 彩蛋指令去重：只消费页面启动之后新到的 action/toast，启动前滞留的不重播。
   let lastActionAt = Date.now()
   let lastToastAt = Date.now()
+  let lastBalanceNoticeAt = Date.now() - 30_000
   // 文字气泡展示期间活动渲染让位，避免 loadActivity 把彩蛋卡冲掉。
   let toastActive = false
   let toastTimer = null
@@ -705,6 +707,30 @@
     return Math.round(value / 100000) / 10 + 'M'
   }
 
+  function formatBalance(value) {
+    const amount = Number(value)
+    return Number.isFinite(amount) ? amount.toFixed(2) : String(value)
+  }
+
+  /* 右键「查询官方余额」：手动查询不受自动开关影响，失败必须明确说明。 */
+  async function showBalanceCard() {
+    lastInteractAt = Date.now()
+    if (!window.wbPet || typeof window.wbPet.infoCard !== 'function') return
+    try {
+      const state = await postJson(API.balance + '/refresh')
+      const rows = []
+      for (const wallet of Array.isArray(state.wallets) ? state.wallets : []) {
+        rows.push([wallet.currency + ' 总额', formatBalance(wallet.total)])
+        rows.push([wallet.currency + ' 充值', formatBalance(wallet.toppedUp)])
+        rows.push([wallet.currency + ' 赠送', formatBalance(wallet.granted)])
+      }
+      if (rows.length === 0) rows.push(['余额', '官方接口未返回账户'])
+      window.wbPet.infoCard({ title: state.provider === 'deepseek-account' ? 'DSH 账号余额' : 'DeepSeek 官方余额', rows, foot: '刚刚查询 · 不含任何 API Key' })
+    } catch (error) {
+      window.wbPet.infoCard({ title: '官方余额查询失败', rows: [['原因', error instanceof Error ? error.message : String(error)]], foot: '请检查官方 API Key 与网络' })
+    }
+  }
+
   /* 双击：当前会话信息卡（本轮 / 累计 token、轮数、模型），气泡窗弹出。 */
   async function showSessionCard() {
     lastInteractAt = Date.now()
@@ -724,6 +750,12 @@
       }
       const model = info && info.model && typeof info.model.model === 'string' ? info.model : null
       if (model !== null) rows.push(['模型', (typeof model.provider === 'string' && model.provider !== '' ? model.provider + '/' : '') + model.model])
+      const balance = info && info.balance
+      if (model !== null && balance && balance.supported === true && balance.provider === model.provider && Number(balance.updatedAt) > 0 && Date.now() - Number(balance.updatedAt) < 2 * 60 * 60 * 1000) {
+        for (const wallet of Array.isArray(balance.wallets) ? balance.wallets.slice(0, 8 - rows.length) : []) {
+          rows.push([model.provider === 'deepseek-account' ? '账号余额 ' + wallet.currency : '官方余额 ' + wallet.currency, formatBalance(wallet.total)])
+        }
+      }
       window.wbPet.infoCard({ title: '当前会话', rows, foot: '双击我随时查看' })
     } catch {
       careApiDead = true
@@ -1668,7 +1700,10 @@
     document.addEventListener('contextmenu', (event) => {
       event.preventDefault()
       lastInteractAt = Date.now()
-      if (window.wbPet) window.wbPet.menu()
+      if (!window.wbPet) return
+      getJson(API.balance).then((state) => {
+        if (window.wbPet) window.wbPet.menu({ balance: state && state.supported === true, provider: state && state.provider })
+      }).catch(() => { if (window.wbPet) window.wbPet.menu({ balance: false }) })
     })
     if (window.wbPet && window.wbPet.onCommand) {
       window.wbPet.onCommand((action, value) => {
@@ -1678,6 +1713,7 @@
         else if (action === 'pomodoro') togglePomodoro()
         else if (action === 'dress-changed') void loadCare()
         else if (action === 'detail') void showCareDetail()
+        else if (action === 'balance') void showBalanceCard()
         else if (action === 'next-skin') void nextSkin()
         else if (action === 'play-action') playChatAction(value)
       })
@@ -1771,6 +1807,10 @@
       if (st && st.action && typeof st.action.name === 'string' && st.action.at > lastActionAt) {
         lastActionAt = st.action.at
         playAction(st.action.name === 'hop' ? 'hop' : 'wave')
+      }
+      if (st && st.balanceNotice && typeof st.balanceNotice.text === 'string' && Number(st.balanceNotice.at) > lastBalanceNoticeAt) {
+        lastBalanceNoticeAt = Number(st.balanceNotice.at)
+        if (window.wbPet && window.wbPet.toast) window.wbPet.toast(st.balanceNotice.text)
       }
       if (st && st.toast && typeof st.toast.text === 'string' && st.toast.at > lastToastAt) {
         lastToastAt = st.toast.at

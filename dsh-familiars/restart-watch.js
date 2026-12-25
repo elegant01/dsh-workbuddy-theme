@@ -1,4 +1,4 @@
-import { appendFile, readFile, writeFile } from "node:fs/promises";
+import { appendFile, readFile, rm, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { dirname, join, resolve } from "node:path";
@@ -100,6 +100,8 @@ async function main() {
   } catch {
   }
   await log(`done: ${JSON.stringify(result)}`);
+  if (result.ok && !await superseded()) await rm(pendingPath, { force: true }).catch(() => {
+  });
 }
 main().catch(async (error) => {
   const failure = error;
