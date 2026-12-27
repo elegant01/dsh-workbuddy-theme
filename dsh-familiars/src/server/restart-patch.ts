@@ -133,9 +133,11 @@ function patchMain(source: string): string {
     },
     (input) => {
       if (/if \(quitting\) return;\s*\n\s*restartApplication\(\);/.test(input)) return input
-      const menuCall = /if \(quitting\) return;\s*\n(\s*)app\.relaunch\(\);\s*\n\s*quitWithoutConfirmation\(\);/
+      // 0.4 起宿主菜单的 relaunch 带 relaunchArguments 保留启动参数；0.3 是无参调用
+      const relaunchCall = /app\.relaunch\((?:\{ args: relaunchArguments\(process\.argv\) \})?\)/
+      const menuCall = new RegExp('if \\(quitting\\) return;\\s*\\n(\\s*)' + relaunchCall.source + ';\\s*\\n\\s*quitWithoutConfirmation\\(\\);')
       if (!menuCall.test(input)) throw new Error('restart-menu-callsite-not-found')
-      input = input.replace(menuCall, (whole) => whole.replace(/app\.relaunch\(\);\s*\n\s*quitWithoutConfirmation\(\);/, 'restartApplication();'))
+      input = input.replace(menuCall, (whole) => whole.replace(new RegExp(relaunchCall.source + ';\\s*\\n\\s*quitWithoutConfirmation\\(\\);'), 'restartApplication();'))
       const trayQuitOption = /(\n(\t+)quit: \(\) => \{\n\t+app\.quit\(\);\n\t+\})/
       if (!/restart: \(\) => \{\n\s*restartApplication\(\);/.test(input)) {
         const match = input.match(trayQuitOption)
@@ -148,11 +150,17 @@ function patchMain(source: string): string {
         const declaration = 'const quitConfirmation = new DesktopQuitConfirmation({'
         const declarationAt = input.indexOf(declaration)
         const after = input.slice(declarationAt)
-        const anchor = /\n\tif \(process\.platform === "win32"\) \{\n\t\tipcMain\.handle\(DESKTOP_IPC\.windowsMenu/
+        // 0.4 把 win32 与 linux 合并成单行 handle；0.3 是 win32 独占块
+        const anchor = /\n\tif \(process\.platform === "win32"(?: \|\| process\.platform === "linux")?\) (?:\{\n\t\t)?ipcMain\.handle\(DESKTOP_IPC\.windowsMenu/
         const match = after.match(anchor)
         if (declarationAt < 0 || !match) throw new Error('quit-confirmation-anchor-not-found')
         const at = declarationAt + match.index!
-        const helper = '\n\tconst restartApplication = () => {\n\t\tquitConfirmation.confirm().then((approved) => {\n\t\t\tif (!approved) return;\n\t\t\tapp.relaunch();\n\t\t\tquitWithoutConfirmation();\n\t\t});\n\t};'
+        // 与当前宿主菜单的重启调用一致：0.4 保留启动参数，0.3 维持无参形式
+        // 注意此时菜单处的无 notice 调用已被替换为 restartApplication()，需同时识别恢复逻辑的 argv, notice 形式
+        const relaunch = /relaunchArguments\(process\.argv[,\s)]/.test(input)
+          ? 'app.relaunch({ args: relaunchArguments(process.argv) });'
+          : 'app.relaunch();'
+        const helper = '\n\tconst restartApplication = () => {\n\t\tquitConfirmation.confirm().then((approved) => {\n\t\t\tif (!approved) return;\n\t\t\t' + relaunch + '\n\t\t\tquitWithoutConfirmation();\n\t\t});\n\t};'
         input = input.slice(0, at) + helper + input.slice(at)
       }
       return input

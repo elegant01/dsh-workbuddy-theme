@@ -299,6 +299,18 @@ export function installModelDefaults(ctx: HostContext, logger?: HostAny, filePat
   }
 }
 
+/* 0.4 起 Workspace.path 被移除，目录改读默认环境的主目录；0.3 没有 environments 服务，回退旧字段 */
+function workspaceDirectory(registry: HostAny, workspace: HostAny): string | undefined {
+  const environments = registry?.environments
+  if (environments && typeof environments.mainDirectory === 'function' && workspace?.defaultEnvironmentId) {
+    try {
+      const directory = environments.mainDirectory(workspace.defaultEnvironmentId)
+      if (typeof directory === 'string' && directory) return directory
+    } catch { /* 环境记录缺失时回退旧字段 */ }
+  }
+  return workspace?.path
+}
+
 export async function modelDefaultsView(ctx: HostContext, filePath = modelDefaultsPath()): Promise<HostAny> {
   const store = await readModelDefaultsStore(filePath)
   const registry = ctx.get?.('workspaceRegistry')
@@ -309,7 +321,7 @@ export async function modelDefaultsView(ctx: HostContext, filePath = modelDefaul
     workspaces: workspaces.map((workspace) => ({
       id: workspace.id,
       title: workspace.title,
-      path: workspace.path,
+      path: workspaceDirectory(registry, workspace),
       selection: store.workspaces[workspace.id] ?? null,
     })),
     schedules: schedules.map((entry) => ({

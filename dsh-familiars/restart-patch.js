@@ -105,9 +105,10 @@ function patchMain(source) {
     },
     (input) => {
       if (/if \(quitting\) return;\s*\n\s*restartApplication\(\);/.test(input)) return input;
-      const menuCall = /if \(quitting\) return;\s*\n(\s*)app\.relaunch\(\);\s*\n\s*quitWithoutConfirmation\(\);/;
+      const relaunchCall = /app\.relaunch\((?:\{ args: relaunchArguments\(process\.argv\) \})?\)/;
+      const menuCall = new RegExp("if \\(quitting\\) return;\\s*\\n(\\s*)" + relaunchCall.source + ";\\s*\\n\\s*quitWithoutConfirmation\\(\\);");
       if (!menuCall.test(input)) throw new Error("restart-menu-callsite-not-found");
-      input = input.replace(menuCall, (whole) => whole.replace(/app\.relaunch\(\);\s*\n\s*quitWithoutConfirmation\(\);/, "restartApplication();"));
+      input = input.replace(menuCall, (whole) => whole.replace(new RegExp(relaunchCall.source + ";\\s*\\n\\s*quitWithoutConfirmation\\(\\);"), "restartApplication();"));
       const trayQuitOption = /(\n(\t+)quit: \(\) => \{\n\t+app\.quit\(\);\n\t+\})/;
       if (!/restart: \(\) => \{\n\s*restartApplication\(\);/.test(input)) {
         const match = input.match(trayQuitOption);
@@ -120,11 +121,12 @@ function patchMain(source) {
         const declaration = "const quitConfirmation = new DesktopQuitConfirmation({";
         const declarationAt = input.indexOf(declaration);
         const after = input.slice(declarationAt);
-        const anchor = /\n\tif \(process\.platform === "win32"\) \{\n\t\tipcMain\.handle\(DESKTOP_IPC\.windowsMenu/;
+        const anchor = /\n\tif \(process\.platform === "win32"(?: \|\| process\.platform === "linux")?\) (?:\{\n\t\t)?ipcMain\.handle\(DESKTOP_IPC\.windowsMenu/;
         const match = after.match(anchor);
         if (declarationAt < 0 || !match) throw new Error("quit-confirmation-anchor-not-found");
         const at = declarationAt + match.index;
-        const helper = "\n	const restartApplication = () => {\n		quitConfirmation.confirm().then((approved) => {\n			if (!approved) return;\n			app.relaunch();\n			quitWithoutConfirmation();\n		});\n	};";
+        const relaunch = /relaunchArguments\(process\.argv[,\s)]/.test(input) ? "app.relaunch({ args: relaunchArguments(process.argv) });" : "app.relaunch();";
+        const helper = "\n	const restartApplication = () => {\n		quitConfirmation.confirm().then((approved) => {\n			if (!approved) return;\n			" + relaunch + "\n			quitWithoutConfirmation();\n		});\n	};";
         input = input.slice(0, at) + helper + input.slice(at);
       }
       return input;

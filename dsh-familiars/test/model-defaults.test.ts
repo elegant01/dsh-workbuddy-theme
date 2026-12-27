@@ -9,6 +9,7 @@ import {
   findPendingScheduleTarget,
   findScheduleTarget,
   installModelDefaults,
+  modelDefaultsView,
   parseModelDefaultsStore,
   parseModelPreference,
   readModelDefaultsStore,
@@ -216,5 +217,37 @@ test('保存路由：真实校验模型；清空不调用模型校验', async ()
     assert.equal(resolved.length, 1)
     const missing = await updateModelDefault(ctx, { scope: 'workspace', id: 'missing', selection: P1 }, filePath)
     assert.equal(missing.status, 404)
+  })
+})
+
+test('视图目录字段：0.3 读 workspace.path，0.4 读默认环境主目录，异常回退旧字段', async () => {
+  await withTemp(async (filePath) => {
+    const ctx03 = fakeContext().ctx
+    const view03 = await modelDefaultsView(ctx03, filePath)
+    assert.equal(view03.workspaces[0].path, 'F:\\work\\a')
+
+    const ctx04 = {
+      get(name: string) {
+        if (name === 'workspaceRegistry') return {
+          list: () => [{ id: 'w1', title: '工作区 A', defaultEnvironmentId: 'env1' }],
+          environments: { mainDirectory: (id: string) => id === 'env1' ? 'F:\\work\\env-main' : undefined },
+        }
+        return undefined
+      },
+    }
+    const view04 = await modelDefaultsView(ctx04, filePath)
+    assert.equal(view04.workspaces[0].path, 'F:\\work\\env-main')
+
+    const ctxBroken = {
+      get(name: string) {
+        if (name === 'workspaceRegistry') return {
+          list: () => [{ id: 'w1', title: '工作区 A', path: 'F:\\work\\legacy', defaultEnvironmentId: 'env1' }],
+          environments: { mainDirectory: () => { throw new Error('environment missing') } },
+        }
+        return undefined
+      },
+    }
+    const viewBroken = await modelDefaultsView(ctxBroken, filePath)
+    assert.equal(viewBroken.workspaces[0].path, 'F:\\work\\legacy')
   })
 })

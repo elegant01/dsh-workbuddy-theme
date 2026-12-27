@@ -215,6 +215,17 @@ function installModelDefaults(ctx, logger, filePath = modelDefaultsPath()) {
     }
   };
 }
+function workspaceDirectory(registry, workspace) {
+  const environments = registry?.environments;
+  if (environments && typeof environments.mainDirectory === "function" && workspace?.defaultEnvironmentId) {
+    try {
+      const directory = environments.mainDirectory(workspace.defaultEnvironmentId);
+      if (typeof directory === "string" && directory) return directory;
+    } catch {
+    }
+  }
+  return workspace?.path;
+}
 async function modelDefaultsView(ctx, filePath = modelDefaultsPath()) {
   const store = await readModelDefaultsStore(filePath);
   const registry = ctx.get?.("workspaceRegistry");
@@ -225,7 +236,7 @@ async function modelDefaultsView(ctx, filePath = modelDefaultsPath()) {
     workspaces: workspaces.map((workspace) => ({
       id: workspace.id,
       title: workspace.title,
-      path: workspace.path,
+      path: workspaceDirectory(registry, workspace),
       selection: store.workspaces[workspace.id] ?? null
     })),
     schedules: schedules.map((entry) => ({

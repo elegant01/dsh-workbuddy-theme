@@ -222,6 +222,17 @@ function installModelDefaults(ctx, logger, filePath = modelDefaultsPath()) {
     }
   };
 }
+function workspaceDirectory(registry, workspace) {
+  const environments = registry?.environments;
+  if (environments && typeof environments.mainDirectory === "function" && workspace?.defaultEnvironmentId) {
+    try {
+      const directory = environments.mainDirectory(workspace.defaultEnvironmentId);
+      if (typeof directory === "string" && directory) return directory;
+    } catch {
+    }
+  }
+  return workspace?.path;
+}
 async function modelDefaultsView(ctx, filePath = modelDefaultsPath()) {
   const store = await readModelDefaultsStore(filePath);
   const registry = ctx.get?.("workspaceRegistry");
@@ -232,7 +243,7 @@ async function modelDefaultsView(ctx, filePath = modelDefaultsPath()) {
     workspaces: workspaces.map((workspace) => ({
       id: workspace.id,
       title: workspace.title,
-      path: workspace.path,
+      path: workspaceDirectory(registry, workspace),
       selection: store.workspaces[workspace.id] ?? null
     })),
     schedules: schedules.map((entry) => ({
@@ -474,5 +485,36 @@ test("\u4FDD\u5B58\u8DEF\u7531\uFF1A\u771F\u5B9E\u6821\u9A8C\u6A21\u578B\uFF1B\u
     assert.equal(resolved.length, 1);
     const missing = await updateModelDefault(ctx, { scope: "workspace", id: "missing", selection: P1 }, filePath);
     assert.equal(missing.status, 404);
+  });
+});
+test("\u89C6\u56FE\u76EE\u5F55\u5B57\u6BB5\uFF1A0.3 \u8BFB workspace.path\uFF0C0.4 \u8BFB\u9ED8\u8BA4\u73AF\u5883\u4E3B\u76EE\u5F55\uFF0C\u5F02\u5E38\u56DE\u9000\u65E7\u5B57\u6BB5", async () => {
+  await withTemp(async (filePath) => {
+    const ctx03 = fakeContext().ctx;
+    const view03 = await modelDefaultsView(ctx03, filePath);
+    assert.equal(view03.workspaces[0].path, "F:\\work\\a");
+    const ctx04 = {
+      get(name) {
+        if (name === "workspaceRegistry") return {
+          list: () => [{ id: "w1", title: "\u5DE5\u4F5C\u533A A", defaultEnvironmentId: "env1" }],
+          environments: { mainDirectory: (id) => id === "env1" ? "F:\\work\\env-main" : void 0 }
+        };
+        return void 0;
+      }
+    };
+    const view04 = await modelDefaultsView(ctx04, filePath);
+    assert.equal(view04.workspaces[0].path, "F:\\work\\env-main");
+    const ctxBroken = {
+      get(name) {
+        if (name === "workspaceRegistry") return {
+          list: () => [{ id: "w1", title: "\u5DE5\u4F5C\u533A A", path: "F:\\work\\legacy", defaultEnvironmentId: "env1" }],
+          environments: { mainDirectory: () => {
+            throw new Error("environment missing");
+          } }
+        };
+        return void 0;
+      }
+    };
+    const viewBroken = await modelDefaultsView(ctxBroken, filePath);
+    assert.equal(viewBroken.workspaces[0].path, "F:\\work\\legacy");
   });
 });
