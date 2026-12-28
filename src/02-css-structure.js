@@ -135,6 +135,143 @@ html[data-dsh-wb-session-density="roomy"][data-dsh-wb] [data-row-key^="session:"
   color: var(--dsw-alias-label-primary);
 }
 
+/* ============ 4b. 应用导航坞 ============
+   直接重排宿主全局面板：左轨仍是原生 PanelRow，页面切换、固定入口和更多菜单
+   全部沿用宿主；右侧继续是工作区与会话列表。收起侧栏、移动抽屉时退出此布局。 */
+html[data-dsh-wb-nav="on"] {
+  --wb-nav-rail: 52px;
+}
+html[data-dsh-wb-nav="on"][data-dsh-wb-nav-mode="full"] {
+  --wb-nav-rail: 136px;
+}
+html[data-dsh-wb-nav="on"] .wtg9ga_root:not(.wtg9ga_collapsed):not([role="dialog"]) {
+  position: relative;
+  box-sizing: border-box;
+  width: calc(var(--wb-nav-panel-w, 232px) + var(--wb-nav-rail)) !important;
+  padding-left: calc(var(--wb-nav-rail) + var(--dsh-sidebar-inline-padding));
+}
+html[data-dsh-wb-nav="on"] .wtg9ga_root:not(.wtg9ga_collapsed):not([role="dialog"]) > .wtg9ga_scrollRegion {
+  position: static;
+  container-type: normal;
+}
+html[data-dsh-wb-nav="on"] .wtg9ga_root:not(.wtg9ga_collapsed):not([role="dialog"]) .wtg9ga_panelList {
+  position: absolute;
+  inset: 0 auto 104px 0;
+  z-index: 2;
+  display: flex;
+  box-sizing: border-box;
+  width: var(--wb-nav-rail);
+  margin: 0;
+  padding: 60px 6px 12px;
+  flex-direction: column;
+  gap: 5px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  border-right: 1px solid var(--dsw-alias-border-l1);
+  background: var(--dsw-alias-bg-module-platform);
+  scrollbar-width: none;
+}
+html[data-dsh-wb-nav="on"] .wtg9ga_root:not(.wtg9ga_collapsed):not([role="dialog"]) .wtg9ga_panelList::-webkit-scrollbar {
+  display: none;
+}
+html[data-dsh-wb-nav="on"] .wtg9ga_root:not(.wtg9ga_collapsed):not([role="dialog"]) > .wtg9ga_footArea {
+  position: absolute;
+  left: 0;
+  bottom: 6px;
+  z-index: 3;
+  box-sizing: border-box;
+  width: var(--wb-nav-rail);
+  padding: 6px;
+  background: var(--dsw-alias-bg-module-platform);
+}
+html[data-dsh-wb-nav="on"] .wtg9ga_root:not(.wtg9ga_collapsed):not([role="dialog"]) > .wtg9ga_footArea > .wtg9ga_footerActions {
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+}
+html[data-dsh-wb-nav="on"]:not([data-dsh-wb-nav-mode="full"]) .wtg9ga_root:not(.wtg9ga_collapsed):not([role="dialog"]) > .wtg9ga_footArea > .wtg9ga_footerActions {
+  flex-direction: column;
+}
+html[data-dsh-wb-nav="on"][data-dsh-wb-nav-mode="full"] .wtg9ga_root:not(.wtg9ga_collapsed):not([role="dialog"]) > .wtg9ga_footArea > .wtg9ga_footerActions {
+  justify-content: flex-end;
+}
+html[data-dsh-wb-nav="on"]:not([data-dsh-wb-nav-mode="full"]) .wtg9ga_root:not(.wtg9ga_collapsed):not([role="dialog"]) .wtg9ga_settingsArea {
+  display: flex;
+  justify-content: center;
+}
+html[data-dsh-wb-nav="on"]:not([data-dsh-wb-nav-mode="full"]) .wtg9ga_root:not(.wtg9ga_collapsed):not([role="dialog"]) .wtg9ga_settingsArea ._5Qcc8a_root,
+html[data-dsh-wb-nav="on"]:not([data-dsh-wb-nav-mode="full"]) .wtg9ga_root:not(.wtg9ga_collapsed):not([role="dialog"]) .wtg9ga_settingsArea ._5Qcc8a_anchor,
+html[data-dsh-wb-nav="on"]:not([data-dsh-wb-nav-mode="full"]) .wtg9ga_root:not(.wtg9ga_collapsed):not([role="dialog"]) .wtg9ga_settingsArea .AnXs9G_triggerRow {
+  flex: none;
+  width: 36px;
+  margin: 0;
+}
+html[data-dsh-wb-nav="on"]:not([data-dsh-wb-nav-mode="full"]) .wtg9ga_root:not(.wtg9ga_collapsed):not([role="dialog"]) .wtg9ga_settingsArea ._5Qcc8a_trigger,
+html[data-dsh-wb-nav="on"]:not([data-dsh-wb-nav-mode="full"]) .wtg9ga_root:not(.wtg9ga_collapsed):not([role="dialog"]) .wtg9ga_settingsArea .AnXs9G_trigger {
+  flex: none;
+  justify-content: center;
+  gap: 0;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-inline: 0;
+}
+html[data-dsh-wb-nav="on"]:not([data-dsh-wb-nav-mode="full"]) .wtg9ga_root:not(.wtg9ga_collapsed):not([role="dialog"]) .wtg9ga_settingsArea ._5Qcc8a_label,
+html[data-dsh-wb-nav="on"]:not([data-dsh-wb-nav-mode="full"]) .wtg9ga_root:not(.wtg9ga_collapsed):not([role="dialog"]) .wtg9ga_settingsArea .AnXs9G_triggerLabel {
+  display: none;
+}
+html[data-windows-titlebar][data-dsh-wb-nav="on"] .wtg9ga_root:not(.wtg9ga_collapsed):not([role="dialog"]) .wtg9ga_panelList {
+  padding-top: 48px;
+}
+html[data-dsh-wb-nav="on"] .wtg9ga_root:not(.wtg9ga_collapsed):not([role="dialog"]) .wtg9ga_panelEntry {
+  flex: none;
+  border-inline: 0;
+}
+html[data-dsh-wb-nav="on"] .wtg9ga_root:not(.wtg9ga_collapsed):not([role="dialog"]) .wtg9ga_panelEntryWide > :first-child {
+  flex: none;
+  min-width: 0;
+}
+html[data-dsh-wb-nav="on"] .wtg9ga_root:not(.wtg9ga_collapsed):not([role="dialog"]) .wtg9ga_panelEntryWide .wtg9ga_panelRow,
+html[data-dsh-wb-nav="on"] .wtg9ga_root:not(.wtg9ga_collapsed):not([role="dialog"]) .wtg9ga_moreAnchor .wtg9ga_panelRow {
+  justify-content: center;
+  width: 100%;
+  height: 38px;
+  min-height: 38px;
+  margin: 0;
+  padding: 0;
+  border-inline: 0;
+}
+html[data-dsh-wb-nav="on"] .wtg9ga_root:not(.wtg9ga_collapsed):not([role="dialog"]) .wtg9ga_panelTitle,
+html[data-dsh-wb-nav="on"] .wtg9ga_root:not(.wtg9ga_collapsed):not([role="dialog"]) .wtg9ga_panelTrailing,
+html[data-dsh-wb-nav="on"] .wtg9ga_root:not(.wtg9ga_collapsed):not([role="dialog"]) .wtg9ga_panelUnpin {
+  display: none;
+}
+html[data-dsh-wb-nav="on"][data-dsh-wb-nav-mode="full"] .wtg9ga_root:not(.wtg9ga_collapsed):not([role="dialog"]) .wtg9ga_panelEntryWide .wtg9ga_panelRow,
+html[data-dsh-wb-nav="on"][data-dsh-wb-nav-mode="full"] .wtg9ga_root:not(.wtg9ga_collapsed):not([role="dialog"]) .wtg9ga_moreAnchor .wtg9ga_panelRow {
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 0 10px;
+}
+html[data-dsh-wb-nav="on"][data-dsh-wb-nav-mode="full"] .wtg9ga_root:not(.wtg9ga_collapsed):not([role="dialog"]) .wtg9ga_panelTitle {
+  display: block;
+}
+html[data-dsh-wb-nav="on"] .wtg9ga_root:not(.wtg9ga_collapsed):not([role="dialog"]) .wtg9ga_panelEntryActive::after {
+  content: "";
+  position: absolute;
+  left: -6px;
+  top: 10px;
+  width: 2px;
+  height: 18px;
+  border-radius: 0 2px 2px 0;
+  background: var(--wb-control-on);
+}
+html[data-dsh-wb-nav="on"] .wtg9ga_root:not(.wtg9ga_collapsed):not([role="dialog"]) .wtg9ga_panelEntry[draggable="true"] {
+  cursor: grab;
+}
+html[data-dsh-wb-nav="on"] .wtg9ga_root:not(.wtg9ga_collapsed):not([role="dialog"]) .wtg9ga_panelEntry.is-drag-over {
+  background: var(--dsw-alias-interactive-bg-active);
+}
+
 /* ============ 5. 代码块 ============ */
 html[data-dsh-wb-codehl="on"][data-dsh-wb] [class*="_markdown"] pre {
   border-radius: 8px;

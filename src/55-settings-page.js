@@ -103,6 +103,8 @@
         const [contextCard, setContextCard] = React.useState(contextCardEnabled)
         const [modelSwitch, setModelSwitch] = React.useState(modelSwitchEnabled)
         const [automationCards, setAutomationCards] = React.useState(automationCardsEnabled)
+        const [navDock, setNavDock] = React.useState(navDockEnabled)
+        const [navMode, setNavMode] = React.useState(navDockMode)
         const [placeholder, setPlaceholderState] = React.useState(placeholderEnabled)
         const [menuEntry, setMenuEntry] = React.useState(menuEntryEnabled)
         const [advanced, setAdvanced] = React.useState(advancedOpen)
@@ -480,6 +482,34 @@
             }),
           }),
           h(Row, {
+            label: '应用导航坞',
+            desc: '把宿主全局面板拆成独立左轨，更新操作与账号入口落在左轨底部，右侧保留工作区与会话列表；入口切换和「更多」菜单里的固定操作都沿用宿主。拖动入口排序，聚焦后也可按 Alt+↑/↓ 微调。',
+            control: h(Segmented, {
+              value: navDock ? 'on' : 'off',
+              options: [{ id: 'on', label: '开', disabled: !on }, { id: 'off', label: '关' }],
+              onChange: (id) => {
+                const next = id === 'on'
+                writeNavDock(next)
+                setNavDock(next)
+              },
+            }),
+          }),
+          h(Row, {
+            label: '导航轨模式',
+            desc: navDock && on ? 'Mini 只显示图标；完整模式同时显示入口名称。收起整个侧栏时使用宿主原生收起态。' : '需先启用主题和应用导航坞。',
+            control: h(Segmented, {
+              value: navMode,
+              options: [
+                { id: 'mini', label: 'Mini', disabled: !on || !navDock },
+                { id: 'full', label: '完整', disabled: !on || !navDock },
+              ],
+              onChange: (id) => {
+                writeNavDockMode(id)
+                setNavMode(id)
+              },
+            }),
+          }),
+          h(Row, {
             label: '代码块外观',
             desc: '代码块使用圆角、浅灰底和细边框，并切换 WorkBuddy 深浅色语法色板。',
             control: h(Segmented, {
@@ -797,6 +827,8 @@
                   setKunGif(kunGifEnabled())
                   setSurface(true)
                   setAutomationCards(automationCardsEnabled())
+                  setNavDock(navDockEnabled())
+                  setNavMode(navDockMode())
                   setBootSplash(bootSplashEnabled())
                   setBootSvg(customBootSvg())
                   setBootSvgOpen(false)
@@ -837,14 +869,14 @@
                   }
                   const IMPORT_KEYS = [
                     'enabled', 'bundled-font', 'accent', 'density', 'session-density', 'skin',
-                    'codehl', 'motion', 'icons', 'kun-gif', 'surface', 'history-nav', 'automation-cards', 'boot-splash', 'boot-svg',
+                    'codehl', 'motion', 'icons', 'kun-gif', 'surface', 'history-nav', 'automation-cards', 'nav-dock', 'nav-dock-mode', 'nav-dock-order', 'boot-splash', 'boot-svg',
                   ]
                   let applied = 0
                   try {
                     for (const key of IMPORT_KEYS) {
                       if (!Object.prototype.hasOwnProperty.call(parsed, key)) continue
                       const value = parsed[key]
-                      const limit = key === 'boot-svg' ? BOOT_SVG_LIMIT : 200
+                      const limit = key === 'boot-svg' ? BOOT_SVG_LIMIT : key === 'nav-dock-order' ? 4000 : 200
                       if (typeof value !== 'string' || value.length > limit) continue
                       if (key === 'boot-svg' && (value === '' || !validateBootSvg(value).ok)) continue
                       localStorage.setItem('dsh-workbuddy-theme:' + key, value)
@@ -864,6 +896,7 @@
                     applyKunGifGate()
                     applyHistoryNavGate()
                     applyAutomationCardsGate()
+                    applyNavDockGate()
                     notifyGate()
                   } catch { /* 单个 gate 失败不影响其余 */ }
                   try {
@@ -883,6 +916,8 @@
                   setKunGif(kunGifEnabled())
                   setSurface(surfaceEnabled())
                   setHistoryNav(historyNavEnabled())
+                  setNavDock(navDockEnabled())
+                  setNavMode(navDockMode())
                   setBootSplash(bootSplashEnabled())
                   setBootSvg(customBootSvg())
                   setBootSvgOpen(false)
