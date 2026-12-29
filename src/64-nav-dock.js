@@ -4,6 +4,7 @@
     const NAV_DOCK_KEY = 'dsh-workbuddy-theme:nav-dock'
     const NAV_DOCK_MODE_KEY = 'dsh-workbuddy-theme:nav-dock-mode'
     const NAV_DOCK_ORDER_KEY = 'dsh-workbuddy-theme:nav-dock-order'
+    const NAV_DOCK_LIGHT_KEY = 'dsh-workbuddy-theme:nav-dock-light'
 
     function navDockEnabled() {
       try { return localStorage.getItem(NAV_DOCK_KEY) !== '0' } catch { return true }
@@ -29,10 +30,29 @@
       applyNavDockGate()
     }
 
+    function navDockLightEnabled() {
+      try { return localStorage.getItem(NAV_DOCK_LIGHT_KEY) === '1' } catch { return false }
+    }
+
+    function writeNavDockLight(on) {
+      try {
+        if (on) localStorage.setItem(NAV_DOCK_LIGHT_KEY, '1')
+        else localStorage.removeItem(NAV_DOCK_LIGHT_KEY)
+      } catch { /* 隐私模式写不了，忽略 */ }
+      applyNavDockLightGate()
+    }
+
     function applyNavDockGate() {
       const on = isEnabled() && navDockEnabled()
       document.documentElement.setAttribute('data-dsh-wb-nav', on ? 'on' : 'off')
       document.documentElement.setAttribute('data-dsh-wb-nav-mode', navDockMode())
+      document.documentElement.setAttribute('data-dsh-wb-nav-light', on && navDockLightEnabled() ? 'on' : 'off')
+      notifyGate()
+    }
+
+    function applyNavDockLightGate() {
+      const on = isEnabled() && navDockEnabled() && navDockLightEnabled()
+      document.documentElement.setAttribute('data-dsh-wb-nav-light', on ? 'on' : 'off')
       notifyGate()
     }
 
@@ -346,5 +366,313 @@
             more.querySelector('.wtg9ga_panelRow')?.removeAttribute('title')
           }
         }
+      }
+    }
+
+    function installNavDockLight() {
+      const surfaces = new Map()
+      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
+      const lightColors = ['214,234,255', '232,224,255', '220,245,237', '255,255,255']
+      const resizeObserver = new ResizeObserver((records) => {
+        for (const record of records) surfaces.get(record.target)?.resize()
+      })
+
+      function createSurface(list) {
+        const layer = document.createElement('div')
+        layer.className = 'dsh-wb-nav-light-layer'
+        layer.setAttribute('aria-hidden', 'true')
+        const canvas = document.createElement('canvas')
+        canvas.className = 'dsh-wb-nav-light-canvas'
+        layer.appendChild(canvas)
+        list.prepend(layer)
+        const context = canvas.getContext('2d')
+        const particles = []
+        const points = []
+        const glow = { x: 0, y: 0, targetX: 0, targetY: 0, life: 0 }
+        let frame = 0
+        let width = 0
+        let height = 0
+        let lastTime = 0
+        let inside = false
+
+        function clear() {
+          inside = false
+          particles.length = 0
+          points.length = 0
+          glow.life = 0
+          if (frame) cancelAnimationFrame(frame)
+          frame = 0
+          context.clearRect(0, 0, width, height)
+          layer.style.setProperty('--wb-nav-light-alpha', '0')
+          for (const row of list.querySelectorAll('.wtg9ga_panelRow')) row.style.setProperty('--wb-nav-icon-light', '0')
+        }
+
+        function resize() {
+          const rect = list.getBoundingClientRect()
+          const ratio = Math.min(window.devicePixelRatio || 1, 2)
+          width = rect.width
+          height = rect.height
+          canvas.width = Math.max(1, Math.round(width * ratio))
+          canvas.height = Math.max(1, Math.round(height * ratio))
+          context.setTransform(ratio, 0, 0, ratio, 0, 0)
+          clear()
+        }
+
+        function requestFrame() {
+          if (!frame && !reducedMotion.matches && surfaces.get(list) !== undefined) frame = requestAnimationFrame(draw)
+        }
+
+        function spawnDust(x, y, dx, dy, amount) {
+          for (let index = 0; index < amount; index += 1) {
+            particles.push({
+              x: x + (Math.random() - .5) * 6 - dx * .12,
+              y: y + (Math.random() - .5) * 9 - dy * .12,
+              vx: -dx * .035 + (Math.random() - .5) * .42,
+              vy: -dy * .035 + (Math.random() - .5) * .42,
+              life: .65 + Math.random() * .35,
+              size: .35 + Math.random() * .85,
+              color: lightColors[Math.floor(Math.random() * lightColors.length)],
+              glint: Math.random() > .82,
+            })
+          }
+          if (particles.length > 140) particles.splice(0, particles.length - 140)
+        }
+
+        function addPoint(x, y, amount) {
+          if (reducedMotion.matches || width <= 0) return
+          const time = performance.now()
+          const previous = points[points.length - 1]
+          const dx = previous ? x - previous.x : 0
+          const dy = previous ? y - previous.y : 0
+          const distance = Math.hypot(dx, dy)
+          if (previous && distance < .7 && amount === 0) {
+            glow.targetX = x
+            glow.targetY = y
+            return
+          }
+          if (glow.life === 0) {
+            glow.x = x
+            glow.y = y
+          }
+          points.push({ x, y, born: time, speed: distance, hue: 205 + Math.sin(time / 530) * 65 })
+          if (points.length > 44) points.splice(0, points.length - 44)
+          glow.targetX = x
+          glow.targetY = y
+          glow.life = 1
+          if (amount > 0) spawnDust(x, y, dx, dy, amount)
+          requestFrame()
+        }
+
+        function syncSurface() {
+          const alpha = Math.min(1, glow.life)
+          layer.style.setProperty('--wb-nav-light-x', glow.x + 'px')
+          layer.style.setProperty('--wb-nav-light-y', glow.y + 'px')
+          layer.style.setProperty('--wb-nav-light-alpha', String(alpha))
+          const listRect = list.getBoundingClientRect()
+          for (const row of list.querySelectorAll('.wtg9ga_panelRow')) {
+            const rect = row.getBoundingClientRect()
+            const x = rect.left - listRect.left + rect.width / 2
+            const y = rect.top - listRect.top + rect.height / 2
+            const intensity = Math.max(0, 1 - Math.hypot(x - glow.x, y - glow.y) / 64) * alpha
+            row.style.setProperty('--wb-nav-icon-light', (intensity * .8).toFixed(3))
+          }
+        }
+
+        function drawGlow(delta) {
+          glow.x += (glow.targetX - glow.x) * Math.min(1, .22 * delta)
+          glow.y += (glow.targetY - glow.y) * Math.min(1, .22 * delta)
+          if (!inside) glow.life = Math.max(0, glow.life - .018 * delta)
+          if (glow.life > 0) {
+            const alpha = Math.min(1, glow.life)
+            const radius = Math.max(38, width * .95)
+            const gradient = context.createRadialGradient(glow.x, glow.y, 0, glow.x, glow.y, radius)
+            gradient.addColorStop(0, `rgba(255,255,255,${alpha * .46})`)
+            gradient.addColorStop(.2, `rgba(214,234,255,${alpha * .17})`)
+            gradient.addColorStop(.5, `rgba(232,224,255,${alpha * .09})`)
+            gradient.addColorStop(.78, `rgba(220,245,237,${alpha * .04})`)
+            gradient.addColorStop(1, 'rgba(220,245,237,0)')
+            context.fillStyle = gradient
+            context.fillRect(0, 0, width, height)
+            const floorAlpha = Math.max(0, 1 - Math.abs(glow.y - height) / 90) * alpha
+            if (floorAlpha > 0) {
+              context.save()
+              context.translate(glow.x, height - 2)
+              context.scale(1, .24)
+              const floor = context.createRadialGradient(0, 0, 0, 0, 0, 42)
+              floor.addColorStop(0, `rgba(232,240,255,${floorAlpha * .28})`)
+              floor.addColorStop(.48, `rgba(237,231,255,${floorAlpha * .1})`)
+              floor.addColorStop(1, 'rgba(220,245,237,0)')
+              context.fillStyle = floor
+              context.fillRect(-42, -42, 84, 84)
+              context.restore()
+            }
+          }
+          syncSurface()
+        }
+
+        function drawTrail(time) {
+          for (let index = points.length - 1; index >= 0; index -= 1) {
+            if (time - points[index].born > 760) points.splice(index, 1)
+          }
+          if (points.length < 2) return
+          const passes = [{ width: 22, alpha: .05, blur: 18 }, { width: 8, alpha: .13, blur: 10 }, { width: 1.6, alpha: .68, blur: 5 }]
+          context.lineCap = 'round'
+          context.lineJoin = 'round'
+          for (const pass of passes) {
+            for (let index = 1; index < points.length; index += 1) {
+              const point = points[index]
+              const previous = points[index - 1]
+              const age = Math.max(0, (time - point.born) / 760)
+              const alpha = Math.pow(1 - age, 2)
+              if (alpha <= 0) continue
+              context.beginPath()
+              context.strokeStyle = `hsla(${point.hue},52%,91%,${alpha * pass.alpha})`
+              context.lineWidth = pass.width * (.82 + Math.min(1, point.speed / 24) * .18)
+              context.shadowColor = `hsla(${point.hue},58%,87%,${alpha * .25})`
+              context.shadowBlur = pass.blur
+              context.moveTo(previous.x, previous.y)
+              context.lineTo(point.x, point.y)
+              context.stroke()
+            }
+          }
+          context.shadowBlur = 0
+        }
+
+        function drawDust(delta) {
+          for (let index = particles.length - 1; index >= 0; index -= 1) {
+            const particle = particles[index]
+            const drag = Math.pow(.965, delta)
+            particle.vx *= drag
+            particle.vy *= drag
+            particle.x += particle.vx * delta
+            particle.y += particle.vy * delta
+            particle.life -= .015 * delta
+            if (particle.life <= 0) {
+              particles.splice(index, 1)
+              continue
+            }
+            const alpha = Math.min(1, particle.life) * .58
+            context.beginPath()
+            context.fillStyle = `rgba(${particle.color},${alpha})`
+            context.shadowColor = `rgba(${particle.color},${alpha * .45})`
+            context.shadowBlur = 6
+            context.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2)
+            context.fill()
+            if (particle.glint) {
+              context.strokeStyle = `rgba(${particle.color},${alpha * .38})`
+              context.lineWidth = .55
+              context.beginPath()
+              context.moveTo(particle.x - 2.5, particle.y)
+              context.lineTo(particle.x + 2.5, particle.y)
+              context.moveTo(particle.x, particle.y - 2.5)
+              context.lineTo(particle.x, particle.y + 2.5)
+              context.stroke()
+            }
+          }
+          context.shadowBlur = 0
+        }
+
+        function draw(time) {
+          const delta = Math.min(2, (time - lastTime) / 16.67 || 1)
+          lastTime = time
+          context.clearRect(0, 0, width, height)
+          drawGlow(delta)
+          drawTrail(time)
+          drawDust(delta)
+          if (particles.length || points.length || glow.life > .01) frame = requestAnimationFrame(draw)
+          else {
+            frame = 0
+            context.clearRect(0, 0, width, height)
+            clear()
+          }
+        }
+
+        function pointFromEvent(event, amount) {
+          inside = true
+          const rect = list.getBoundingClientRect()
+          addPoint(event.clientX - rect.left, event.clientY - rect.top, amount)
+        }
+
+        function onEnter(event) { pointFromEvent(event, 8) }
+        function onMove(event) { pointFromEvent(event, 3) }
+        function onDown(event) { pointFromEvent(event, 14) }
+        function onLeave() {
+          inside = false
+          for (const point of points.slice(-10)) spawnDust(point.x, point.y, 0, 0, 2)
+          glow.life = Math.min(glow.life, .8)
+          requestFrame()
+        }
+        function onScroll() { layer.style.transform = `translateY(${list.scrollTop}px)` }
+
+        list.addEventListener('pointerenter', onEnter)
+        list.addEventListener('pointermove', onMove)
+        list.addEventListener('pointerdown', onDown)
+        list.addEventListener('pointerleave', onLeave)
+        list.addEventListener('scroll', onScroll, { passive: true })
+        resizeObserver.observe(list)
+        resize()
+
+        return {
+          resize,
+          clear,
+          destroy() {
+            clear()
+            resizeObserver.unobserve(list)
+            list.removeEventListener('pointerenter', onEnter)
+            list.removeEventListener('pointermove', onMove)
+            list.removeEventListener('pointerdown', onDown)
+            list.removeEventListener('pointerleave', onLeave)
+            list.removeEventListener('scroll', onScroll)
+            layer.remove()
+            for (const row of list.querySelectorAll('.wtg9ga_panelRow')) row.style.removeProperty('--wb-nav-icon-light')
+          },
+        }
+      }
+
+      function eligible(list) {
+        const root = list.closest('.wtg9ga_root')
+        return isEnabled() && navDockEnabled() && navDockLightEnabled() && root !== null
+          && !root.classList.contains('wtg9ga_collapsed') && root.getAttribute('role') !== 'dialog'
+      }
+
+      function sync() {
+        const current = new Set()
+        for (const list of document.querySelectorAll('.wtg9ga_root .wtg9ga_panelList')) {
+          if (!eligible(list)) continue
+          current.add(list)
+          if (!surfaces.has(list)) surfaces.set(list, createSurface(list))
+        }
+        for (const [list, surface] of surfaces) {
+          if (current.has(list) && list.isConnected) continue
+          surface.destroy()
+          surfaces.delete(list)
+        }
+      }
+
+      function onMotionChange() {
+        for (const surface of surfaces.values()) surface.clear()
+      }
+
+      const observer = new MutationObserver((records) => {
+        const relevant = records.some((record) => {
+          if (record.target instanceof Element && record.target.closest('.wtg9ga_root') !== null) return true
+          return [...record.addedNodes, ...record.removedNodes].some((node) => node instanceof Element
+            && (node.matches('.wtg9ga_root, .wtg9ga_panelList') || node.querySelector('.wtg9ga_root, .wtg9ga_panelList') !== null))
+        })
+        if (relevant) sync()
+      })
+      observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'role'] })
+      gateListeners.add(sync)
+      reducedMotion.addEventListener('change', onMotionChange)
+      sync()
+
+      return () => {
+        observer.disconnect()
+        resizeObserver.disconnect()
+        gateListeners.delete(sync)
+        reducedMotion.removeEventListener('change', onMotionChange)
+        for (const surface of surfaces.values()) surface.destroy()
+        surfaces.clear()
+        document.documentElement.removeAttribute('data-dsh-wb-nav-light')
       }
     }

@@ -105,9 +105,10 @@
         const [automationCards, setAutomationCards] = React.useState(automationCardsEnabled)
         const [navDock, setNavDock] = React.useState(navDockEnabled)
         const [navMode, setNavMode] = React.useState(navDockMode)
+        const [navLight, setNavLight] = React.useState(navDockLightEnabled)
         const [placeholder, setPlaceholderState] = React.useState(placeholderEnabled)
         const [menuEntry, setMenuEntry] = React.useState(menuEntryEnabled)
-        const [advanced, setAdvanced] = React.useState(advancedOpen)
+        const [settingsTab, setSettingsTab] = React.useState('appearance')
         const [motion, setMotion] = React.useState(motionEnabled)
         const [icons, setIcons] = React.useState(iconsEnabled)
         const [kunGif, setKunGif] = React.useState(kunGifEnabled)
@@ -269,7 +270,34 @@
           document.addEventListener('keydown', onKey, true)
           document.body.appendChild(node)
         }
-        const groupTitle = (text) => h('div', { className: 'dsh-wb-group-title' }, text)
+        const SETTINGS_TABS = [
+          { id: 'appearance', label: '外观' },
+          { id: 'layout', label: '布局' },
+          { id: 'conversation', label: '对话' },
+          { id: 'components', label: '组件' },
+          { id: 'startup', label: '启动' },
+          { id: 'advanced', label: '高级' },
+        ]
+        function onSettingsTabKeyDown(event, index) {
+          let next = -1
+          if (event.key === 'ArrowRight') next = (index + 1) % SETTINGS_TABS.length
+          else if (event.key === 'ArrowLeft') next = (index + SETTINGS_TABS.length - 1) % SETTINGS_TABS.length
+          else if (event.key === 'Home') next = 0
+          else if (event.key === 'End') next = SETTINGS_TABS.length - 1
+          if (next < 0) return
+          event.preventDefault()
+          const id = SETTINGS_TABS[next].id
+          setSettingsTab(id)
+          document.getElementById('dsh-wb-settings-tab-' + id)?.focus()
+        }
+        const settingsPage = (id, ...children) => h('div', {
+          key: id,
+          id: 'dsh-wb-settings-panel-' + id,
+          className: 'dsh-wb-settings-page',
+          role: 'tabpanel',
+          'aria-labelledby': 'dsh-wb-settings-tab-' + id,
+          hidden: settingsTab !== id,
+        }, ...children)
         return h('div', { className: 'dsh-wb-panel' },
           h('div', { className: 'dsh-wb-panel-title' }, 'WorkBuddy 外观'),
           h('div', { className: 'dsh-wb-panel-hint' }, '复刻自 WorkBuddy 的设计令牌：中性灰底 + 薄荷绿交互色，正文 14/22，对话栏 848px。'),
@@ -342,7 +370,20 @@
               },
             }),
           }),
-          groupTitle('视觉'),
+          h('div', { className: 'dsh-wb-settings-tabs', role: 'tablist', 'aria-label': '主题设置分类' },
+            SETTINGS_TABS.map((tab, index) => h('button', {
+              key: tab.id,
+              id: 'dsh-wb-settings-tab-' + tab.id,
+              type: 'button',
+              role: 'tab',
+              'aria-selected': settingsTab === tab.id ? 'true' : 'false',
+              'aria-controls': 'dsh-wb-settings-panel-' + tab.id,
+              tabIndex: settingsTab === tab.id ? 0 : -1,
+              onClick: () => setSettingsTab(tab.id),
+              onKeyDown: (event) => onSettingsTabKeyDown(event, index),
+            }, tab.label)),
+          ),
+          settingsPage('appearance',
           h(Row, {
             label: 'HarmonyOS Sans SC 字体',
             desc: fontStatus !== ''
@@ -469,6 +510,8 @@
               },
             }),
           }),
+          ),
+          settingsPage('layout',
           h(Row, {
             label: '会话列表密度',
             desc: '只调整侧栏会话行高度、内边距和文字字号，不影响正文密度。',
@@ -510,6 +553,34 @@
             }),
           }),
           h(Row, {
+            label: '导航坞沉浸光感',
+            desc: navDock && on ? '指针划过入口时留下接近白光的柔光轨迹和细光尘，离开后自然消散；遵循系统减少动态效果设置。' : '需先启用主题和应用导航坞。',
+            control: h(Segmented, {
+              value: navLight ? 'on' : 'off',
+              options: [{ id: 'on', label: '开', disabled: !on || !navDock }, { id: 'off', label: '关' }],
+              onChange: (id) => {
+                const next = id === 'on'
+                writeNavDockLight(next)
+                setNavLight(next)
+              },
+            }),
+          }),
+          h(Row, {
+            label: '自动化任务卡片',
+            desc: '自动化任务改为 WorkBuddy 定时任务的双列卡片：显示任务描述和启用开关；关闭后恢复宿主原样。',
+            control: h(Segmented, {
+              value: automationCards ? 'on' : 'off',
+              options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
+              onChange: (id) => {
+                const next = id === 'on'
+                writeAutomationCards(next)
+                setAutomationCards(next)
+              },
+            }),
+          }),
+          ),
+          settingsPage('conversation',
+          h(Row, {
             label: '代码块外观',
             desc: '代码块使用圆角、浅灰底和细边框，并切换 WorkBuddy 深浅色语法色板。',
             control: h(Segmented, {
@@ -523,32 +594,6 @@
             }),
           }),
           h(Row, {
-            label: '列表动效',
-            desc: '侧栏会话与工具行悬停 0.15s 缓动淡入、按住再深一档，发送按钮按压变深；量自 WorkBuddy 动效令牌。',
-            control: h(Segmented, {
-              value: motion ? 'on' : 'off',
-              options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
-              onChange: (id) => {
-                const next = id === 'on'
-                writeMotion(next)
-                setMotion(next)
-              },
-            }),
-          }),
-          h(Row, {
-            label: '图标',
-            desc: '工具行 7 类、发送钮（纸飞机）、新建会话钮（方框笔）换成 WorkBuddy 的 lucide 图标；关掉回退 DSH 自绘图标。',
-            control: h(Segmented, {
-              value: icons ? 'on' : 'off',
-              options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
-              onChange: (id) => {
-                const next = id === 'on'
-                writeIcons(next)
-                setIcons(next)
-              },
-            }),
-          }),
-          h(Row, {
             label: '坤坤运球',
             desc: '透明底运球小人（原动图 89 帧抠图，浅深背景都融得进去）出现在三处：每条回复的时间后面（非最新轮悬停才显示）、思考行耗时后面、流式输出的文字末尾。',
             control: h(Segmented, {
@@ -558,19 +603,6 @@
                 const next = id === 'on'
                 writeKunGif(next)
                 setKunGif(next)
-              },
-            }),
-          }),
-          h(Row, {
-            label: '浮层皮肤',
-            desc: '右键菜单、模型下拉、账号菜单、toast、滚动条与会话面板统一成 WorkBuddy 浅色浮层：白卡、圆角 12、软阴影、hover 5% 黑；暗色一律沿用宿主。',
-            control: h(Segmented, {
-              value: surface ? 'on' : 'off',
-              options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
-              onChange: (id) => {
-                const next = id === 'on'
-                writeSurface(next)
-                setSurface(next)
               },
             }),
           }),
@@ -614,19 +646,6 @@
             }),
           }),
           h(Row, {
-            label: '自动化任务卡片',
-            desc: '自动化任务改为 WorkBuddy 定时任务的双列卡片：显示任务描述和启用开关；关闭后恢复宿主原样。',
-            control: h(Segmented, {
-              value: automationCards ? 'on' : 'off',
-              options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
-              onChange: (id) => {
-                const next = id === 'on'
-                writeAutomationCards(next)
-                setAutomationCards(next)
-              },
-            }),
-          }),
-          h(Row, {
             label: '输入框占位提示',
             desc: '空输入框里轮播 6 条 WorkBuddy 风格引导语（@ 文件、/ 命令、换行与搜索快捷键等）替代宿主固定提示；关掉回退宿主原样。新会话或刷新后生效。',
             control: h(Segmented, {
@@ -639,6 +658,8 @@
               },
             }),
           }),
+          ),
+          settingsPage('components',
           h(Row, {
             label: '账号菜单外观入口',
             desc: '左下角账号菜单在「设置」下面多一条「外观」，点击弹出独立的外观设置弹窗（皮肤预览卡 + 主题色，悬停试穿、点击即生效，与设置页同款）；关掉后菜单保持宿主原样（下次弹出生效）。',
@@ -652,7 +673,47 @@
               },
             }),
           }),
-          groupTitle('启动'),
+          h(Row, {
+            label: '列表动效',
+            desc: '侧栏会话与工具行悬停 0.15s 缓动淡入、按住再深一档，发送按钮按压变深；量自 WorkBuddy 动效令牌。',
+            control: h(Segmented, {
+              value: motion ? 'on' : 'off',
+              options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
+              onChange: (id) => {
+                const next = id === 'on'
+                writeMotion(next)
+                setMotion(next)
+              },
+            }),
+          }),
+          h(Row, {
+            label: '图标',
+            desc: '工具行 7 类、发送钮（纸飞机）、新建会话钮（方框笔）换成 WorkBuddy 的 lucide 图标；关掉回退 DSH 自绘图标。',
+            control: h(Segmented, {
+              value: icons ? 'on' : 'off',
+              options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
+              onChange: (id) => {
+                const next = id === 'on'
+                writeIcons(next)
+                setIcons(next)
+              },
+            }),
+          }),
+          h(Row, {
+            label: '浮层皮肤',
+            desc: '右键菜单、模型下拉、账号菜单、toast、滚动条与会话面板统一成 WorkBuddy 浅色浮层：白卡、圆角 12、软阴影、hover 5% 黑；暗色一律沿用宿主。',
+            control: h(Segmented, {
+              value: surface ? 'on' : 'off',
+              options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
+              onChange: (id) => {
+                const next = id === 'on'
+                writeSurface(next)
+                setSurface(next)
+              },
+            }),
+          }),
+          ),
+          settingsPage('startup',
           h(Row, {
             label: '启动动画',
             desc: 'DSH 启动加载时用整页 SVG 动画（品牌光场 + 星芒涟漪）替代宿主加载页；关掉回退宿主原始加载页。下次启动生效。',
@@ -756,21 +817,8 @@
               }, '取消'),
             ),
           ) : null,
-          groupTitle('会话'),
-          h('button', {
-            type: 'button',
-            className: 'dsh-wb-adv-toggle' + (advanced ? ' is-open' : ''),
-            'aria-expanded': advanced ? 'true' : 'false',
-            onClick: () => {
-              const next = !advanced
-              writeAdvancedOpen(next)
-              setAdvanced(next)
-            },
-          },
-            h('span', { className: 'dsh-wb-adv-arrow', 'aria-hidden': 'true' }, '▸'),
-            '高级（配置导入导出、适配状态、控件预览）',
           ),
-          h('div', { className: 'dsh-wb-advanced' + (advanced ? ' is-open' : '') },
+          settingsPage('advanced',
           h(Row, {
             label: '恢复默认 / 导出',
             desc: exportStatus !== ''
@@ -829,6 +877,7 @@
                   setAutomationCards(automationCardsEnabled())
                   setNavDock(navDockEnabled())
                   setNavMode(navDockMode())
+                  setNavLight(navDockLightEnabled())
                   setBootSplash(bootSplashEnabled())
                   setBootSvg(customBootSvg())
                   setBootSvgOpen(false)
@@ -869,7 +918,7 @@
                   }
                   const IMPORT_KEYS = [
                     'enabled', 'bundled-font', 'accent', 'density', 'session-density', 'skin',
-                    'codehl', 'motion', 'icons', 'kun-gif', 'surface', 'history-nav', 'automation-cards', 'nav-dock', 'nav-dock-mode', 'nav-dock-order', 'boot-splash', 'boot-svg',
+                    'codehl', 'motion', 'icons', 'kun-gif', 'surface', 'history-nav', 'automation-cards', 'nav-dock', 'nav-dock-mode', 'nav-dock-order', 'nav-dock-light', 'boot-splash', 'boot-svg',
                   ]
                   let applied = 0
                   try {
@@ -897,6 +946,7 @@
                     applyHistoryNavGate()
                     applyAutomationCardsGate()
                     applyNavDockGate()
+                    applyNavDockLightGate()
                     notifyGate()
                   } catch { /* 单个 gate 失败不影响其余 */ }
                   try {
@@ -918,6 +968,7 @@
                   setHistoryNav(historyNavEnabled())
                   setNavDock(navDockEnabled())
                   setNavMode(navDockMode())
+                  setNavLight(navDockLightEnabled())
                   setBootSplash(bootSplashEnabled())
                   setBootSvg(customBootSvg())
                   setBootSvgOpen(false)

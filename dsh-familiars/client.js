@@ -115,6 +115,49 @@ html:has(body[data-ds-dark-theme]) { --wb-pets-fallback-control-on: #2dd4b0; }
 }
 .dsh-wb-segmented > button:disabled { opacity: .45; cursor: default; }
 
+/* \u8BBE\u7F6E\u9875\u5206\u7C7B\u9875\u7B7E\uFF1A\u4E0E theme \u540C\u6B3E\uFF0C\u72EC\u7ACB\u5B89\u88C5\u65F6\u4E5F\u5B8C\u6574\u751F\u6548\u3002 */
+.dsh-wb-settings-tabs {
+  display: flex;
+  flex: none;
+  gap: 20px;
+  margin-top: 14px;
+  overflow-x: auto;
+  border-bottom: .5px solid var(--dsw-alias-border-l2);
+  scrollbar-width: none;
+}
+.dsh-wb-settings-tabs::-webkit-scrollbar { display: none; }
+.dsh-wb-settings-tabs > button {
+  flex: none;
+  margin: 0;
+  padding: 8px 2px 10px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 13px;
+  line-height: 20px;
+  cursor: pointer;
+}
+.dsh-wb-settings-tabs > button:hover { color: var(--dsw-alias-label-primary); }
+.dsh-wb-settings-tabs > button[aria-selected="true"] {
+  border-bottom-color: var(--wb-control-on, var(--wb-pets-fallback-control-on));
+  color: var(--dsw-alias-label-primary);
+}
+.dsh-wb-settings-tabs > button:focus-visible {
+  outline: 2px solid var(--wb-control-on, var(--wb-pets-fallback-control-on));
+  outline-offset: -2px;
+}
+.dsh-wb-settings-page {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding-top: 4px;
+}
+.dsh-wb-settings-page[hidden] { display: none; }
+
 /* ============ 36. \u6BCF\u8F6E\u5E95\u90E8\u7684\u6A21\u578B\u6807\u7B7E ============
    \u6302\u5728\u6BCF\u8F6E\u5C3E\u90E8\u52A8\u4F5C\u884C\u7684\u65F6\u95F4\u540E\u9762\uFF08data-clock="end" \u7684 endInfo \u672B\u5C3E\uFF09\u3002
    \u6570\u636E\u53D6\u5BBF\u4E3B turn-tail \u7684 tokenUsage.routes\uFF1B\u56FE\u6807\u590D\u7528\u7B2C 33 \u6BB5\u54C1\u724C mask\u3002
@@ -6593,6 +6636,7 @@ function makeSection(React2) {
   }
   function PlayPetsSection() {
     const [master, setMaster] = React2.useState(petsEnabled);
+    const [settingsTab, setSettingsTab] = React2.useState("pets");
     const [turnModel, setTurnModel] = React2.useState(turnModelEnabled);
     const [overview, setOverview] = React2.useState(overviewEnabled);
     const [viz, setViz] = React2.useState(vizEnabled);
@@ -6936,6 +6980,33 @@ function makeSection(React2) {
         clearInterval(timer);
       };
     }, [petWindowOn]);
+    const SETTINGS_TABS = [
+      { id: "pets", label: "\u5BA0\u7269" },
+      { id: "conversation", label: "\u5BF9\u8BDD" },
+      { id: "content", label: "\u5185\u5BB9" },
+      { id: "enhance", label: "\u589E\u5F3A" },
+      { id: "system", label: "\u7CFB\u7EDF" }
+    ];
+    function onSettingsTabKeyDown(event, index) {
+      let next = -1;
+      if (event.key === "ArrowRight") next = (index + 1) % SETTINGS_TABS.length;
+      else if (event.key === "ArrowLeft") next = (index + SETTINGS_TABS.length - 1) % SETTINGS_TABS.length;
+      else if (event.key === "Home") next = 0;
+      else if (event.key === "End") next = SETTINGS_TABS.length - 1;
+      if (next < 0) return;
+      event.preventDefault();
+      const id = SETTINGS_TABS[next].id;
+      setSettingsTab(id);
+      document.getElementById("dsh-familiars-settings-tab-" + id)?.focus();
+    }
+    const settingsPage = (id, ...children) => h("div", {
+      key: id,
+      id: "dsh-familiars-settings-panel-" + id,
+      className: "dsh-wb-settings-page",
+      role: "tabpanel",
+      "aria-labelledby": "dsh-familiars-settings-tab-" + id,
+      hidden: settingsTab !== id
+    }, ...children);
     return h(
       "div",
       { className: "dsh-wb-panel" },
@@ -6969,87 +7040,6 @@ function makeSection(React2) {
           )
         )
       ) : null,
-      /* 统一宠物列表（12-18 批准的合并方案）：行=缩略图+名字+立牌列/桌宠列两个单选圈，
-         各列独立单选，同一行两列都勾=两边同一只；悬浮预览保留。
-         门控看列表不看选中：全新机器只有内置占位（pet=null）时行也要在，否则永远下载不了。 */
-      pet === null && pets.length === 0 ? null : h(
-        "div",
-        { className: "dsh-wb-row dsh-wb-row-stack" },
-        h(
-          "div",
-          { className: "dsh-wb-row-main" },
-          h("div", { className: "dsh-wb-row-label" }, "\u5BA0\u7269\u5217\u8868"),
-          h(
-            "div",
-            { className: "dsh-wb-row-desc" },
-            !petOn ? "\u5DF2\u5173\u95ED\uFF1A\u65B0\u4F1A\u8BDD\u4E0D\u663E\u793A\u5BA0\u7269\uFF1B\u4E0B\u9762\u7684\u9009\u62E9\u4FDD\u7559\uFF0C\u91CD\u5F00\u5373\u6062\u590D\u3002" : "\u7ACB\u724C\u5217\u9009\u8F93\u5165\u5361\u53F3\u4E0A\u89D2\u7684\u7ACB\u724C\uFF0C\u684C\u5BA0\u5217\u9009\u684C\u9762\u5BA0\u7269\u7A97\uFF1B\u540C\u4E00\u884C\u52FE\u4E24\u5217=\u4E24\u8FB9\u540C\u4E00\u53EA\u3002\u684C\u5BA0\u5217\u518D\u70B9\u4E00\u6B21\u9009\u4E2D\u7684\u5706\u5708=\u6539\u56DE\u8DDF\u968F\u7ACB\u724C\u3002\u6765\u6E90\uFF1A\u5185\u7F6E\u52A8\u4F5C\u5305\uFF08\u70B9\u5360\u4F4D\u884C\u4E0B\u8F7D\uFF09+ Codex \u5BA0\u7269\uFF08\u81EA\u52A8\u5BFC\u5165\uFF09+ ~/.codex/pets + \u81EA\u5236\u76EE\u5F55\uFF08\u70B9\u300C\u6253\u5F00\u5BA0\u7269\u76EE\u5F55\u300D\u653E\u56FE\u96C6\uFF09\u3002"
-          )
-        ),
-        h(
-          "div",
-          { className: "dsh-wb-pet-bar" },
-          h("button", {
-            type: "button",
-            className: "dsh-wb-pet-open",
-            title: "\u6253\u5F00\u81EA\u5236\u5BA0\u7269\u76EE\u5F55\uFF08\u56FE\u96C6\u653E\u8FD9\u91CC\u4F1A\u88AB\u81EA\u52A8\u53D1\u73B0\uFF09",
-            onClick: openPetDir
-          }, "\u6253\u5F00\u5BA0\u7269\u76EE\u5F55"),
-          h(Segmented, {
-            value: petOn ? "on" : "off",
-            options: [{ id: "on", label: "\u5F00" }, { id: "off", label: "\u5173" }],
-            onChange: (id) => {
-              const next = id === "on";
-              writePetEnabled(next);
-              setPetOn(next);
-            }
-          })
-        ),
-        h(
-          "div",
-          { className: "dsh-wb-pet-grid", role: "group", "aria-label": "\u5BA0\u7269\u5217\u8868" },
-          h(
-            "div",
-            { className: "dsh-wb-pet-grid-head" },
-            h("span", null, ""),
-            h("span", null, "\u5BA0\u7269"),
-            h("span", { className: "c" }, "\u7ACB\u724C"),
-            h("span", { className: "c" }, "\u684C\u5BA0")
-          ),
-          pets.map((item) => {
-            if (item.builtin === true) return renderBuiltinRow(item);
-            const perchOn = pet !== null && pet.id === item.id;
-            const deskOn = deskPet !== null && deskPet.id === item.id;
-            const deskFollow = deskPetId() === "";
-            return h(
-              "div",
-              {
-                key: item.id,
-                className: "dsh-wb-pet-gridrow" + (perchOn || deskOn ? " is-on" : ""),
-                onMouseEnter: (event) => showPetPreview(item, event),
-                onMouseLeave: hidePetPreview
-              },
-              h("span", { className: "dsh-wb-pet-thumb", style: petFrameStyle(item, 30) }),
-              h("span", { className: "dsh-wb-pet-name", title: item.name || item.id }, item.name || item.id),
-              h("button", {
-                type: "button",
-                role: "radio",
-                "aria-checked": perchOn ? "true" : "false",
-                className: "dsh-wb-pet-radio" + (perchOn ? " is-on" : ""),
-                title: "\u7ACB\u724C\u7528\u8FD9\u53EA",
-                onClick: () => pickPet(item.id)
-              }),
-              h("button", {
-                type: "button",
-                role: "radio",
-                "aria-checked": deskOn ? "true" : "false",
-                className: "dsh-wb-pet-radio" + (deskOn ? " is-on" : ""),
-                title: deskOn && !deskFollow ? "\u684C\u5BA0\u7528\u8FD9\u53EA\uFF08\u518D\u70B9\u4E00\u6B21\u6539\u56DE\u8DDF\u968F\u7ACB\u724C\uFF09" : "\u684C\u5BA0\u7528\u8FD9\u53EA",
-                onClick: () => toggleDeskPet(item.id)
-              })
-            );
-          })
-        )
-      ),
       h(Row, {
         label: "\u603B\u5F00\u5173",
         desc: "\u5168\u90E8\u9644\u52A0\u529F\u80FD\uFF08\u6BCF\u8F6E\u6A21\u578B\u6807\u7B7E\u3001\u4F1A\u8BDD\u5185\u641C\u7D22\u3001\u6982\u89C8\u5361\u3001\u589E\u5F3A\u63D0\u793A\u8BCD\u3001\u5BA0\u7269\u7CFB\uFF09\u4E00\u8D77\u505C\u7528\uFF1B\u5404\u529F\u80FD\u7684\u5F00\u5173\u4E0E\u6570\u636E\u4FDD\u7559\uFF0C\u91CD\u5F00\u5373\u6062\u590D\u3002\u6574\u5305\u5378\u8F7D\u8BF7\u5728\u63D2\u4EF6\u9875\u64CD\u4F5C\u3002",
@@ -7063,312 +7053,423 @@ function makeSection(React2) {
           }
         })
       }),
-      h(Row, {
-        label: "\u5E94\u7528\u91CD\u542F\u5165\u53E3",
-        desc: "\u5728\u5E94\u7528\u83DC\u5355\u548C\u7CFB\u7EDF\u6258\u76D8\u663E\u793A\u201C\u91CD\u542F DeepSeek Harness\u201D\uFF0C\u91CD\u542F\u6CBF\u7528\u5BBF\u4E3B\u4EFB\u52A1\u786E\u8BA4\u3002\u5F00\u5173\u7ACB\u5373\u5199\u5165\u5BBF\u4E3B\uFF0C\u4E0B\u6B21\u91CD\u542F\u751F\u6548\uFF1B\u5173\u95ED\u4F1A\u8FD8\u539F\u539F\u59CB\u5907\u4EFD\u3002",
-        control: h(Segmented, {
-          value: restartEntry,
-          options: [
-            { id: "on", label: "\u5F00", disabled: restartEntryBusy },
-            { id: "off", label: "\u5173", disabled: restartEntryBusy }
-          ],
-          onChange: toggleRestartEntry
-        })
-      }),
-      restartEntryStatus ? h("div", { className: "dsh-wb-pet-warn", role: "status" }, restartEntryStatus) : null,
-      h(Row, {
-        label: "\u7F51\u5173\u6807\u7B7E\u6CC4\u6F0F\u5B88\u536B",
-        desc: "\u6709\u4E9B\u7F51\u5173\u8F6C\u53D1 DeepSeek \u5DE5\u5177\u8C03\u7528\u65F6\u89E3\u6790\u5931\u8D25\uFF0C\u4F1A\u628A DSML \u63A7\u5236\u6807\u7B7E\u5F53\u6B63\u6587\u5410\u51FA\u6765\uFF0C\u8FD9\u4E00\u8F6E\u9759\u9ED8\u7ED3\u675F\u3001\u6807\u7B7E\u8FD8\u5199\u8FDB\u5386\u53F2\u3002\u5F00\u542F\u540E\u81EA\u52A8\u5265\u6389\u6807\u7B7E\uFF1A\u6574\u5757\u6807\u7B7E\u76F4\u63A5\u4E22\u5F03\u3001\u6B63\u6587\u540E\u5E26\u6807\u7B7E\u7684\u622A\u65AD\uFF0C\u672C\u8F6E\u4EA4\u7ED9\u5BBF\u4E3B\u81EA\u52A8\u91CD\u8BD5\uFF1B\u6807\u7B7E\u540E\u786E\u6709\u5DE5\u5177\u8C03\u7528\u65F6\u53EA\u5265\u6807\u7B7E\u3001\u5DE5\u5177\u7167\u8DD1\u3002\u9ED8\u8BA4\u5F00\u3002",
-        control: h(Segmented, {
-          value: dsmlGuard,
-          options: [
-            { id: "on", label: "\u5F00", disabled: dsmlGuardBusy },
-            { id: "off", label: "\u5173", disabled: dsmlGuardBusy }
-          ],
-          onChange: toggleDsmlGuard
-        })
-      }),
-      dsmlGuardStatus ? h("div", { className: "dsh-wb-pet-warn", role: "status" }, dsmlGuardStatus) : null,
-      h(Row, {
-        label: "\u684C\u9762\u5BA0\u7269\u7A97",
-        desc: "\u5728\u5E94\u7528\u5916\u5F00\u4E00\u53EA\u72EC\u7ACB\u900F\u660E\u7F6E\u9876\u7684\u5BA0\u7269\uFF0C\u53EF\u62D6\u5230\u7A97\u53E3\u5916\u3002\u5355\u51FB\u629A\u6478\u3001\u53CC\u51FB\u5F39\u5F53\u524D\u4F1A\u8BDD\u7528\u91CF\u5361\u3001\u62D6\u52A8\u8DD1\u52A8\uFF08\u677E\u624B\u56DE\u5F39\uFF0C\u7528\u529B\u629B\u4F1A\u751F\u6C14\uFF09\u3001\u53F3\u952E\u83DC\u5355\uFF08\u5582\u98DF / \u548C\u5BA0\u7269\u804A\u804A / \u5BA0\u7269\u8BE6\u60C5 / \u6362\u4E0B\u4E00\u53EA\u5BA0\u7269\uFF09\uFF1B\u6709\u8FDB\u884C\u4E2D\u7684\u4F1A\u8BDD\u65F6\uFF0C\u5BA0\u7269\u5934\u9876\u81EA\u52A8\u5192\u51FA\u7A84\u5361\u6C14\u6CE1\uFF08\u8FDB\u884C\u4E2D\u5728\u6700\u4E0A\uFF0C\u4E2D\u65AD/\u5931\u8D25\u7684\u5F80\u4E0B\u5806\uFF09\uFF0C\u5168\u90E8\u7ED3\u675F\u81EA\u52A8\u6D88\u5931\u3002\u53F3\u952E\u83DC\u5355\u300C\u5173\u95ED\u5BA0\u7269\u7A97\u300D\u540E\uFF0C\u8FD9\u4E2A\u5F00\u5173\u4F1A\u81EA\u52A8\u56DE\u5230\u300C\u5173\u300D\u3002\u9ED8\u8BA4\u5173\u3002",
-        control: h(Segmented, {
-          value: petWindowOn ? "on" : "off",
-          options: [{ id: "on", label: "\u5F00" }, { id: "off", label: "\u5173" }],
-          onChange: (id) => {
-            const next = id === "on";
-            writePetWindowEnabled(next);
-            setPetWindowOn(next);
-          }
-        })
-      }),
-      petWinError ? h(
+      h(
         "div",
-        { className: "dsh-wb-pet-warn", role: "alert" },
-        h("span", { className: "dsh-wb-pet-warn-icon", "aria-hidden": "true" }, "\u26A0"),
-        h("span", null, petWinError)
-      ) : null,
-      h(Row, {
-        label: "\u751F\u6210\u72B6\u6001\u63D0\u793A",
-        desc: "\u5F53\u524D\u4F1A\u8BDD\u751F\u6210\u65F6\uFF0C\u5728\u684C\u5BA0\u6C14\u6CE1\u5361\u4E0A\u663E\u793A\u201C\u601D\u8003\u4E2D\u201D\uFF1B\u7A7A\u95F2\u65F6\u4FDD\u6301\u73B0\u6709\u5F85\u673A\u72B6\u6001\u3002\u53EA\u8BFB\u53D6\u5BBF\u4E3B\u8FD0\u884C\u6807\u8BB0\uFF0C\u4E0D\u8BFB\u53D6\u5BF9\u8BDD\u5185\u5BB9\u3002\u9ED8\u8BA4\u5173\u3002",
-        control: h(Segmented, {
-          value: petThinking ? "on" : "off",
-          options: [{ id: "on", label: "\u5F00" }, { id: "off", label: "\u5173" }],
-          onChange: (id) => {
-            const next = id === "on";
-            writePetThinkingEnabled(next);
-            setPetThinking(next);
-          }
-        })
-      }),
-      h(Row, {
-        label: "\u5B98\u65B9 / \u8D26\u53F7\u4F59\u989D\u63D0\u9192",
-        desc: "\u4EC5\u5F53\u524D\u6A21\u578B\u8D70 DeepSeek \u5B98\u65B9 API \u6216 DSH \u8D26\u53F7\u65F6\u751F\u6548\uFF1A\u542F\u52A8\u540E\u67E5\u8BE2\u4E00\u6B21\uFF0C\u4E4B\u540E\u6BCF 30 \u5206\u949F\u5237\u65B0\uFF1B\u7ACB\u724C\u53EF\u89C1\u65F6\u6BCF\u8F6E\u7ED3\u675F\u663E\u793A\u672C\u8F6E tokens\u3001\u6700\u65B0\u4F59\u989D\u548C\u53EF\u786E\u8BA4\u7684\u6263\u8D39\uFF0C\u4F59\u989D\u8DE8\u4F4E\u6863\u4F4D\u6216\u8017\u5C3D\u65F6\u63D0\u9192\u3002\u63D2\u4EF6\u6269\u5C55\u6A21\u578B\u4E0D\u67E5\u8BE2\u3001\u4E0D\u663E\u793A\u3002\u5B98\u65B9 API \u4F7F\u7528\u5BBF\u4E3B Key\uFF1BDSH \u8D26\u53F7\u76F4\u63A5\u8BFB\u5BBF\u4E3B\u8D26\u53F7\u94B1\u5305\uFF0C\u4E0D\u9700\u8981 Key\u3002\u5173\u95ED\u540E\u505C\u6B62\u81EA\u52A8\u67E5\u8BE2\u4E0E\u63D0\u9192\uFF0C\u684C\u5BA0\u53F3\u952E\u4ECD\u53EF\u624B\u52A8\u67E5\u8BE2\u3002\u9ED8\u8BA4\u5F00\u3002",
-        control: h(Segmented, {
-          value: balanceAuto ? "on" : "off",
-          options: [{ id: "on", label: "\u5F00" }, { id: "off", label: "\u5173" }],
-          onChange: (id) => {
-            const next = id === "on";
-            writeBalanceAuto(next);
-            setBalanceAuto(next);
-          }
-        })
-      }),
-      h(Row, {
-        label: "\u5BA0\u7269\u4E92\u52A8\u517B\u6210",
-        desc: "\u684C\u5BA0\u4E92\u52A8\uFF1A\u5355\u51FB\u629A\u6478\u52A0\u597D\u611F\uFF083 \u79D2\u51B7\u5374\uFF0C\u5F53\u524D\u4F1A\u8BDD\u4E00\u8F6E\u70E7\u592A\u591A token \u65F6\u5B83\u4F1A\u558A\u7D2F\uFF09\u3001\u53CC\u51FB\u5F39\u51FA\u5F53\u524D\u4F1A\u8BDD\u7684\u7528\u91CF\u5361\uFF08\u672C\u8F6E / \u7D2F\u8BA1 token\u3001\u8F6E\u6570\u3001\u6A21\u578B\uFF09\u3001\u62D6\u62FD\u677E\u624B\u4F1A\u56DE\u5F39\u3001\u7528\u529B\u629B\u5B83\u4F1A\u751F\u6C14\u3001\u4F1A\u8BDD\u8DD1\u5B8C\u5B83\u6B22\u547C\u5E76\u52A0\u597D\u611F\u3001\u95F2\u7F6E 10 \u5206\u949F\u6253\u778C\u7761\uFF1B\u53F3\u952E\u83DC\u5355\u6BCF\u65E5\u7B7E\u5230\uFF08+2 \u597D\u611F +3 \u9972\u6599\uFF0C\u8FDE\u7EED 7 \u5929\u52A0\u9001\uFF09/ \u5582\u98DF\uFF08\u6BCF\u5B8C\u6210\u4E00\u8F6E\u4F1A\u8BDD\u81EA\u52A8\u7ED3\u4E00\u4EFD\u9972\u6599\uFF0C\u5582\u4E00\u6B21\u7CBE\u529B\u56DE\u6EE1\uFF0C\u7CBE\u529B \u226580 \u629A\u6478\u4F1A\u89E3\u9501\u4E13\u5C5E\u8868\u60C5\uFF09/ \u756A\u8304\u4E13\u6CE8\uFF0825 \u5206\u949F\u8BA1\u65F6\uFF0C\u5230\u70B9\u63D0\u9192\uFF09/ \u5BA0\u7269\u8BE6\u60C5 / \u6362\u4E0B\u4E00\u53EA\u5BA0\u7269\uFF1B\u6BCF\u5929\u7B2C\u4E00\u6B21\u9192\u6765\u5F39\u4E00\u6B21\u5F53\u65E5\u6D88\u8017\u7B80\u62A5\u3002\u597D\u611F\u5EA6\u4E0E\u9972\u6599\u53EA\u8BB0\u5728\u672C\u673A\uFF0C\u4E92\u52A8\u672C\u8EAB\u4E0D\u8C03\u7528\u6A21\u578B\u3001\u4E0D\u6D88\u8017 token\u3002\u9ED8\u8BA4\u5F00\u3002",
-        control: h(Segmented, {
-          value: petCare ? "on" : "off",
-          options: [{ id: "on", label: "\u5F00" }, { id: "off", label: "\u5173" }],
-          onChange: (id) => {
-            const next = id === "on";
-            writePetCareEnabled(next);
-            setPetCare(next);
-          }
-        })
-      }),
-      h(Row, {
-        label: "\u559D\u6C34\u63D0\u9192",
-        desc: "\u684C\u5BA0\u6BCF 45 \u5206\u949F\u5192\u4E00\u53E5\u300C\u559D\u70B9\u6C34\uFF0C\u8D77\u6765\u8D70\u8D70\u300D\uFF08\u6DF1\u591C 23:00\u201307:00 \u4E0D\u6253\u6270\uFF09\uFF1B\u7EAF\u672C\u673A\u8BA1\u65F6\uFF0C\u4E0D\u8C03\u7528\u6A21\u578B\u3002\u9ED8\u8BA4\u5F00\u3002",
-        control: h(Segmented, {
-          value: petDrink ? "on" : "off",
-          options: [{ id: "on", label: "\u5F00" }, { id: "off", label: "\u5173" }],
-          onChange: (id) => {
-            const next = id === "on";
-            writePetDrinkEnabled(next);
-            setPetDrink(next);
-          }
-        })
-      }),
-      h(Row, {
-        label: "\u5BA0\u7269\u8FF7\u4F60\u804A\u5929",
-        desc: "\u53F3\u952E\u83DC\u5355\u300C\u548C\u5BA0\u7269\u804A\u804A / \u73A9\u6E38\u620F\u300D\u5524\u8D77\u8FF7\u4F60\u804A\u5929\u7A97\uFF1A\u7528\u4F60 DSH \u91CC\u914D\u7F6E\u7684\u9ED8\u8BA4\u6A21\u578B\u548C\u5BA0\u7269\u95F2\u804A\uFF08\u72EC\u7ACB\u77ED\u4E0A\u4E0B\u6587\uFF0C\u4E0D\u8FDB\u4F60\u7684\u4EFB\u4F55\u6B63\u5F0F\u4F1A\u8BDD\uFF09\uFF0C\u6BCF\u6761\u56DE\u590D\u4E0B\u65B9\u6807\u6CE8\u6A21\u578B\u4E0E token \u6D88\u8017\uFF1B\u8F93\u5165\u300C\u627E + \u5173\u952E\u8BCD\u300D\u8BA9\u5BA0\u7269\u641C\u5386\u53F2\u4F1A\u8BDD\u3001\u70B9\u5361\u7247\u76F4\u8FBE\uFF08\u641C\u7D22\u662F\u7EAF\u672C\u5730\u63A5\u53E3\uFF0C\u4E0D\u8017 token\uFF09\uFF1B\u7A97\u53E3\u9876\u90E8\u8FD8\u80FD\u73A9\u731C\u6570\u5B57 / \u77F3\u5934\u526A\u5200\u5E03 / \u53CD\u5E94\u6D4B\u8BD5\uFF0C\u8D62\u4E86\u597D\u611F +1\uFF085 \u5206\u949F\u51B7\u5374\uFF0C\u53CD\u5E94\u7834\u7EAA\u5F55\u624D\u52A0\uFF09\u3002\u95F2\u804A\u662F\u517B\u6210\u7CFB\u552F\u4E00\u4F1A\u8C03\u7528\u6A21\u578B\u7684\u529F\u80FD\uFF0C\u9ED8\u8BA4\u5173\uFF1B\u68C0\u7D22\u548C\u5C0F\u6E38\u620F\u4E0D\u8017 token\uFF0C\u4E0D\u53D7\u8FD9\u4E2A\u5F00\u5173\u7BA1\u3002",
-        control: h(Segmented, {
-          value: petChat ? "on" : "off",
-          options: [{ id: "on", label: "\u5F00" }, { id: "off", label: "\u5173" }],
-          onChange: (id) => {
-            const next = id === "on";
-            writePetChatEnabled(next);
-            setPetChat(next);
-          }
-        })
-      }),
-      petWindowOn ? h(Row, {
-        label: "\u5BA0\u7269\u5927\u5C0F",
-        desc: "\u62D6\u52A8\u6ED1\u5757\u5B9E\u65F6\u8C03\u6574\u684C\u9762\u5BA0\u7269\u7684\u5927\u5C0F\uFF0875%\uFF5E150%\uFF09\uFF1B\u5728\u5BA0\u7269\u4E0A\u53F3\u952E\u83DC\u5355\u4E5F\u80FD\u8C03\u3002",
-        control: h(PetScaleSlider, {
-          value: petWinScale,
-          onChange: (value) => {
-            scaleBusy.current = Date.now() + 700;
-            setPetWinScale(value);
-            petWindowScaleRequest(value);
-          }
-        })
-      }) : null,
-      h(Row, {
-        label: "\u7ACB\u724C\u5E38\u9A7B",
-        desc: "\u5173\uFF1A\u5BA0\u7269\u7ACB\u724C\u53EA\u5728\u65B0\u4F1A\u8BDD\u7684\u8F93\u5165\u5361\u53F3\u4E0A\u89D2\u663E\u793A\uFF08\u9ED8\u8BA4\uFF09\u3002\u5F00\uFF1A\u7ACB\u724C\u5E38\u9A7B\uFF0C\u6240\u6709\u5BF9\u8BDD\u9875\u7684\u8F93\u5165\u5361\u53F3\u4E0A\u89D2\u90FD\u5728\uFF1B\u4ECD\u53D7\u300C\u5BA0\u7269\u8054\u52A8\u300D\u603B\u63A7\uFF0C\u5BA0\u7269\u5173\u65F6\u4E00\u5E76\u9690\u85CF\u3002",
-        control: h(Segmented, {
-          value: perchAlways ? "on" : "off",
-          options: [{ id: "on", label: "\u5F00" }, { id: "off", label: "\u5173" }],
-          onChange: (id) => {
-            const next = id === "on";
-            writePerchAlways(next);
-            setPerchAlways(next);
-          }
-        })
-      }),
-      h(Row, {
-        label: "\u6BCF\u8F6E\u663E\u793A\u6A21\u578B",
-        desc: "\u6BCF\u8F6E\u56DE\u590D\u5E95\u90E8\u7684\u65F6\u95F4\u540E\u9762\u52A0\u4E00\u884C\u300C\u6A21\u578B\u540D \xB7 \u672C\u8F6E token \u6D88\u8017\u300D\uFF0C\u60AC\u505C\u5F39\u51FA\u672C\u8F6E\u7528\u91CF\u5361\u7247\uFF08\u6A21\u578B\u8DEF\u7531\u3001\u7F13\u5B58\u547D\u4E2D\u3001\u8F93\u5165/\u8F93\u51FA/\u7F13\u5B58\u660E\u7EC6\uFF09\uFF1B\u6570\u636E\u53D6\u672C\u8F6E\u5B9E\u9645\u8BA1\u8D39\u8DEF\u7531\uFF0C\u91CD\u8BD5\u6216\u5B50\u4EE3\u7406\u6362\u4E86\u6A21\u578B\u4F1A\u5E76\u5217\u3002\u6700\u65B0\u4E00\u8F6E\u5E38\u9A7B\uFF0C\u66F4\u65E9\u8F6E\u6B21\u968F\u52A8\u4F5C\u884C\u60AC\u505C\u51FA\u73B0\u3002",
-        control: h(Segmented, {
-          value: turnModel ? "on" : "off",
-          options: [{ id: "on", label: "\u5F00" }, { id: "off", label: "\u5173" }],
-          onChange: (id) => {
-            const next = id === "on";
-            writeTurnModel(next);
-            setTurnModel(next);
-          }
-        })
-      }),
-      h(Row, {
-        label: "\u65B0\u4F1A\u8BDD\u6982\u89C8",
-        desc: "\u65B0\u4F1A\u8BDD\u9875\u5E95\u90E8\u6302\u4E00\u5F20\u6982\u89C8\u5361\uFF1A\u8FD1\u4E00\u5E74\u4F1A\u8BDD / Tokens \u53CC\u89C6\u56FE\u70ED\u529B\u56FE\uFF0C\u60AC\u505C\u770B\u5355\u65E5\u660E\u7EC6\uFF1B\u65E0\u6D3B\u8DC3\u65E5\u7684\u683C\u5B50\u4E0A\u6709\u4E00\u9897\u50CF\u7D20\u82F9\u679C\uFF0C\u70B9\u4E00\u4E0B\u6574\u5361\u53D8\u50CF\u7D20\u8D2A\u5403\u86C7\uFF08\u65B9\u5411\u952E\u6216 WASD \u79FB\u52A8\u3001\u7A7A\u683C\u6682\u505C\u3001Esc \u9000\u51FA\uFF09\uFF0C\u6D3B\u8DC3\u65E5\u683C\u5B50\u662F\u52A0\u5206\u5956\u52B1\u683C\uFF0C\u6700\u9AD8\u5206\u8BB0\u672C\u673A\u3002",
-        control: h(Segmented, {
-          value: overview ? "on" : "off",
-          options: [{ id: "on", label: "\u5F00" }, { id: "off", label: "\u5173" }],
-          onChange: (id) => {
-            const next = id === "on";
-            writeOverview(next);
-            setOverview(next);
-          }
-        })
-      }),
-      h(Row, {
-        label: "\u5BF9\u8BDD\u5185\u8054\u53EF\u89C6\u5316",
-        desc: "\u628A\u56DE\u7B54\u91CC\u7684\u6570\u636E\u76F4\u63A5\u753B\u6210\u56FE\u8868\u5D4C\u5728\u6D88\u606F\u91CC\uFF0C\u4E0D\u7528\u70B9\u5F00\u9644\u4EF6\uFF1A\u8BC6\u522B dsh-viz \u4EE3\u7801\u5757\uFF08JSON\uFF09\u4E0E markdown \u8868\u683C\uFF0C\u652F\u6301\u67F1\u72B6 / \u6298\u7EBF / \u997C\u56FE\u3002\u7EAF\u672C\u673A\u6E32\u67D3\uFF0C\u4E0D\u8054\u7F51\u3001\u4E0D\u989D\u5916\u8C03\u7528\u6A21\u578B\uFF1B\u89E3\u6790\u5931\u8D25\u4FDD\u6301\u539F\u6587\u3002\u9ED8\u8BA4\u5173\u3002",
-        control: h(Segmented, {
-          value: viz ? "on" : "off",
-          options: [{ id: "on", label: "\u5F00" }, { id: "off", label: "\u5173" }],
-          onChange: (id) => {
-            const next = id === "on";
-            writeViz(next);
-            setViz(next);
-          }
-        })
-      }),
-      h(Row, {
-        label: "dsh-viz \u63D0\u793A\u8BCD",
-        desc: "\u4E00\u952E\u590D\u5236\u7CFB\u7EDF\u63D0\u793A\u8BCD\u89C4\u5219\uFF0C\u7C98\u8FDB DSH \u7684\u7CFB\u7EDF\u63D0\u793A\u8BCD\u540E\uFF0C\u6A21\u578B\u5C31\u4F1A\u5728\u9002\u5408\u65F6\u7528 dsh-viz \u5757\u8F93\u51FA\u6298\u7EBF\u56FE / \u997C\u56FE\u3002\u4E0D\u7C98\u4E5F\u80FD\u7528\u2014\u2014\u8868\u683C\u7167\u6837\u753B\u6210\u67F1\u72B6\u56FE\u3002",
-        control: h("button", {
+        { className: "dsh-wb-settings-tabs", role: "tablist", "aria-label": "\u966A\u4F34\u7CBE\u7075\u8BBE\u7F6E\u5206\u7C7B" },
+        SETTINGS_TABS.map((tab, index) => h("button", {
+          key: tab.id,
+          id: "dsh-familiars-settings-tab-" + tab.id,
           type: "button",
-          className: "dsh-wb-viz-copy",
-          onClick: () => {
-            copyVizPrompt().then(() => {
-              setVizCopied(true);
-              setTimeout(() => setVizCopied(false), 1600);
-            }).catch(() => {
-              setVizCopied(false);
-            });
-          }
-        }, vizCopied ? "\u5DF2\u590D\u5236" : "\u4E00\u952E\u590D\u5236")
-      }),
-      h(Row, {
-        label: "\u8868\u683C\u589E\u5F3A",
-        desc: "\u7ED9\u56DE\u7B54\u91CC\u7684 markdown \u8868\u683C\u52A0\u5DE5\u5177\u680F\uFF1A\u70B9\u8868\u5934\u6392\u5E8F\uFF08\u6570\u503C\u5217\u6309\u6570\u503C\u3001\u5176\u4F59\u6309\u62FC\u97F3\uFF0C\u518D\u70B9\u53CD\u5411\uFF09\uFF0C\u8F93\u5165\u5173\u952E\u5B57\u7B5B\u884C\uFF0C\u300C\u5BFC\u51FA CSV\u300D\u628A\u5F53\u524D\u53EF\u89C1\u884C\u4E0B\u8F7D\u6210\u8868\u683C\u3002\u7EAF\u672C\u673A\u5904\u7406\uFF0C\u4E0D\u8054\u7F51\u3002\u4E0E\u300C\u5BF9\u8BDD\u5185\u8054\u53EF\u89C6\u5316\u300D\u4E92\u65A5\u2014\u2014\u540C\u4E00\u5F20\u8868\u82E5\u5DF2\u753B\u6210\u56FE\u8868\uFF0C\u8FD9\u91CC\u5C31\u4E0D\u518D\u52A0\u5DE5\u5177\u680F\u3002\u9ED8\u8BA4\u5173\u3002",
-        control: h(Segmented, {
-          value: ttOn ? "on" : "off",
-          options: [{ id: "on", label: "\u5F00" }, { id: "off", label: "\u5173" }],
-          onChange: (id) => {
-            const next = id === "on";
-            writeTableTools(next);
-            setTtOn(next);
-          }
+          role: "tab",
+          "aria-selected": settingsTab === tab.id ? "true" : "false",
+          "aria-controls": "dsh-familiars-settings-panel-" + tab.id,
+          tabIndex: settingsTab === tab.id ? 0 : -1,
+          onClick: () => setSettingsTab(tab.id),
+          onKeyDown: (event) => onSettingsTabKeyDown(event, index)
+        }, tab.label))
+      ),
+      settingsPage(
+        "pets",
+        /* 统一宠物列表（12-18 批准的合并方案）：行=缩略图+名字+立牌列/桌宠列两个单选圈，
+           各列独立单选，同一行两列都勾=两边同一只；悬浮预览保留。
+           门控看列表不看选中：全新机器只有内置占位（pet=null）时行也要在，否则永远下载不了。 */
+        pet === null && pets.length === 0 ? null : h(
+          "div",
+          { className: "dsh-wb-row dsh-wb-row-stack" },
+          h(
+            "div",
+            { className: "dsh-wb-row-main" },
+            h("div", { className: "dsh-wb-row-label" }, "\u5BA0\u7269\u5217\u8868"),
+            h(
+              "div",
+              { className: "dsh-wb-row-desc" },
+              !petOn ? "\u5DF2\u5173\u95ED\uFF1A\u65B0\u4F1A\u8BDD\u4E0D\u663E\u793A\u5BA0\u7269\uFF1B\u4E0B\u9762\u7684\u9009\u62E9\u4FDD\u7559\uFF0C\u91CD\u5F00\u5373\u6062\u590D\u3002" : "\u7ACB\u724C\u5217\u9009\u8F93\u5165\u5361\u53F3\u4E0A\u89D2\u7684\u7ACB\u724C\uFF0C\u684C\u5BA0\u5217\u9009\u684C\u9762\u5BA0\u7269\u7A97\uFF1B\u540C\u4E00\u884C\u52FE\u4E24\u5217=\u4E24\u8FB9\u540C\u4E00\u53EA\u3002\u684C\u5BA0\u5217\u518D\u70B9\u4E00\u6B21\u9009\u4E2D\u7684\u5706\u5708=\u6539\u56DE\u8DDF\u968F\u7ACB\u724C\u3002\u6765\u6E90\uFF1A\u5185\u7F6E\u52A8\u4F5C\u5305\uFF08\u70B9\u5360\u4F4D\u884C\u4E0B\u8F7D\uFF09+ Codex \u5BA0\u7269\uFF08\u81EA\u52A8\u5BFC\u5165\uFF09+ ~/.codex/pets + \u81EA\u5236\u76EE\u5F55\uFF08\u70B9\u300C\u6253\u5F00\u5BA0\u7269\u76EE\u5F55\u300D\u653E\u56FE\u96C6\uFF09\u3002"
+            )
+          ),
+          h(
+            "div",
+            { className: "dsh-wb-pet-bar" },
+            h("button", {
+              type: "button",
+              className: "dsh-wb-pet-open",
+              title: "\u6253\u5F00\u81EA\u5236\u5BA0\u7269\u76EE\u5F55\uFF08\u56FE\u96C6\u653E\u8FD9\u91CC\u4F1A\u88AB\u81EA\u52A8\u53D1\u73B0\uFF09",
+              onClick: openPetDir
+            }, "\u6253\u5F00\u5BA0\u7269\u76EE\u5F55"),
+            h(Segmented, {
+              value: petOn ? "on" : "off",
+              options: [{ id: "on", label: "\u5F00" }, { id: "off", label: "\u5173" }],
+              onChange: (id) => {
+                const next = id === "on";
+                writePetEnabled(next);
+                setPetOn(next);
+              }
+            })
+          ),
+          h(
+            "div",
+            { className: "dsh-wb-pet-grid", role: "group", "aria-label": "\u5BA0\u7269\u5217\u8868" },
+            h(
+              "div",
+              { className: "dsh-wb-pet-grid-head" },
+              h("span", null, ""),
+              h("span", null, "\u5BA0\u7269"),
+              h("span", { className: "c" }, "\u7ACB\u724C"),
+              h("span", { className: "c" }, "\u684C\u5BA0")
+            ),
+            pets.map((item) => {
+              if (item.builtin === true) return renderBuiltinRow(item);
+              const perchOn = pet !== null && pet.id === item.id;
+              const deskOn = deskPet !== null && deskPet.id === item.id;
+              const deskFollow = deskPetId() === "";
+              return h(
+                "div",
+                {
+                  key: item.id,
+                  className: "dsh-wb-pet-gridrow" + (perchOn || deskOn ? " is-on" : ""),
+                  onMouseEnter: (event) => showPetPreview(item, event),
+                  onMouseLeave: hidePetPreview
+                },
+                h("span", { className: "dsh-wb-pet-thumb", style: petFrameStyle(item, 30) }),
+                h("span", { className: "dsh-wb-pet-name", title: item.name || item.id }, item.name || item.id),
+                h("button", {
+                  type: "button",
+                  role: "radio",
+                  "aria-checked": perchOn ? "true" : "false",
+                  className: "dsh-wb-pet-radio" + (perchOn ? " is-on" : ""),
+                  title: "\u7ACB\u724C\u7528\u8FD9\u53EA",
+                  onClick: () => pickPet(item.id)
+                }),
+                h("button", {
+                  type: "button",
+                  role: "radio",
+                  "aria-checked": deskOn ? "true" : "false",
+                  className: "dsh-wb-pet-radio" + (deskOn ? " is-on" : ""),
+                  title: deskOn && !deskFollow ? "\u684C\u5BA0\u7528\u8FD9\u53EA\uFF08\u518D\u70B9\u4E00\u6B21\u6539\u56DE\u8DDF\u968F\u7ACB\u724C\uFF09" : "\u684C\u5BA0\u7528\u8FD9\u53EA",
+                  onClick: () => toggleDeskPet(item.id)
+                })
+              );
+            })
+          )
+        ),
+        h(Row, {
+          label: "\u684C\u9762\u5BA0\u7269\u7A97",
+          desc: "\u5728\u5E94\u7528\u5916\u5F00\u4E00\u53EA\u72EC\u7ACB\u900F\u660E\u7F6E\u9876\u7684\u5BA0\u7269\uFF0C\u53EF\u62D6\u5230\u7A97\u53E3\u5916\u3002\u5355\u51FB\u629A\u6478\u3001\u53CC\u51FB\u5F39\u5F53\u524D\u4F1A\u8BDD\u7528\u91CF\u5361\u3001\u62D6\u52A8\u8DD1\u52A8\uFF08\u677E\u624B\u56DE\u5F39\uFF0C\u7528\u529B\u629B\u4F1A\u751F\u6C14\uFF09\u3001\u53F3\u952E\u83DC\u5355\uFF08\u5582\u98DF / \u548C\u5BA0\u7269\u804A\u804A / \u5BA0\u7269\u8BE6\u60C5 / \u6362\u4E0B\u4E00\u53EA\u5BA0\u7269\uFF09\uFF1B\u6709\u8FDB\u884C\u4E2D\u7684\u4F1A\u8BDD\u65F6\uFF0C\u5BA0\u7269\u5934\u9876\u81EA\u52A8\u5192\u51FA\u7A84\u5361\u6C14\u6CE1\uFF08\u8FDB\u884C\u4E2D\u5728\u6700\u4E0A\uFF0C\u4E2D\u65AD/\u5931\u8D25\u7684\u5F80\u4E0B\u5806\uFF09\uFF0C\u5168\u90E8\u7ED3\u675F\u81EA\u52A8\u6D88\u5931\u3002\u53F3\u952E\u83DC\u5355\u300C\u5173\u95ED\u5BA0\u7269\u7A97\u300D\u540E\uFF0C\u8FD9\u4E2A\u5F00\u5173\u4F1A\u81EA\u52A8\u56DE\u5230\u300C\u5173\u300D\u3002\u9ED8\u8BA4\u5173\u3002",
+          control: h(Segmented, {
+            value: petWindowOn ? "on" : "off",
+            options: [{ id: "on", label: "\u5F00" }, { id: "off", label: "\u5173" }],
+            onChange: (id) => {
+              const next = id === "on";
+              writePetWindowEnabled(next);
+              setPetWindowOn(next);
+            }
+          })
+        }),
+        petWinError ? h(
+          "div",
+          { className: "dsh-wb-pet-warn", role: "alert" },
+          h("span", { className: "dsh-wb-pet-warn-icon", "aria-hidden": "true" }, "\u26A0"),
+          h("span", null, petWinError)
+        ) : null,
+        h(Row, {
+          label: "\u751F\u6210\u72B6\u6001\u63D0\u793A",
+          desc: "\u5F53\u524D\u4F1A\u8BDD\u751F\u6210\u65F6\uFF0C\u5728\u684C\u5BA0\u6C14\u6CE1\u5361\u4E0A\u663E\u793A\u201C\u601D\u8003\u4E2D\u201D\uFF1B\u7A7A\u95F2\u65F6\u4FDD\u6301\u73B0\u6709\u5F85\u673A\u72B6\u6001\u3002\u53EA\u8BFB\u53D6\u5BBF\u4E3B\u8FD0\u884C\u6807\u8BB0\uFF0C\u4E0D\u8BFB\u53D6\u5BF9\u8BDD\u5185\u5BB9\u3002\u9ED8\u8BA4\u5173\u3002",
+          control: h(Segmented, {
+            value: petThinking ? "on" : "off",
+            options: [{ id: "on", label: "\u5F00" }, { id: "off", label: "\u5173" }],
+            onChange: (id) => {
+              const next = id === "on";
+              writePetThinkingEnabled(next);
+              setPetThinking(next);
+            }
+          })
+        }),
+        h(Row, {
+          label: "\u5B98\u65B9 / \u8D26\u53F7\u4F59\u989D\u63D0\u9192",
+          desc: "\u4EC5\u5F53\u524D\u6A21\u578B\u8D70 DeepSeek \u5B98\u65B9 API \u6216 DSH \u8D26\u53F7\u65F6\u751F\u6548\uFF1A\u542F\u52A8\u540E\u67E5\u8BE2\u4E00\u6B21\uFF0C\u4E4B\u540E\u6BCF 30 \u5206\u949F\u5237\u65B0\uFF1B\u7ACB\u724C\u53EF\u89C1\u65F6\u6BCF\u8F6E\u7ED3\u675F\u663E\u793A\u672C\u8F6E tokens\u3001\u6700\u65B0\u4F59\u989D\u548C\u53EF\u786E\u8BA4\u7684\u6263\u8D39\uFF0C\u4F59\u989D\u8DE8\u4F4E\u6863\u4F4D\u6216\u8017\u5C3D\u65F6\u63D0\u9192\u3002\u63D2\u4EF6\u6269\u5C55\u6A21\u578B\u4E0D\u67E5\u8BE2\u3001\u4E0D\u663E\u793A\u3002\u5B98\u65B9 API \u4F7F\u7528\u5BBF\u4E3B Key\uFF1BDSH \u8D26\u53F7\u76F4\u63A5\u8BFB\u5BBF\u4E3B\u8D26\u53F7\u94B1\u5305\uFF0C\u4E0D\u9700\u8981 Key\u3002\u5173\u95ED\u540E\u505C\u6B62\u81EA\u52A8\u67E5\u8BE2\u4E0E\u63D0\u9192\uFF0C\u684C\u5BA0\u53F3\u952E\u4ECD\u53EF\u624B\u52A8\u67E5\u8BE2\u3002\u9ED8\u8BA4\u5F00\u3002",
+          control: h(Segmented, {
+            value: balanceAuto ? "on" : "off",
+            options: [{ id: "on", label: "\u5F00" }, { id: "off", label: "\u5173" }],
+            onChange: (id) => {
+              const next = id === "on";
+              writeBalanceAuto(next);
+              setBalanceAuto(next);
+            }
+          })
+        }),
+        h(Row, {
+          label: "\u5BA0\u7269\u4E92\u52A8\u517B\u6210",
+          desc: "\u684C\u5BA0\u4E92\u52A8\uFF1A\u5355\u51FB\u629A\u6478\u52A0\u597D\u611F\uFF083 \u79D2\u51B7\u5374\uFF0C\u5F53\u524D\u4F1A\u8BDD\u4E00\u8F6E\u70E7\u592A\u591A token \u65F6\u5B83\u4F1A\u558A\u7D2F\uFF09\u3001\u53CC\u51FB\u5F39\u51FA\u5F53\u524D\u4F1A\u8BDD\u7684\u7528\u91CF\u5361\uFF08\u672C\u8F6E / \u7D2F\u8BA1 token\u3001\u8F6E\u6570\u3001\u6A21\u578B\uFF09\u3001\u62D6\u62FD\u677E\u624B\u4F1A\u56DE\u5F39\u3001\u7528\u529B\u629B\u5B83\u4F1A\u751F\u6C14\u3001\u4F1A\u8BDD\u8DD1\u5B8C\u5B83\u6B22\u547C\u5E76\u52A0\u597D\u611F\u3001\u95F2\u7F6E 10 \u5206\u949F\u6253\u778C\u7761\uFF1B\u53F3\u952E\u83DC\u5355\u6BCF\u65E5\u7B7E\u5230\uFF08+2 \u597D\u611F +3 \u9972\u6599\uFF0C\u8FDE\u7EED 7 \u5929\u52A0\u9001\uFF09/ \u5582\u98DF\uFF08\u6BCF\u5B8C\u6210\u4E00\u8F6E\u4F1A\u8BDD\u81EA\u52A8\u7ED3\u4E00\u4EFD\u9972\u6599\uFF0C\u5582\u4E00\u6B21\u7CBE\u529B\u56DE\u6EE1\uFF0C\u7CBE\u529B \u226580 \u629A\u6478\u4F1A\u89E3\u9501\u4E13\u5C5E\u8868\u60C5\uFF09/ \u756A\u8304\u4E13\u6CE8\uFF0825 \u5206\u949F\u8BA1\u65F6\uFF0C\u5230\u70B9\u63D0\u9192\uFF09/ \u5BA0\u7269\u8BE6\u60C5 / \u6362\u4E0B\u4E00\u53EA\u5BA0\u7269\uFF1B\u6BCF\u5929\u7B2C\u4E00\u6B21\u9192\u6765\u5F39\u4E00\u6B21\u5F53\u65E5\u6D88\u8017\u7B80\u62A5\u3002\u597D\u611F\u5EA6\u4E0E\u9972\u6599\u53EA\u8BB0\u5728\u672C\u673A\uFF0C\u4E92\u52A8\u672C\u8EAB\u4E0D\u8C03\u7528\u6A21\u578B\u3001\u4E0D\u6D88\u8017 token\u3002\u9ED8\u8BA4\u5F00\u3002",
+          control: h(Segmented, {
+            value: petCare ? "on" : "off",
+            options: [{ id: "on", label: "\u5F00" }, { id: "off", label: "\u5173" }],
+            onChange: (id) => {
+              const next = id === "on";
+              writePetCareEnabled(next);
+              setPetCare(next);
+            }
+          })
+        }),
+        h(Row, {
+          label: "\u559D\u6C34\u63D0\u9192",
+          desc: "\u684C\u5BA0\u6BCF 45 \u5206\u949F\u5192\u4E00\u53E5\u300C\u559D\u70B9\u6C34\uFF0C\u8D77\u6765\u8D70\u8D70\u300D\uFF08\u6DF1\u591C 23:00\u201307:00 \u4E0D\u6253\u6270\uFF09\uFF1B\u7EAF\u672C\u673A\u8BA1\u65F6\uFF0C\u4E0D\u8C03\u7528\u6A21\u578B\u3002\u9ED8\u8BA4\u5F00\u3002",
+          control: h(Segmented, {
+            value: petDrink ? "on" : "off",
+            options: [{ id: "on", label: "\u5F00" }, { id: "off", label: "\u5173" }],
+            onChange: (id) => {
+              const next = id === "on";
+              writePetDrinkEnabled(next);
+              setPetDrink(next);
+            }
+          })
+        }),
+        h(Row, {
+          label: "\u5BA0\u7269\u8FF7\u4F60\u804A\u5929",
+          desc: "\u53F3\u952E\u83DC\u5355\u300C\u548C\u5BA0\u7269\u804A\u804A / \u73A9\u6E38\u620F\u300D\u5524\u8D77\u8FF7\u4F60\u804A\u5929\u7A97\uFF1A\u7528\u4F60 DSH \u91CC\u914D\u7F6E\u7684\u9ED8\u8BA4\u6A21\u578B\u548C\u5BA0\u7269\u95F2\u804A\uFF08\u72EC\u7ACB\u77ED\u4E0A\u4E0B\u6587\uFF0C\u4E0D\u8FDB\u4F60\u7684\u4EFB\u4F55\u6B63\u5F0F\u4F1A\u8BDD\uFF09\uFF0C\u6BCF\u6761\u56DE\u590D\u4E0B\u65B9\u6807\u6CE8\u6A21\u578B\u4E0E token \u6D88\u8017\uFF1B\u8F93\u5165\u300C\u627E + \u5173\u952E\u8BCD\u300D\u8BA9\u5BA0\u7269\u641C\u5386\u53F2\u4F1A\u8BDD\u3001\u70B9\u5361\u7247\u76F4\u8FBE\uFF08\u641C\u7D22\u662F\u7EAF\u672C\u5730\u63A5\u53E3\uFF0C\u4E0D\u8017 token\uFF09\uFF1B\u7A97\u53E3\u9876\u90E8\u8FD8\u80FD\u73A9\u731C\u6570\u5B57 / \u77F3\u5934\u526A\u5200\u5E03 / \u53CD\u5E94\u6D4B\u8BD5\uFF0C\u8D62\u4E86\u597D\u611F +1\uFF085 \u5206\u949F\u51B7\u5374\uFF0C\u53CD\u5E94\u7834\u7EAA\u5F55\u624D\u52A0\uFF09\u3002\u95F2\u804A\u662F\u517B\u6210\u7CFB\u552F\u4E00\u4F1A\u8C03\u7528\u6A21\u578B\u7684\u529F\u80FD\uFF0C\u9ED8\u8BA4\u5173\uFF1B\u68C0\u7D22\u548C\u5C0F\u6E38\u620F\u4E0D\u8017 token\uFF0C\u4E0D\u53D7\u8FD9\u4E2A\u5F00\u5173\u7BA1\u3002",
+          control: h(Segmented, {
+            value: petChat ? "on" : "off",
+            options: [{ id: "on", label: "\u5F00" }, { id: "off", label: "\u5173" }],
+            onChange: (id) => {
+              const next = id === "on";
+              writePetChatEnabled(next);
+              setPetChat(next);
+            }
+          })
+        }),
+        petWindowOn ? h(Row, {
+          label: "\u5BA0\u7269\u5927\u5C0F",
+          desc: "\u62D6\u52A8\u6ED1\u5757\u5B9E\u65F6\u8C03\u6574\u684C\u9762\u5BA0\u7269\u7684\u5927\u5C0F\uFF0875%\uFF5E150%\uFF09\uFF1B\u5728\u5BA0\u7269\u4E0A\u53F3\u952E\u83DC\u5355\u4E5F\u80FD\u8C03\u3002",
+          control: h(PetScaleSlider, {
+            value: petWinScale,
+            onChange: (value) => {
+              scaleBusy.current = Date.now() + 700;
+              setPetWinScale(value);
+              petWindowScaleRequest(value);
+            }
+          })
+        }) : null,
+        h(Row, {
+          label: "\u7ACB\u724C\u5E38\u9A7B",
+          desc: "\u5173\uFF1A\u5BA0\u7269\u7ACB\u724C\u53EA\u5728\u65B0\u4F1A\u8BDD\u7684\u8F93\u5165\u5361\u53F3\u4E0A\u89D2\u663E\u793A\uFF08\u9ED8\u8BA4\uFF09\u3002\u5F00\uFF1A\u7ACB\u724C\u5E38\u9A7B\uFF0C\u6240\u6709\u5BF9\u8BDD\u9875\u7684\u8F93\u5165\u5361\u53F3\u4E0A\u89D2\u90FD\u5728\uFF1B\u4ECD\u53D7\u300C\u5BA0\u7269\u8054\u52A8\u300D\u603B\u63A7\uFF0C\u5BA0\u7269\u5173\u65F6\u4E00\u5E76\u9690\u85CF\u3002",
+          control: h(Segmented, {
+            value: perchAlways ? "on" : "off",
+            options: [{ id: "on", label: "\u5F00" }, { id: "off", label: "\u5173" }],
+            onChange: (id) => {
+              const next = id === "on";
+              writePerchAlways(next);
+              setPerchAlways(next);
+            }
+          })
+        }),
+        petPreview !== null ? h(PetPreviewCard, {
+          key: petPreview.pet.id,
+          pet: petPreview.pet,
+          left: petPreview.left,
+          top: petPreview.top,
+          bottom: petPreview.bottom
+        }) : null
+      ),
+      settingsPage(
+        "conversation",
+        h(Row, {
+          label: "\u6BCF\u8F6E\u663E\u793A\u6A21\u578B",
+          desc: "\u6BCF\u8F6E\u56DE\u590D\u5E95\u90E8\u7684\u65F6\u95F4\u540E\u9762\u52A0\u4E00\u884C\u300C\u6A21\u578B\u540D \xB7 \u672C\u8F6E token \u6D88\u8017\u300D\uFF0C\u60AC\u505C\u5F39\u51FA\u672C\u8F6E\u7528\u91CF\u5361\u7247\uFF08\u6A21\u578B\u8DEF\u7531\u3001\u7F13\u5B58\u547D\u4E2D\u3001\u8F93\u5165/\u8F93\u51FA/\u7F13\u5B58\u660E\u7EC6\uFF09\uFF1B\u6570\u636E\u53D6\u672C\u8F6E\u5B9E\u9645\u8BA1\u8D39\u8DEF\u7531\uFF0C\u91CD\u8BD5\u6216\u5B50\u4EE3\u7406\u6362\u4E86\u6A21\u578B\u4F1A\u5E76\u5217\u3002\u6700\u65B0\u4E00\u8F6E\u5E38\u9A7B\uFF0C\u66F4\u65E9\u8F6E\u6B21\u968F\u52A8\u4F5C\u884C\u60AC\u505C\u51FA\u73B0\u3002",
+          control: h(Segmented, {
+            value: turnModel ? "on" : "off",
+            options: [{ id: "on", label: "\u5F00" }, { id: "off", label: "\u5173" }],
+            onChange: (id) => {
+              const next = id === "on";
+              writeTurnModel(next);
+              setTurnModel(next);
+            }
+          })
+        }),
+        h(Row, {
+          label: "\u65B0\u4F1A\u8BDD\u6982\u89C8",
+          desc: "\u65B0\u4F1A\u8BDD\u9875\u5E95\u90E8\u6302\u4E00\u5F20\u6982\u89C8\u5361\uFF1A\u8FD1\u4E00\u5E74\u4F1A\u8BDD / Tokens \u53CC\u89C6\u56FE\u70ED\u529B\u56FE\uFF0C\u60AC\u505C\u770B\u5355\u65E5\u660E\u7EC6\uFF1B\u65E0\u6D3B\u8DC3\u65E5\u7684\u683C\u5B50\u4E0A\u6709\u4E00\u9897\u50CF\u7D20\u82F9\u679C\uFF0C\u70B9\u4E00\u4E0B\u6574\u5361\u53D8\u50CF\u7D20\u8D2A\u5403\u86C7\uFF08\u65B9\u5411\u952E\u6216 WASD \u79FB\u52A8\u3001\u7A7A\u683C\u6682\u505C\u3001Esc \u9000\u51FA\uFF09\uFF0C\u6D3B\u8DC3\u65E5\u683C\u5B50\u662F\u52A0\u5206\u5956\u52B1\u683C\uFF0C\u6700\u9AD8\u5206\u8BB0\u672C\u673A\u3002",
+          control: h(Segmented, {
+            value: overview ? "on" : "off",
+            options: [{ id: "on", label: "\u5F00" }, { id: "off", label: "\u5173" }],
+            onChange: (id) => {
+              const next = id === "on";
+              writeOverview(next);
+              setOverview(next);
+            }
+          })
+        }),
+        h(Row, {
+          label: "\u4F1A\u8BDD\u9762\u677F\u5206\u8282",
+          desc: "DSH 0.3.0 \u4F1A\u8BDD\u5934\u90E8\u53F3\u4FA7\u7684\u300C\u4F1A\u8BDD\u9762\u677F\u300D\u91CC\u52A0\u4E00\u8282 Buddy\uFF1A\u5BA0\u7269\u3001\u8D2A\u5403\u86C7/\u65B9\u5757\u6700\u9AD8\u5206\u3001\u5F69\u86CB\u6536\u96C6\u3001\u8FDE\u7EED\u6253\u5361\uFF1B\u6807\u9898\u53F3\u4FA7\u663E\u793A\u5F69\u86CB\u8FDB\u5EA6\u3002\u65E7\u7248 DSH \u6CA1\u6709\u8FD9\u4E2A\u9762\u677F\uFF0C\u5F00\u5173\u4FDD\u7559\u4F46\u4E0D\u51FA\u73B0\u3002",
+          control: h(Segmented, {
+            value: buddyPanel ? "on" : "off",
+            options: [{ id: "on", label: "\u5F00" }, { id: "off", label: "\u5173" }],
+            onChange: (id) => {
+              const next = id === "on";
+              writeBuddyPanel(next);
+              setBuddyPanelState(next);
+            }
+          })
+        }),
+        h(Row, {
+          label: "\u4F1A\u8BDD\u5B8C\u6210\u63D0\u9192",
+          desc: "\u522B\u7684\u4F1A\u8BDD\u8DD1\u5B8C\u6216\u51FA\u9519\u65F6\uFF0C\u8BA9\u684C\u5BA0\u5192\u4E00\u53E5\u6C14\u6CE1\uFF08\u5BA0\u7269\u7A97\u6CA1\u5F00\u5C31\u7528\u5E94\u7528\u5185\u5C0F\u63D0\u793A\uFF09\uFF1B\u6B63\u5728\u770B\u7684\u4F1A\u8BDD\u4E0D\u6253\u6270\uFF0C15 \u79D2\u5185\u6700\u591A\u4E00\u6B21\u3002",
+          control: h(Segmented, {
+            value: buddyNotify ? "on" : "off",
+            options: [{ id: "on", label: "\u5F00" }, { id: "off", label: "\u5173" }],
+            onChange: (id) => {
+              const next = id === "on";
+              writeBuddyNotify(next);
+              setBuddyNotifyState(next);
+            }
+          })
+        }),
+        h(Row, {
+          label: "\u5212\u8BCD\u641C\u7D22",
+          desc: "\u9009\u4E2D\u5BF9\u8BDD\u6587\u5B57\u65F6\uFF0C\u5212\u8BCD\u6D6E\u6761\u91CC\u300C\u5F15\u7528\u300D\u540E\u9762\u591A\u4E00\u4E2A\u300C\u641C\u8FD9\u6BB5\u300D\uFF0C\u70B9\u4E00\u4E0B\u5E26\u7740\u9009\u533A\u6253\u5F00\u4F1A\u8BDD\u5185\u641C\u7D22\u3002",
+          control: h(Segmented, {
+            value: buddySelect ? "on" : "off",
+            options: [{ id: "on", label: "\u5F00" }, { id: "off", label: "\u5173" }],
+            onChange: (id) => {
+              const next = id === "on";
+              writeBuddySelect(next);
+              setBuddySelectState(next);
+            }
+          })
+        }),
+        h(Row, {
+          label: "\u6D88\u606F\u6539\u5199",
+          desc: "\u6BCF\u6761\u7528\u6237\u6D88\u606F\u7684\u64CD\u4F5C\u884C\u91CC\u52A0\u300C\u6539\u5199\u300D\uFF1A\u628A\u8FD9\u6761\u539F\u6587\u653E\u56DE\u8F93\u5165\u6846\uFF0C\u518D\u7528\u589E\u5F3A\u63D0\u793A\u8BCD\u540C\u6B3E\u94FE\u8DEF\u6DA6\u8272\u4E00\u904D\uFF08\u6BCF\u6B21\u6D88\u8017\u6240\u9009\u6A21\u578B\u989D\u5EA6\uFF09\u3002",
+          control: h(Segmented, {
+            value: buddyUA ? "on" : "off",
+            options: [{ id: "on", label: "\u5F00" }, { id: "off", label: "\u5173" }],
+            onChange: (id) => {
+              const next = id === "on";
+              writeBuddyUserAction(next);
+              setBuddyUAState(next);
+            }
+          })
         })
-      }),
-      h(Row, {
-        label: "\u589E\u5F3A\u63D0\u793A\u8BCD",
-        desc: "\u8F93\u5165\u6846\u53D1\u9001\u94AE\u5DE6\u4FA7\u52A0\u9B54\u6CD5\u68D2\uFF1A\u70B9\u4E00\u4E0B\u628A\u8349\u7A3F\u6269\u5199\u6210\u66F4\u5B8C\u6574\u7684\u63D0\u793A\u8BCD\uFF0C\u5B8C\u6210\u540E\u53EF\u64A4\u9500\uFF0C\u624B\u6539\u5373\u5931\u6548\uFF1B\u6BCF\u6B21\u70B9\u51FB\u6D88\u8017\u6240\u9009\u6A21\u578B\u989D\u5EA6\u3002",
-        control: h(Segmented, {
-          value: enhanceOn ? "on" : "off",
-          options: [{ id: "on", label: "\u5F00" }, { id: "off", label: "\u5173" }],
-          onChange: (id) => {
-            const next = id === "on";
-            writeEnhance(next);
-            setEnhanceOn(next);
-          }
+      ),
+      settingsPage(
+        "content",
+        h(Row, {
+          label: "\u5BF9\u8BDD\u5185\u8054\u53EF\u89C6\u5316",
+          desc: "\u628A\u56DE\u7B54\u91CC\u7684\u6570\u636E\u76F4\u63A5\u753B\u6210\u56FE\u8868\u5D4C\u5728\u6D88\u606F\u91CC\uFF0C\u4E0D\u7528\u70B9\u5F00\u9644\u4EF6\uFF1A\u8BC6\u522B dsh-viz \u4EE3\u7801\u5757\uFF08JSON\uFF09\u4E0E markdown \u8868\u683C\uFF0C\u652F\u6301\u67F1\u72B6 / \u6298\u7EBF / \u997C\u56FE\u3002\u7EAF\u672C\u673A\u6E32\u67D3\uFF0C\u4E0D\u8054\u7F51\u3001\u4E0D\u989D\u5916\u8C03\u7528\u6A21\u578B\uFF1B\u89E3\u6790\u5931\u8D25\u4FDD\u6301\u539F\u6587\u3002\u9ED8\u8BA4\u5173\u3002",
+          control: h(Segmented, {
+            value: viz ? "on" : "off",
+            options: [{ id: "on", label: "\u5F00" }, { id: "off", label: "\u5173" }],
+            onChange: (id) => {
+              const next = id === "on";
+              writeViz(next);
+              setViz(next);
+            }
+          })
+        }),
+        h(Row, {
+          label: "dsh-viz \u63D0\u793A\u8BCD",
+          desc: "\u4E00\u952E\u590D\u5236\u7CFB\u7EDF\u63D0\u793A\u8BCD\u89C4\u5219\uFF0C\u7C98\u8FDB DSH \u7684\u7CFB\u7EDF\u63D0\u793A\u8BCD\u540E\uFF0C\u6A21\u578B\u5C31\u4F1A\u5728\u9002\u5408\u65F6\u7528 dsh-viz \u5757\u8F93\u51FA\u6298\u7EBF\u56FE / \u997C\u56FE\u3002\u4E0D\u7C98\u4E5F\u80FD\u7528\u2014\u2014\u8868\u683C\u7167\u6837\u753B\u6210\u67F1\u72B6\u56FE\u3002",
+          control: h("button", {
+            type: "button",
+            className: "dsh-wb-viz-copy",
+            onClick: () => {
+              copyVizPrompt().then(() => {
+                setVizCopied(true);
+                setTimeout(() => setVizCopied(false), 1600);
+              }).catch(() => {
+                setVizCopied(false);
+              });
+            }
+          }, vizCopied ? "\u5DF2\u590D\u5236" : "\u4E00\u952E\u590D\u5236")
+        }),
+        h(Row, {
+          label: "\u8868\u683C\u589E\u5F3A",
+          desc: "\u7ED9\u56DE\u7B54\u91CC\u7684 markdown \u8868\u683C\u52A0\u5DE5\u5177\u680F\uFF1A\u70B9\u8868\u5934\u6392\u5E8F\uFF08\u6570\u503C\u5217\u6309\u6570\u503C\u3001\u5176\u4F59\u6309\u62FC\u97F3\uFF0C\u518D\u70B9\u53CD\u5411\uFF09\uFF0C\u8F93\u5165\u5173\u952E\u5B57\u7B5B\u884C\uFF0C\u300C\u5BFC\u51FA CSV\u300D\u628A\u5F53\u524D\u53EF\u89C1\u884C\u4E0B\u8F7D\u6210\u8868\u683C\u3002\u7EAF\u672C\u673A\u5904\u7406\uFF0C\u4E0D\u8054\u7F51\u3002\u4E0E\u300C\u5BF9\u8BDD\u5185\u8054\u53EF\u89C6\u5316\u300D\u4E92\u65A5\u2014\u2014\u540C\u4E00\u5F20\u8868\u82E5\u5DF2\u753B\u6210\u56FE\u8868\uFF0C\u8FD9\u91CC\u5C31\u4E0D\u518D\u52A0\u5DE5\u5177\u680F\u3002\u9ED8\u8BA4\u5173\u3002",
+          control: h(Segmented, {
+            value: ttOn ? "on" : "off",
+            options: [{ id: "on", label: "\u5F00" }, { id: "off", label: "\u5173" }],
+            onChange: (id) => {
+              const next = id === "on";
+              writeTableTools(next);
+              setTtOn(next);
+            }
+          })
         })
-      }),
-      h(Row, {
-        label: "\u589E\u5F3A\u7528\u6A21\u578B",
-        desc: catalog === false ? "\u5BBF\u4E3B\u7AEF\u63A5\u53E3\u672A\u5C31\u7EEA\uFF1A\u91CD\u542F DSH \u540E\u53EF\u7528\uFF08client.js \u70ED\u66F4\u4E0D\u6302\u5BBF\u4E3B\u8DEF\u7531\uFF09\u3002" : catalog === null ? "\u6B63\u5728\u8BFB\u53D6 DSH \u6A21\u578B\u5217\u8868\u2026" : "\u9009\u9879\u53D6\u81EA DSH \u6A21\u578B\u5217\u8868\uFF08\u6309 provider \u5206\u7EC4\uFF09\uFF1B\u4E0D\u9009\u65F6\u663E\u793A\u5F53\u524D\u9ED8\u8BA4\u6A21\u578B\u3002",
-        control: h(ModelPicker, {
-          catalog: catalog || null,
-          value: enhanceModel,
-          disabled: !enhanceOn,
-          onChange: (value) => {
-            writeEnhanceModel(value);
-            setEnhanceModelState(value);
-          }
+      ),
+      settingsPage(
+        "enhance",
+        h(Row, {
+          label: "\u589E\u5F3A\u63D0\u793A\u8BCD",
+          desc: "\u8F93\u5165\u6846\u53D1\u9001\u94AE\u5DE6\u4FA7\u52A0\u9B54\u6CD5\u68D2\uFF1A\u70B9\u4E00\u4E0B\u628A\u8349\u7A3F\u6269\u5199\u6210\u66F4\u5B8C\u6574\u7684\u63D0\u793A\u8BCD\uFF0C\u5B8C\u6210\u540E\u53EF\u64A4\u9500\uFF0C\u624B\u6539\u5373\u5931\u6548\uFF1B\u6BCF\u6B21\u70B9\u51FB\u6D88\u8017\u6240\u9009\u6A21\u578B\u989D\u5EA6\u3002",
+          control: h(Segmented, {
+            value: enhanceOn ? "on" : "off",
+            options: [{ id: "on", label: "\u5F00" }, { id: "off", label: "\u5173" }],
+            onChange: (id) => {
+              const next = id === "on";
+              writeEnhance(next);
+              setEnhanceOn(next);
+            }
+          })
+        }),
+        h(Row, {
+          label: "\u589E\u5F3A\u7528\u6A21\u578B",
+          desc: catalog === false ? "\u5BBF\u4E3B\u7AEF\u63A5\u53E3\u672A\u5C31\u7EEA\uFF1A\u91CD\u542F DSH \u540E\u53EF\u7528\uFF08client.js \u70ED\u66F4\u4E0D\u6302\u5BBF\u4E3B\u8DEF\u7531\uFF09\u3002" : catalog === null ? "\u6B63\u5728\u8BFB\u53D6 DSH \u6A21\u578B\u5217\u8868\u2026" : "\u9009\u9879\u53D6\u81EA DSH \u6A21\u578B\u5217\u8868\uFF08\u6309 provider \u5206\u7EC4\uFF09\uFF1B\u4E0D\u9009\u65F6\u663E\u793A\u5F53\u524D\u9ED8\u8BA4\u6A21\u578B\u3002",
+          control: h(ModelPicker, {
+            catalog: catalog || null,
+            value: enhanceModel,
+            disabled: !enhanceOn,
+            onChange: (value) => {
+              writeEnhanceModel(value);
+              setEnhanceModelState(value);
+            }
+          })
+        }),
+        h(Row, {
+          label: "\u589E\u5F3A\u98CE\u683C",
+          desc: "\u53EA\u6539\u53D8\u589E\u5F3A\u7ED3\u679C\u7684\u5199\u6CD5\uFF0C\u4E0D\u6539\u53D8\u94C1\u5F8B\uFF08\u4E0D\u56DE\u7B54\u8BF7\u6C42\u3001\u8BED\u8A00\u4E00\u81F4\u3001\u53EA\u8F93\u51FA\u63D0\u793A\u8BCD\uFF09\uFF1A\u7CBE\u7B80\u66F4\u77ED\uFF1B\u4E25\u8C28\u89C4\u683C\u6309\u300C\u76EE\u6807 / \u8303\u56F4\u4E0E\u7EA6\u675F / \u9884\u671F\u8F93\u51FA\u300D\u5206\u8282\uFF1B\u5934\u8111\u98CE\u66B4\u5F15\u5BFC\u591A\u65B9\u6848\u63A2\u7D22\u540E\u518D\u6536\u655B\u3002\u8F93\u5165\u6846\u9B54\u68D2\u65C1\u7684\u5C0F\u4E09\u89D2\u4E5F\u80FD\u5FEB\u901F\u5207\u6362\u3002",
+          control: h(Segmented, {
+            value: enhanceStyle === "" ? "default" : enhanceStyle,
+            options: [
+              { id: "default", label: "\u9ED8\u8BA4" },
+              { id: "concise", label: "\u7CBE\u7B80" },
+              { id: "spec", label: "\u4E25\u8C28\u89C4\u683C" },
+              { id: "brainstorm", label: "\u5934\u8111\u98CE\u66B4" }
+            ],
+            onChange: (id) => {
+              const next = id === "default" ? "" : id;
+              writeEnhanceStyle(next);
+              setEnhanceStyleState(next);
+            }
+          })
         })
-      }),
-      h(Row, {
-        label: "\u589E\u5F3A\u98CE\u683C",
-        desc: "\u53EA\u6539\u53D8\u589E\u5F3A\u7ED3\u679C\u7684\u5199\u6CD5\uFF0C\u4E0D\u6539\u53D8\u94C1\u5F8B\uFF08\u4E0D\u56DE\u7B54\u8BF7\u6C42\u3001\u8BED\u8A00\u4E00\u81F4\u3001\u53EA\u8F93\u51FA\u63D0\u793A\u8BCD\uFF09\uFF1A\u7CBE\u7B80\u66F4\u77ED\uFF1B\u4E25\u8C28\u89C4\u683C\u6309\u300C\u76EE\u6807 / \u8303\u56F4\u4E0E\u7EA6\u675F / \u9884\u671F\u8F93\u51FA\u300D\u5206\u8282\uFF1B\u5934\u8111\u98CE\u66B4\u5F15\u5BFC\u591A\u65B9\u6848\u63A2\u7D22\u540E\u518D\u6536\u655B\u3002\u8F93\u5165\u6846\u9B54\u68D2\u65C1\u7684\u5C0F\u4E09\u89D2\u4E5F\u80FD\u5FEB\u901F\u5207\u6362\u3002",
-        control: h(Segmented, {
-          value: enhanceStyle === "" ? "default" : enhanceStyle,
-          options: [
-            { id: "default", label: "\u9ED8\u8BA4" },
-            { id: "concise", label: "\u7CBE\u7B80" },
-            { id: "spec", label: "\u4E25\u8C28\u89C4\u683C" },
-            { id: "brainstorm", label: "\u5934\u8111\u98CE\u66B4" }
-          ],
-          onChange: (id) => {
-            const next = id === "default" ? "" : id;
-            writeEnhanceStyle(next);
-            setEnhanceStyleState(next);
-          }
-        })
-      }),
-      h(Row, {
-        label: "\u4F1A\u8BDD\u9762\u677F\u5206\u8282",
-        desc: "DSH 0.3.0 \u4F1A\u8BDD\u5934\u90E8\u53F3\u4FA7\u7684\u300C\u4F1A\u8BDD\u9762\u677F\u300D\u91CC\u52A0\u4E00\u8282 Buddy\uFF1A\u5BA0\u7269\u3001\u8D2A\u5403\u86C7/\u65B9\u5757\u6700\u9AD8\u5206\u3001\u5F69\u86CB\u6536\u96C6\u3001\u8FDE\u7EED\u6253\u5361\uFF1B\u6807\u9898\u53F3\u4FA7\u663E\u793A\u5F69\u86CB\u8FDB\u5EA6\u3002\u65E7\u7248 DSH \u6CA1\u6709\u8FD9\u4E2A\u9762\u677F\uFF0C\u5F00\u5173\u4FDD\u7559\u4F46\u4E0D\u51FA\u73B0\u3002",
-        control: h(Segmented, {
-          value: buddyPanel ? "on" : "off",
-          options: [{ id: "on", label: "\u5F00" }, { id: "off", label: "\u5173" }],
-          onChange: (id) => {
-            const next = id === "on";
-            writeBuddyPanel(next);
-            setBuddyPanelState(next);
-          }
-        })
-      }),
-      h(Row, {
-        label: "\u4F1A\u8BDD\u5B8C\u6210\u63D0\u9192",
-        desc: "\u522B\u7684\u4F1A\u8BDD\u8DD1\u5B8C\u6216\u51FA\u9519\u65F6\uFF0C\u8BA9\u684C\u5BA0\u5192\u4E00\u53E5\u6C14\u6CE1\uFF08\u5BA0\u7269\u7A97\u6CA1\u5F00\u5C31\u7528\u5E94\u7528\u5185\u5C0F\u63D0\u793A\uFF09\uFF1B\u6B63\u5728\u770B\u7684\u4F1A\u8BDD\u4E0D\u6253\u6270\uFF0C15 \u79D2\u5185\u6700\u591A\u4E00\u6B21\u3002",
-        control: h(Segmented, {
-          value: buddyNotify ? "on" : "off",
-          options: [{ id: "on", label: "\u5F00" }, { id: "off", label: "\u5173" }],
-          onChange: (id) => {
-            const next = id === "on";
-            writeBuddyNotify(next);
-            setBuddyNotifyState(next);
-          }
-        })
-      }),
-      h(Row, {
-        label: "\u5212\u8BCD\u641C\u7D22",
-        desc: "\u9009\u4E2D\u5BF9\u8BDD\u6587\u5B57\u65F6\uFF0C\u5212\u8BCD\u6D6E\u6761\u91CC\u300C\u5F15\u7528\u300D\u540E\u9762\u591A\u4E00\u4E2A\u300C\u641C\u8FD9\u6BB5\u300D\uFF0C\u70B9\u4E00\u4E0B\u5E26\u7740\u9009\u533A\u6253\u5F00\u4F1A\u8BDD\u5185\u641C\u7D22\u3002",
-        control: h(Segmented, {
-          value: buddySelect ? "on" : "off",
-          options: [{ id: "on", label: "\u5F00" }, { id: "off", label: "\u5173" }],
-          onChange: (id) => {
-            const next = id === "on";
-            writeBuddySelect(next);
-            setBuddySelectState(next);
-          }
-        })
-      }),
-      h(Row, {
-        label: "\u6D88\u606F\u6539\u5199",
-        desc: "\u6BCF\u6761\u7528\u6237\u6D88\u606F\u7684\u64CD\u4F5C\u884C\u91CC\u52A0\u300C\u6539\u5199\u300D\uFF1A\u628A\u8FD9\u6761\u539F\u6587\u653E\u56DE\u8F93\u5165\u6846\uFF0C\u518D\u7528\u589E\u5F3A\u63D0\u793A\u8BCD\u540C\u6B3E\u94FE\u8DEF\u6DA6\u8272\u4E00\u904D\uFF08\u6BCF\u6B21\u6D88\u8017\u6240\u9009\u6A21\u578B\u989D\u5EA6\uFF09\u3002",
-        control: h(Segmented, {
-          value: buddyUA ? "on" : "off",
-          options: [{ id: "on", label: "\u5F00" }, { id: "off", label: "\u5173" }],
-          onChange: (id) => {
-            const next = id === "on";
-            writeBuddyUserAction(next);
-            setBuddyUAState(next);
-          }
-        })
-      }),
-      petPreview !== null ? h(PetPreviewCard, {
-        key: petPreview.pet.id,
-        pet: petPreview.pet,
-        left: petPreview.left,
-        top: petPreview.top,
-        bottom: petPreview.bottom
-      }) : null
+      ),
+      settingsPage(
+        "system",
+        h(Row, {
+          label: "\u5E94\u7528\u91CD\u542F\u5165\u53E3",
+          desc: "\u5728\u5E94\u7528\u83DC\u5355\u548C\u7CFB\u7EDF\u6258\u76D8\u663E\u793A\u201C\u91CD\u542F DeepSeek Harness\u201D\uFF0C\u91CD\u542F\u6CBF\u7528\u5BBF\u4E3B\u4EFB\u52A1\u786E\u8BA4\u3002\u5F00\u5173\u7ACB\u5373\u5199\u5165\u5BBF\u4E3B\uFF0C\u4E0B\u6B21\u91CD\u542F\u751F\u6548\uFF1B\u5173\u95ED\u4F1A\u8FD8\u539F\u539F\u59CB\u5907\u4EFD\u3002",
+          control: h(Segmented, {
+            value: restartEntry,
+            options: [
+              { id: "on", label: "\u5F00", disabled: restartEntryBusy },
+              { id: "off", label: "\u5173", disabled: restartEntryBusy }
+            ],
+            onChange: toggleRestartEntry
+          })
+        }),
+        restartEntryStatus ? h("div", { className: "dsh-wb-pet-warn", role: "status" }, restartEntryStatus) : null,
+        h(Row, {
+          label: "\u7F51\u5173\u6807\u7B7E\u6CC4\u6F0F\u5B88\u536B",
+          desc: "\u6709\u4E9B\u7F51\u5173\u8F6C\u53D1 DeepSeek \u5DE5\u5177\u8C03\u7528\u65F6\u89E3\u6790\u5931\u8D25\uFF0C\u4F1A\u628A DSML \u63A7\u5236\u6807\u7B7E\u5F53\u6B63\u6587\u5410\u51FA\u6765\uFF0C\u8FD9\u4E00\u8F6E\u9759\u9ED8\u7ED3\u675F\u3001\u6807\u7B7E\u8FD8\u5199\u8FDB\u5386\u53F2\u3002\u5F00\u542F\u540E\u81EA\u52A8\u5265\u6389\u6807\u7B7E\uFF1A\u6574\u5757\u6807\u7B7E\u76F4\u63A5\u4E22\u5F03\u3001\u6B63\u6587\u540E\u5E26\u6807\u7B7E\u7684\u622A\u65AD\uFF0C\u672C\u8F6E\u4EA4\u7ED9\u5BBF\u4E3B\u81EA\u52A8\u91CD\u8BD5\uFF1B\u6807\u7B7E\u540E\u786E\u6709\u5DE5\u5177\u8C03\u7528\u65F6\u53EA\u5265\u6807\u7B7E\u3001\u5DE5\u5177\u7167\u8DD1\u3002\u9ED8\u8BA4\u5F00\u3002",
+          control: h(Segmented, {
+            value: dsmlGuard,
+            options: [
+              { id: "on", label: "\u5F00", disabled: dsmlGuardBusy },
+              { id: "off", label: "\u5173", disabled: dsmlGuardBusy }
+            ],
+            onChange: toggleDsmlGuard
+          })
+        }),
+        dsmlGuardStatus ? h("div", { className: "dsh-wb-pet-warn", role: "status" }, dsmlGuardStatus) : null
+      )
     );
   }
   return PlayPetsSection;

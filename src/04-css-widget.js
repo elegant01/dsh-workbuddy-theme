@@ -963,39 +963,48 @@ html[data-dsh-wb] [data-code-block-banner] button:hover {
   color: var(--dsw-alias-label-primary);
 }
 
-/* ============ 37. 设置页分组 ============
-   组标题 + 「高级」折叠组。折叠用 CSS 显隐（行组件保持挂载，避免重挂时闪动），
-   展开状态存 localStorage（dsh-workbuddy-theme:advanced）。 */
-.dsh-wb-group-title {
-  margin: 18px 0 2px;
-  padding: 2px 2px 6px;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: .08em;
-  color: var(--dsw-alias-label-tertiary);
-  border-bottom: .5px solid var(--dsw-alias-border-l2);
-}
-.dsh-wb-adv-toggle {
+/* ============ 37. 设置页分类页签 ============ */
+.dsh-wb-settings-tabs {
   display: flex;
-  align-items: center;
-  gap: 6px;
-  width: 100%;
-  margin: 16px 0 2px;
-  padding: 8px 10px;
+  flex: none;
+  gap: 20px;
+  margin-top: 14px;
+  overflow-x: auto;
+  border-bottom: .5px solid var(--dsw-alias-border-l2);
+  scrollbar-width: none;
+}
+.dsh-wb-settings-tabs::-webkit-scrollbar { display: none; }
+.dsh-wb-settings-tabs > button {
+  flex: none;
+  margin: 0;
+  padding: 8px 2px 10px;
   border: 0;
-  border-radius: 8px;
-  background: var(--dsw-alias-interactive-bg-hover);
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
   color: var(--dsw-alias-label-secondary);
   font: inherit;
-  font-size: 12.5px;
+  font-size: 13px;
+  line-height: 20px;
   cursor: pointer;
-  text-align: left;
 }
-.dsh-wb-adv-toggle:hover { color: var(--dsw-alias-label-primary); }
-.dsh-wb-adv-arrow { display: inline-block; transition: transform .15s ease; font-size: 11px; }
-.dsh-wb-adv-toggle.is-open .dsh-wb-adv-arrow { transform: rotate(90deg); }
-.dsh-wb-advanced { display: none; }
-.dsh-wb-advanced.is-open { display: block; }
+.dsh-wb-settings-tabs > button:hover { color: var(--dsw-alias-label-primary); }
+.dsh-wb-settings-tabs > button[aria-selected="true"] {
+  border-bottom-color: var(--wb-control-on);
+  color: var(--dsw-alias-label-primary);
+}
+.dsh-wb-settings-tabs > button:focus-visible {
+  outline: 2px solid var(--wb-control-on);
+  outline-offset: -2px;
+}
+.dsh-wb-settings-page {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding-top: 4px;
+}
+.dsh-wb-settings-page[hidden] { display: none; }
 
 /* ============ 38. 拖拽分隔线主题化 ============
    宿主两处拖拽把手：

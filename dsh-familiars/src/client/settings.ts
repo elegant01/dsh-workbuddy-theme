@@ -61,7 +61,7 @@ import {
 import { balanceAutoEnabled, writeBalanceAuto } from './balance.js'
 import type { AnyProps, ReactNS } from './host.js'
 import type { Pet, PetInfo } from './pet-core.js'
-import type { CSSProperties, MouseEvent as ReactMouseEvent, ReactNode } from 'react'
+import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent, ReactNode } from 'react'
 
 /** 设置页页脚数据：版本号与仓库地址由宿主端读本包 package.json 提供。 */
 export const FAMILIARS_META_API = '/dsh-familiars/meta/state'
@@ -279,6 +279,7 @@ export function makeSection(React: ReactNS) {
 
   function PlayPetsSection() {
     const [master, setMaster] = React.useState(petsEnabled)
+    const [settingsTab, setSettingsTab] = React.useState('pets')
     const [turnModel, setTurnModel] = React.useState(turnModelEnabled)
     const [overview, setOverview] = React.useState(overviewEnabled)
     const [viz, setViz] = React.useState(vizEnabled)
@@ -624,6 +625,33 @@ export function makeSection(React: ReactNS) {
       const timer = setInterval(pull, 1500)
       return () => { live = false; clearInterval(timer) }
     }, [petWindowOn])
+    const SETTINGS_TABS = [
+      { id: 'pets', label: '宠物' },
+      { id: 'conversation', label: '对话' },
+      { id: 'content', label: '内容' },
+      { id: 'enhance', label: '增强' },
+      { id: 'system', label: '系统' },
+    ]
+    function onSettingsTabKeyDown(event: ReactKeyboardEvent<HTMLElement>, index: number) {
+      let next = -1
+      if (event.key === 'ArrowRight') next = (index + 1) % SETTINGS_TABS.length
+      else if (event.key === 'ArrowLeft') next = (index + SETTINGS_TABS.length - 1) % SETTINGS_TABS.length
+      else if (event.key === 'Home') next = 0
+      else if (event.key === 'End') next = SETTINGS_TABS.length - 1
+      if (next < 0) return
+      event.preventDefault()
+      const id = SETTINGS_TABS[next].id
+      setSettingsTab(id)
+      document.getElementById('dsh-familiars-settings-tab-' + id)?.focus()
+    }
+    const settingsPage = (id: string, ...children: ReactNode[]) => h('div', {
+      key: id,
+      id: 'dsh-familiars-settings-panel-' + id,
+      className: 'dsh-wb-settings-page',
+      role: 'tabpanel',
+      'aria-labelledby': 'dsh-familiars-settings-tab-' + id,
+      hidden: settingsTab !== id,
+    }, ...children)
     return h('div', { className: 'dsh-wb-panel' },
       meta !== null ? h('div', { className: 'dsh-wb-meta-bar' },
         h('div', { className: 'dsh-wb-footer-meta' },
@@ -647,6 +675,33 @@ export function makeSection(React: ReactNS) {
           ),
         ),
       ) : null,
+      h(Row, {
+        label: '总开关',
+        desc: '全部附加功能（每轮模型标签、会话内搜索、概览卡、增强提示词、宠物系）一起停用；各功能的开关与数据保留，重开即恢复。整包卸载请在插件页操作。',
+        control: h(Segmented, {
+          value: master ? 'on' : 'off',
+          options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
+          onChange: (id) => {
+            const next = id === 'on'
+            writePetsEnabled(next)
+            setMaster(next)
+          },
+        }),
+      }),
+      h('div', { className: 'dsh-wb-settings-tabs', role: 'tablist', 'aria-label': '陪伴精灵设置分类' },
+        SETTINGS_TABS.map((tab, index) => h('button', {
+          key: tab.id,
+          id: 'dsh-familiars-settings-tab-' + tab.id,
+          type: 'button',
+          role: 'tab',
+          'aria-selected': settingsTab === tab.id ? 'true' : 'false',
+          'aria-controls': 'dsh-familiars-settings-panel-' + tab.id,
+          tabIndex: settingsTab === tab.id ? 0 : -1,
+          onClick: () => setSettingsTab(tab.id),
+          onKeyDown: (event) => onSettingsTabKeyDown(event, index),
+        }, tab.label)),
+      ),
+      settingsPage('pets',
       /* 统一宠物列表（12-18 批准的合并方案）：行=缩略图+名字+立牌列/桌宠列两个单选圈，
          各列独立单选，同一行两列都勾=两边同一只；悬浮预览保留。
          门控看列表不看选中：全新机器只有内置占位（pet=null）时行也要在，否则永远下载不了。 */
@@ -716,45 +771,6 @@ export function makeSection(React: ReactNS) {
           }),
         ),
       ),
-      h(Row, {
-        label: '总开关',
-        desc: '全部附加功能（每轮模型标签、会话内搜索、概览卡、增强提示词、宠物系）一起停用；各功能的开关与数据保留，重开即恢复。整包卸载请在插件页操作。',
-        control: h(Segmented, {
-          value: master ? 'on' : 'off',
-          options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
-          onChange: (id) => {
-            const next = id === 'on'
-            writePetsEnabled(next)
-            setMaster(next)
-          },
-        }),
-      }),
-      h(Row, {
-        label: '应用重启入口',
-        desc: '在应用菜单和系统托盘显示“重启 DeepSeek Harness”，重启沿用宿主任务确认。开关立即写入宿主，下次重启生效；关闭会还原原始备份。',
-        control: h(Segmented, {
-          value: restartEntry,
-          options: [
-            { id: 'on', label: '开', disabled: restartEntryBusy },
-            { id: 'off', label: '关', disabled: restartEntryBusy },
-          ],
-          onChange: toggleRestartEntry,
-        }),
-      }),
-      restartEntryStatus ? h('div', { className: 'dsh-wb-pet-warn', role: 'status' }, restartEntryStatus) : null,
-      h(Row, {
-        label: '网关标签泄漏守卫',
-        desc: '有些网关转发 DeepSeek 工具调用时解析失败，会把 DSML 控制标签当正文吐出来，这一轮静默结束、标签还写进历史。开启后自动剥掉标签：整块标签直接丢弃、正文后带标签的截断，本轮交给宿主自动重试；标签后确有工具调用时只剥标签、工具照跑。默认开。',
-        control: h(Segmented, {
-          value: dsmlGuard,
-          options: [
-            { id: 'on', label: '开', disabled: dsmlGuardBusy },
-            { id: 'off', label: '关', disabled: dsmlGuardBusy },
-          ],
-          onChange: toggleDsmlGuard,
-        }),
-      }),
-      dsmlGuardStatus ? h('div', { className: 'dsh-wb-pet-warn', role: 'status' }, dsmlGuardStatus) : null,
       h(Row, {
         label: '桌面宠物窗',
         desc: '在应用外开一只独立透明置顶的宠物，可拖到窗口外。单击抚摸、双击弹当前会话用量卡、拖动跑动（松手回弹，用力抛会生气）、右键菜单（喂食 / 和宠物聊聊 / 宠物详情 / 换下一只宠物）；有进行中的会话时，宠物头顶自动冒出窄卡气泡（进行中在最上，中断/失败的往下堆），全部结束自动消失。右键菜单「关闭宠物窗」后，这个开关会自动回到「关」。默认关。',
@@ -862,6 +878,15 @@ export function makeSection(React: ReactNS) {
           },
         }),
       }),
+      petPreview !== null ? h(PetPreviewCard, {
+        key: petPreview.pet.id,
+        pet: petPreview.pet,
+        left: petPreview.left,
+        top: petPreview.top,
+        bottom: petPreview.bottom,
+      }) : null,
+      ),
+      settingsPage('conversation',
       h(Row, {
         label: '每轮显示模型',
         desc: '每轮回复底部的时间后面加一行「模型名 · 本轮 token 消耗」，悬停弹出本轮用量卡片（模型路由、缓存命中、输入/输出/缓存明细）；数据取本轮实际计费路由，重试或子代理换了模型会并列。最新一轮常驻，更早轮次随动作行悬停出现。',
@@ -885,94 +910,6 @@ export function makeSection(React: ReactNS) {
             const next = id === 'on'
             writeOverview(next)
             setOverview(next)
-          },
-        }),
-      }),
-      h(Row, {
-        label: '对话内联可视化',
-        desc: '把回答里的数据直接画成图表嵌在消息里，不用点开附件：识别 dsh-viz 代码块（JSON）与 markdown 表格，支持柱状 / 折线 / 饼图。纯本机渲染，不联网、不额外调用模型；解析失败保持原文。默认关。',
-        control: h(Segmented, {
-          value: viz ? 'on' : 'off',
-          options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
-          onChange: (id) => {
-            const next = id === 'on'
-            writeViz(next)
-            setViz(next)
-          },
-        }),
-      }),
-      h(Row, {
-        label: 'dsh-viz 提示词',
-        desc: '一键复制系统提示词规则，粘进 DSH 的系统提示词后，模型就会在适合时用 dsh-viz 块输出折线图 / 饼图。不粘也能用——表格照样画成柱状图。',
-        control: h('button', {
-          type: 'button',
-          className: 'dsh-wb-viz-copy',
-          onClick: () => {
-            copyVizPrompt().then(() => {
-              setVizCopied(true)
-              setTimeout(() => setVizCopied(false), 1600)
-            }).catch(() => { setVizCopied(false) })
-          },
-        }, vizCopied ? '已复制' : '一键复制'),
-      }),
-      h(Row, {
-        label: '表格增强',
-        desc: '给回答里的 markdown 表格加工具栏：点表头排序（数值列按数值、其余按拼音，再点反向），输入关键字筛行，「导出 CSV」把当前可见行下载成表格。纯本机处理，不联网。与「对话内联可视化」互斥——同一张表若已画成图表，这里就不再加工具栏。默认关。',
-        control: h(Segmented, {
-          value: ttOn ? 'on' : 'off',
-          options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
-          onChange: (id) => {
-            const next = id === 'on'
-            writeTableTools(next)
-            setTtOn(next)
-          },
-        }),
-      }),
-      h(Row, {
-        label: '增强提示词',
-        desc: '输入框发送钮左侧加魔法棒：点一下把草稿扩写成更完整的提示词，完成后可撤销，手改即失效；每次点击消耗所选模型额度。',
-        control: h(Segmented, {
-          value: enhanceOn ? 'on' : 'off',
-          options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
-          onChange: (id) => {
-            const next = id === 'on'
-            writeEnhance(next)
-            setEnhanceOn(next)
-          },
-        }),
-      }),
-      h(Row, {
-        label: '增强用模型',
-        desc: catalog === false
-          ? '宿主端接口未就绪：重启 DSH 后可用（client.js 热更不挂宿主路由）。'
-          : catalog === null
-            ? '正在读取 DSH 模型列表…'
-            : '选项取自 DSH 模型列表（按 provider 分组）；不选时显示当前默认模型。',
-        control: h(ModelPicker, {
-          catalog: catalog || null,
-          value: enhanceModel,
-          disabled: !enhanceOn,
-          onChange: (value) => {
-            writeEnhanceModel(value)
-            setEnhanceModelState(value)
-          },
-        }),
-      }),
-      h(Row, {
-        label: '增强风格',
-        desc: '只改变增强结果的写法，不改变铁律（不回答请求、语言一致、只输出提示词）：精简更短；严谨规格按「目标 / 范围与约束 / 预期输出」分节；头脑风暴引导多方案探索后再收敛。输入框魔棒旁的小三角也能快速切换。',
-        control: h(Segmented, {
-          value: enhanceStyle === '' ? 'default' : enhanceStyle,
-          options: [
-            { id: 'default', label: '默认' },
-            { id: 'concise', label: '精简' },
-            { id: 'spec', label: '严谨规格' },
-            { id: 'brainstorm', label: '头脑风暴' },
-          ],
-          onChange: (id) => {
-            const next: '' | 'concise' | 'spec' | 'brainstorm' = id === 'default' ? '' : id as 'concise' | 'spec' | 'brainstorm'
-            writeEnhanceStyle(next)
-            setEnhanceStyleState(next)
           },
         }),
       }),
@@ -1028,13 +965,127 @@ export function makeSection(React: ReactNS) {
           },
         }),
       }),
-      petPreview !== null ? h(PetPreviewCard, {
-        key: petPreview.pet.id,
-        pet: petPreview.pet,
-        left: petPreview.left,
-        top: petPreview.top,
-        bottom: petPreview.bottom,
-      }) : null,
+      ),
+      settingsPage('content',
+      h(Row, {
+        label: '对话内联可视化',
+        desc: '把回答里的数据直接画成图表嵌在消息里，不用点开附件：识别 dsh-viz 代码块（JSON）与 markdown 表格，支持柱状 / 折线 / 饼图。纯本机渲染，不联网、不额外调用模型；解析失败保持原文。默认关。',
+        control: h(Segmented, {
+          value: viz ? 'on' : 'off',
+          options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
+          onChange: (id) => {
+            const next = id === 'on'
+            writeViz(next)
+            setViz(next)
+          },
+        }),
+      }),
+      h(Row, {
+        label: 'dsh-viz 提示词',
+        desc: '一键复制系统提示词规则，粘进 DSH 的系统提示词后，模型就会在适合时用 dsh-viz 块输出折线图 / 饼图。不粘也能用——表格照样画成柱状图。',
+        control: h('button', {
+          type: 'button',
+          className: 'dsh-wb-viz-copy',
+          onClick: () => {
+            copyVizPrompt().then(() => {
+              setVizCopied(true)
+              setTimeout(() => setVizCopied(false), 1600)
+            }).catch(() => { setVizCopied(false) })
+          },
+        }, vizCopied ? '已复制' : '一键复制'),
+      }),
+      h(Row, {
+        label: '表格增强',
+        desc: '给回答里的 markdown 表格加工具栏：点表头排序（数值列按数值、其余按拼音，再点反向），输入关键字筛行，「导出 CSV」把当前可见行下载成表格。纯本机处理，不联网。与「对话内联可视化」互斥——同一张表若已画成图表，这里就不再加工具栏。默认关。',
+        control: h(Segmented, {
+          value: ttOn ? 'on' : 'off',
+          options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
+          onChange: (id) => {
+            const next = id === 'on'
+            writeTableTools(next)
+            setTtOn(next)
+          },
+        }),
+      }),
+      ),
+      settingsPage('enhance',
+      h(Row, {
+        label: '增强提示词',
+        desc: '输入框发送钮左侧加魔法棒：点一下把草稿扩写成更完整的提示词，完成后可撤销，手改即失效；每次点击消耗所选模型额度。',
+        control: h(Segmented, {
+          value: enhanceOn ? 'on' : 'off',
+          options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
+          onChange: (id) => {
+            const next = id === 'on'
+            writeEnhance(next)
+            setEnhanceOn(next)
+          },
+        }),
+      }),
+      h(Row, {
+        label: '增强用模型',
+        desc: catalog === false
+          ? '宿主端接口未就绪：重启 DSH 后可用（client.js 热更不挂宿主路由）。'
+          : catalog === null
+            ? '正在读取 DSH 模型列表…'
+            : '选项取自 DSH 模型列表（按 provider 分组）；不选时显示当前默认模型。',
+        control: h(ModelPicker, {
+          catalog: catalog || null,
+          value: enhanceModel,
+          disabled: !enhanceOn,
+          onChange: (value) => {
+            writeEnhanceModel(value)
+            setEnhanceModelState(value)
+          },
+        }),
+      }),
+      h(Row, {
+        label: '增强风格',
+        desc: '只改变增强结果的写法，不改变铁律（不回答请求、语言一致、只输出提示词）：精简更短；严谨规格按「目标 / 范围与约束 / 预期输出」分节；头脑风暴引导多方案探索后再收敛。输入框魔棒旁的小三角也能快速切换。',
+        control: h(Segmented, {
+          value: enhanceStyle === '' ? 'default' : enhanceStyle,
+          options: [
+            { id: 'default', label: '默认' },
+            { id: 'concise', label: '精简' },
+            { id: 'spec', label: '严谨规格' },
+            { id: 'brainstorm', label: '头脑风暴' },
+          ],
+          onChange: (id) => {
+            const next: '' | 'concise' | 'spec' | 'brainstorm' = id === 'default' ? '' : id as 'concise' | 'spec' | 'brainstorm'
+            writeEnhanceStyle(next)
+            setEnhanceStyleState(next)
+          },
+        }),
+      }),
+      ),
+      settingsPage('system',
+      h(Row, {
+        label: '应用重启入口',
+        desc: '在应用菜单和系统托盘显示“重启 DeepSeek Harness”，重启沿用宿主任务确认。开关立即写入宿主，下次重启生效；关闭会还原原始备份。',
+        control: h(Segmented, {
+          value: restartEntry,
+          options: [
+            { id: 'on', label: '开', disabled: restartEntryBusy },
+            { id: 'off', label: '关', disabled: restartEntryBusy },
+          ],
+          onChange: toggleRestartEntry,
+        }),
+      }),
+      restartEntryStatus ? h('div', { className: 'dsh-wb-pet-warn', role: 'status' }, restartEntryStatus) : null,
+      h(Row, {
+        label: '网关标签泄漏守卫',
+        desc: '有些网关转发 DeepSeek 工具调用时解析失败，会把 DSML 控制标签当正文吐出来，这一轮静默结束、标签还写进历史。开启后自动剥掉标签：整块标签直接丢弃、正文后带标签的截断，本轮交给宿主自动重试；标签后确有工具调用时只剥标签、工具照跑。默认开。',
+        control: h(Segmented, {
+          value: dsmlGuard,
+          options: [
+            { id: 'on', label: '开', disabled: dsmlGuardBusy },
+            { id: 'off', label: '关', disabled: dsmlGuardBusy },
+          ],
+          onChange: toggleDsmlGuard,
+        }),
+      }),
+      dsmlGuardStatus ? h('div', { className: 'dsh-wb-pet-warn', role: 'status' }, dsmlGuardStatus) : null,
+      ),
     )
   }
 

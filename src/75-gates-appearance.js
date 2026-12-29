@@ -33,18 +33,6 @@
       } catch { /* 隐私模式写不了，忽略 */ }
     }
 
-    /** 设置页「高级」组的折叠记忆：默认收起，展开状态存本机。 */
-    const ADVANCED_KEY = 'dsh-workbuddy-theme:advanced'
-    function advancedOpen() {
-      try { return localStorage.getItem(ADVANCED_KEY) === '1' } catch { return false }
-    }
-    function writeAdvancedOpen(on) {
-      try {
-        if (on) localStorage.setItem(ADVANCED_KEY, '1')
-        else localStorage.removeItem(ADVANCED_KEY)
-      } catch { /* 隐私模式写不了，忽略 */ }
-    }
-
     /** 列表/按钮动效：默认开；主题总开关关闭时一并撤掉（量自 WorkBuddy --wb-motion-*）。 */
     const MOTION_KEY = 'dsh-workbuddy-theme:motion'
     function motionEnabled() {

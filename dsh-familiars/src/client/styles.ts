@@ -78,6 +78,49 @@ html:has(body[data-ds-dark-theme]) { --wb-pets-fallback-control-on: #2dd4b0; }
 }
 .dsh-wb-segmented > button:disabled { opacity: .45; cursor: default; }
 
+/* 设置页分类页签：与 theme 同款，独立安装时也完整生效。 */
+.dsh-wb-settings-tabs {
+  display: flex;
+  flex: none;
+  gap: 20px;
+  margin-top: 14px;
+  overflow-x: auto;
+  border-bottom: .5px solid var(--dsw-alias-border-l2);
+  scrollbar-width: none;
+}
+.dsh-wb-settings-tabs::-webkit-scrollbar { display: none; }
+.dsh-wb-settings-tabs > button {
+  flex: none;
+  margin: 0;
+  padding: 8px 2px 10px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 13px;
+  line-height: 20px;
+  cursor: pointer;
+}
+.dsh-wb-settings-tabs > button:hover { color: var(--dsw-alias-label-primary); }
+.dsh-wb-settings-tabs > button[aria-selected="true"] {
+  border-bottom-color: var(--wb-control-on, var(--wb-pets-fallback-control-on));
+  color: var(--dsw-alias-label-primary);
+}
+.dsh-wb-settings-tabs > button:focus-visible {
+  outline: 2px solid var(--wb-control-on, var(--wb-pets-fallback-control-on));
+  outline-offset: -2px;
+}
+.dsh-wb-settings-page {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding-top: 4px;
+}
+.dsh-wb-settings-page[hidden] { display: none; }
+
 /* ============ 36. 每轮底部的模型标签 ============
    挂在每轮尾部动作行的时间后面（data-clock="end" 的 endInfo 末尾）。
    数据取宿主 turn-tail 的 tokenUsage.routes；图标复用第 33 段品牌 mask。

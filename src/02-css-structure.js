@@ -140,6 +140,7 @@ html[data-dsh-wb-session-density="roomy"][data-dsh-wb] [data-row-key^="session:"
    全部沿用宿主；右侧继续是工作区与会话列表。收起侧栏、移动抽屉时退出此布局。 */
 html[data-dsh-wb-nav="on"] {
   --wb-nav-rail: 52px;
+  --wb-nav-dock-top: 60px;
 }
 html[data-dsh-wb-nav="on"][data-dsh-wb-nav-mode="full"] {
   --wb-nav-rail: 136px;
@@ -156,19 +157,21 @@ html[data-dsh-wb-nav="on"] .wtg9ga_root:not(.wtg9ga_collapsed):not([role="dialog
 }
 html[data-dsh-wb-nav="on"] .wtg9ga_root:not(.wtg9ga_collapsed):not([role="dialog"]) .wtg9ga_panelList {
   position: absolute;
-  inset: 0 auto 104px 0;
+  inset: var(--wb-nav-dock-top) auto auto 3px;
   z-index: 2;
   display: flex;
   box-sizing: border-box;
-  width: var(--wb-nav-rail);
+  width: calc(var(--wb-nav-rail) - 6px);
+  max-height: calc(100% - var(--wb-nav-dock-top) - 116px);
   margin: 0;
-  padding: 60px 6px 12px;
+  padding: 4px;
   flex-direction: column;
   gap: 5px;
   overflow-x: hidden;
   overflow-y: auto;
-  border-right: 1px solid var(--dsw-alias-border-l1);
-  background: var(--dsw-alias-bg-module-platform);
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 12px;
+  background: var(--dsw-alias-bg-base);
   scrollbar-width: none;
 }
 html[data-dsh-wb-nav="on"] .wtg9ga_root:not(.wtg9ga_collapsed):not([role="dialog"]) .wtg9ga_panelList::-webkit-scrollbar {
@@ -176,13 +179,15 @@ html[data-dsh-wb-nav="on"] .wtg9ga_root:not(.wtg9ga_collapsed):not([role="dialog
 }
 html[data-dsh-wb-nav="on"] .wtg9ga_root:not(.wtg9ga_collapsed):not([role="dialog"]) > .wtg9ga_footArea {
   position: absolute;
-  left: 0;
+  left: 3px;
   bottom: 6px;
   z-index: 3;
   box-sizing: border-box;
-  width: var(--wb-nav-rail);
-  padding: 6px;
-  background: var(--dsw-alias-bg-module-platform);
+  width: calc(var(--wb-nav-rail) - 6px);
+  padding: 4px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 12px;
+  background: var(--dsw-alias-bg-base);
 }
 html[data-dsh-wb-nav="on"] .wtg9ga_root:not(.wtg9ga_collapsed):not([role="dialog"]) > .wtg9ga_footArea > .wtg9ga_footerActions {
   align-items: center;
@@ -220,8 +225,8 @@ html[data-dsh-wb-nav="on"]:not([data-dsh-wb-nav-mode="full"]) .wtg9ga_root:not(.
 html[data-dsh-wb-nav="on"]:not([data-dsh-wb-nav-mode="full"]) .wtg9ga_root:not(.wtg9ga_collapsed):not([role="dialog"]) .wtg9ga_settingsArea .AnXs9G_triggerLabel {
   display: none;
 }
-html[data-windows-titlebar][data-dsh-wb-nav="on"] .wtg9ga_root:not(.wtg9ga_collapsed):not([role="dialog"]) .wtg9ga_panelList {
-  padding-top: 48px;
+html[data-windows-titlebar][data-dsh-wb-nav="on"] {
+  --wb-nav-dock-top: 48px;
 }
 html[data-dsh-wb-nav="on"] .wtg9ga_root:not(.wtg9ga_collapsed):not([role="dialog"]) .wtg9ga_panelEntry {
   flex: none;
@@ -270,6 +275,40 @@ html[data-dsh-wb-nav="on"] .wtg9ga_root:not(.wtg9ga_collapsed):not([role="dialog
 }
 html[data-dsh-wb-nav="on"] .wtg9ga_root:not(.wtg9ga_collapsed):not([role="dialog"]) .wtg9ga_panelEntry.is-drag-over {
   background: var(--dsw-alias-interactive-bg-active);
+}
+html[data-dsh-wb-nav-light="on"] .wtg9ga_root:not(.wtg9ga_collapsed):not([role="dialog"]) .dsh-wb-nav-light-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+html[data-dsh-wb-nav-light="on"] .dsh-wb-nav-light-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+html[data-dsh-wb-nav-light="on"] .wtg9ga_root:not(.wtg9ga_collapsed):not([role="dialog"]) .dsh-wb-nav-light-layer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  padding: 1px;
+  border-radius: inherit;
+  background: radial-gradient(72px circle at var(--wb-nav-light-x, 50%) var(--wb-nav-light-y, 50%), #edf5ff 0, #eee9fa66 38%, transparent 74%);
+  opacity: var(--wb-nav-light-alpha, 0);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+html[data-dsh-wb-nav-light="on"] .wtg9ga_root:not(.wtg9ga_collapsed):not([role="dialog"]) .wtg9ga_panelEntry,
+html[data-dsh-wb-nav-light="on"] .wtg9ga_root:not(.wtg9ga_collapsed):not([role="dialog"]) .wtg9ga_moreAnchor {
+  position: relative;
+  z-index: 1;
+}
+html[data-dsh-wb-nav-light="on"] .wtg9ga_root:not(.wtg9ga_collapsed):not([role="dialog"]) .wtg9ga_panelRow svg {
+  filter: drop-shadow(0 0 4px rgba(202, 216, 244, var(--wb-nav-icon-light, 0)));
 }
 
 /* ============ 5. 代码块 ============ */

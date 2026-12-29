@@ -998,6 +998,7 @@ html[data-dsh-wb-session-density="roomy"][data-dsh-wb] [data-row-key^="session:"
    全部沿用宿主；右侧继续是工作区与会话列表。收起侧栏、移动抽屉时退出此布局。 */
 html[data-dsh-wb-nav="on"] {
   --wb-nav-rail: 52px;
+  --wb-nav-dock-top: 60px;
 }
 html[data-dsh-wb-nav="on"][data-dsh-wb-nav-mode="full"] {
   --wb-nav-rail: 136px;
@@ -1014,19 +1015,21 @@ html[data-dsh-wb-nav="on"] .wtg9ga_root:not(.wtg9ga_collapsed):not([role="dialog
 }
 html[data-dsh-wb-nav="on"] .wtg9ga_root:not(.wtg9ga_collapsed):not([role="dialog"]) .wtg9ga_panelList {
   position: absolute;
-  inset: 0 auto 104px 0;
+  inset: var(--wb-nav-dock-top) auto auto 3px;
   z-index: 2;
   display: flex;
   box-sizing: border-box;
-  width: var(--wb-nav-rail);
+  width: calc(var(--wb-nav-rail) - 6px);
+  max-height: calc(100% - var(--wb-nav-dock-top) - 116px);
   margin: 0;
-  padding: 60px 6px 12px;
+  padding: 4px;
   flex-direction: column;
   gap: 5px;
   overflow-x: hidden;
   overflow-y: auto;
-  border-right: 1px solid var(--dsw-alias-border-l1);
-  background: var(--dsw-alias-bg-module-platform);
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 12px;
+  background: var(--dsw-alias-bg-base);
   scrollbar-width: none;
 }
 html[data-dsh-wb-nav="on"] .wtg9ga_root:not(.wtg9ga_collapsed):not([role="dialog"]) .wtg9ga_panelList::-webkit-scrollbar {
@@ -1034,13 +1037,15 @@ html[data-dsh-wb-nav="on"] .wtg9ga_root:not(.wtg9ga_collapsed):not([role="dialog
 }
 html[data-dsh-wb-nav="on"] .wtg9ga_root:not(.wtg9ga_collapsed):not([role="dialog"]) > .wtg9ga_footArea {
   position: absolute;
-  left: 0;
+  left: 3px;
   bottom: 6px;
   z-index: 3;
   box-sizing: border-box;
-  width: var(--wb-nav-rail);
-  padding: 6px;
-  background: var(--dsw-alias-bg-module-platform);
+  width: calc(var(--wb-nav-rail) - 6px);
+  padding: 4px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 12px;
+  background: var(--dsw-alias-bg-base);
 }
 html[data-dsh-wb-nav="on"] .wtg9ga_root:not(.wtg9ga_collapsed):not([role="dialog"]) > .wtg9ga_footArea > .wtg9ga_footerActions {
   align-items: center;
@@ -1078,8 +1083,8 @@ html[data-dsh-wb-nav="on"]:not([data-dsh-wb-nav-mode="full"]) .wtg9ga_root:not(.
 html[data-dsh-wb-nav="on"]:not([data-dsh-wb-nav-mode="full"]) .wtg9ga_root:not(.wtg9ga_collapsed):not([role="dialog"]) .wtg9ga_settingsArea .AnXs9G_triggerLabel {
   display: none;
 }
-html[data-windows-titlebar][data-dsh-wb-nav="on"] .wtg9ga_root:not(.wtg9ga_collapsed):not([role="dialog"]) .wtg9ga_panelList {
-  padding-top: 48px;
+html[data-windows-titlebar][data-dsh-wb-nav="on"] {
+  --wb-nav-dock-top: 48px;
 }
 html[data-dsh-wb-nav="on"] .wtg9ga_root:not(.wtg9ga_collapsed):not([role="dialog"]) .wtg9ga_panelEntry {
   flex: none;
@@ -1128,6 +1133,40 @@ html[data-dsh-wb-nav="on"] .wtg9ga_root:not(.wtg9ga_collapsed):not([role="dialog
 }
 html[data-dsh-wb-nav="on"] .wtg9ga_root:not(.wtg9ga_collapsed):not([role="dialog"]) .wtg9ga_panelEntry.is-drag-over {
   background: var(--dsw-alias-interactive-bg-active);
+}
+html[data-dsh-wb-nav-light="on"] .wtg9ga_root:not(.wtg9ga_collapsed):not([role="dialog"]) .dsh-wb-nav-light-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+html[data-dsh-wb-nav-light="on"] .dsh-wb-nav-light-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+html[data-dsh-wb-nav-light="on"] .wtg9ga_root:not(.wtg9ga_collapsed):not([role="dialog"]) .dsh-wb-nav-light-layer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  padding: 1px;
+  border-radius: inherit;
+  background: radial-gradient(72px circle at var(--wb-nav-light-x, 50%) var(--wb-nav-light-y, 50%), #edf5ff 0, #eee9fa66 38%, transparent 74%);
+  opacity: var(--wb-nav-light-alpha, 0);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+html[data-dsh-wb-nav-light="on"] .wtg9ga_root:not(.wtg9ga_collapsed):not([role="dialog"]) .wtg9ga_panelEntry,
+html[data-dsh-wb-nav-light="on"] .wtg9ga_root:not(.wtg9ga_collapsed):not([role="dialog"]) .wtg9ga_moreAnchor {
+  position: relative;
+  z-index: 1;
+}
+html[data-dsh-wb-nav-light="on"] .wtg9ga_root:not(.wtg9ga_collapsed):not([role="dialog"]) .wtg9ga_panelRow svg {
+  filter: drop-shadow(0 0 4px rgba(202, 216, 244, var(--wb-nav-icon-light, 0)));
 }
 
 /* ============ 5. 代码块 ============ */
@@ -3287,39 +3326,48 @@ html[data-dsh-wb] [data-code-block-banner] button:hover {
   color: var(--dsw-alias-label-primary);
 }
 
-/* ============ 37. 设置页分组 ============
-   组标题 + 「高级」折叠组。折叠用 CSS 显隐（行组件保持挂载，避免重挂时闪动），
-   展开状态存 localStorage（dsh-workbuddy-theme:advanced）。 */
-.dsh-wb-group-title {
-  margin: 18px 0 2px;
-  padding: 2px 2px 6px;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: .08em;
-  color: var(--dsw-alias-label-tertiary);
-  border-bottom: .5px solid var(--dsw-alias-border-l2);
-}
-.dsh-wb-adv-toggle {
+/* ============ 37. 设置页分类页签 ============ */
+.dsh-wb-settings-tabs {
   display: flex;
-  align-items: center;
-  gap: 6px;
-  width: 100%;
-  margin: 16px 0 2px;
-  padding: 8px 10px;
+  flex: none;
+  gap: 20px;
+  margin-top: 14px;
+  overflow-x: auto;
+  border-bottom: .5px solid var(--dsw-alias-border-l2);
+  scrollbar-width: none;
+}
+.dsh-wb-settings-tabs::-webkit-scrollbar { display: none; }
+.dsh-wb-settings-tabs > button {
+  flex: none;
+  margin: 0;
+  padding: 8px 2px 10px;
   border: 0;
-  border-radius: 8px;
-  background: var(--dsw-alias-interactive-bg-hover);
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
   color: var(--dsw-alias-label-secondary);
   font: inherit;
-  font-size: 12.5px;
+  font-size: 13px;
+  line-height: 20px;
   cursor: pointer;
-  text-align: left;
 }
-.dsh-wb-adv-toggle:hover { color: var(--dsw-alias-label-primary); }
-.dsh-wb-adv-arrow { display: inline-block; transition: transform .15s ease; font-size: 11px; }
-.dsh-wb-adv-toggle.is-open .dsh-wb-adv-arrow { transform: rotate(90deg); }
-.dsh-wb-advanced { display: none; }
-.dsh-wb-advanced.is-open { display: block; }
+.dsh-wb-settings-tabs > button:hover { color: var(--dsw-alias-label-primary); }
+.dsh-wb-settings-tabs > button[aria-selected="true"] {
+  border-bottom-color: var(--wb-control-on);
+  color: var(--dsw-alias-label-primary);
+}
+.dsh-wb-settings-tabs > button:focus-visible {
+  outline: 2px solid var(--wb-control-on);
+  outline-offset: -2px;
+}
+.dsh-wb-settings-page {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding-top: 4px;
+}
+.dsh-wb-settings-page[hidden] { display: none; }
 
 /* ============ 38. 拖拽分隔线主题化 ============
    宿主两处拖拽把手：
@@ -4781,9 +4829,10 @@ html[data-dsh-wb-model-switch="off"] .dsh-wb-model-switch {
         const [automationCards, setAutomationCards] = React.useState(automationCardsEnabled)
         const [navDock, setNavDock] = React.useState(navDockEnabled)
         const [navMode, setNavMode] = React.useState(navDockMode)
+        const [navLight, setNavLight] = React.useState(navDockLightEnabled)
         const [placeholder, setPlaceholderState] = React.useState(placeholderEnabled)
         const [menuEntry, setMenuEntry] = React.useState(menuEntryEnabled)
-        const [advanced, setAdvanced] = React.useState(advancedOpen)
+        const [settingsTab, setSettingsTab] = React.useState('appearance')
         const [motion, setMotion] = React.useState(motionEnabled)
         const [icons, setIcons] = React.useState(iconsEnabled)
         const [kunGif, setKunGif] = React.useState(kunGifEnabled)
@@ -4945,7 +4994,34 @@ html[data-dsh-wb-model-switch="off"] .dsh-wb-model-switch {
           document.addEventListener('keydown', onKey, true)
           document.body.appendChild(node)
         }
-        const groupTitle = (text) => h('div', { className: 'dsh-wb-group-title' }, text)
+        const SETTINGS_TABS = [
+          { id: 'appearance', label: '外观' },
+          { id: 'layout', label: '布局' },
+          { id: 'conversation', label: '对话' },
+          { id: 'components', label: '组件' },
+          { id: 'startup', label: '启动' },
+          { id: 'advanced', label: '高级' },
+        ]
+        function onSettingsTabKeyDown(event, index) {
+          let next = -1
+          if (event.key === 'ArrowRight') next = (index + 1) % SETTINGS_TABS.length
+          else if (event.key === 'ArrowLeft') next = (index + SETTINGS_TABS.length - 1) % SETTINGS_TABS.length
+          else if (event.key === 'Home') next = 0
+          else if (event.key === 'End') next = SETTINGS_TABS.length - 1
+          if (next < 0) return
+          event.preventDefault()
+          const id = SETTINGS_TABS[next].id
+          setSettingsTab(id)
+          document.getElementById('dsh-wb-settings-tab-' + id)?.focus()
+        }
+        const settingsPage = (id, ...children) => h('div', {
+          key: id,
+          id: 'dsh-wb-settings-panel-' + id,
+          className: 'dsh-wb-settings-page',
+          role: 'tabpanel',
+          'aria-labelledby': 'dsh-wb-settings-tab-' + id,
+          hidden: settingsTab !== id,
+        }, ...children)
         return h('div', { className: 'dsh-wb-panel' },
           h('div', { className: 'dsh-wb-panel-title' }, 'WorkBuddy 外观'),
           h('div', { className: 'dsh-wb-panel-hint' }, '复刻自 WorkBuddy 的设计令牌：中性灰底 + 薄荷绿交互色，正文 14/22，对话栏 848px。'),
@@ -5018,7 +5094,20 @@ html[data-dsh-wb-model-switch="off"] .dsh-wb-model-switch {
               },
             }),
           }),
-          groupTitle('视觉'),
+          h('div', { className: 'dsh-wb-settings-tabs', role: 'tablist', 'aria-label': '主题设置分类' },
+            SETTINGS_TABS.map((tab, index) => h('button', {
+              key: tab.id,
+              id: 'dsh-wb-settings-tab-' + tab.id,
+              type: 'button',
+              role: 'tab',
+              'aria-selected': settingsTab === tab.id ? 'true' : 'false',
+              'aria-controls': 'dsh-wb-settings-panel-' + tab.id,
+              tabIndex: settingsTab === tab.id ? 0 : -1,
+              onClick: () => setSettingsTab(tab.id),
+              onKeyDown: (event) => onSettingsTabKeyDown(event, index),
+            }, tab.label)),
+          ),
+          settingsPage('appearance',
           h(Row, {
             label: 'HarmonyOS Sans SC 字体',
             desc: fontStatus !== ''
@@ -5145,6 +5234,8 @@ html[data-dsh-wb-model-switch="off"] .dsh-wb-model-switch {
               },
             }),
           }),
+          ),
+          settingsPage('layout',
           h(Row, {
             label: '会话列表密度',
             desc: '只调整侧栏会话行高度、内边距和文字字号，不影响正文密度。',
@@ -5186,6 +5277,34 @@ html[data-dsh-wb-model-switch="off"] .dsh-wb-model-switch {
             }),
           }),
           h(Row, {
+            label: '导航坞沉浸光感',
+            desc: navDock && on ? '指针划过入口时留下接近白光的柔光轨迹和细光尘，离开后自然消散；遵循系统减少动态效果设置。' : '需先启用主题和应用导航坞。',
+            control: h(Segmented, {
+              value: navLight ? 'on' : 'off',
+              options: [{ id: 'on', label: '开', disabled: !on || !navDock }, { id: 'off', label: '关' }],
+              onChange: (id) => {
+                const next = id === 'on'
+                writeNavDockLight(next)
+                setNavLight(next)
+              },
+            }),
+          }),
+          h(Row, {
+            label: '自动化任务卡片',
+            desc: '自动化任务改为 WorkBuddy 定时任务的双列卡片：显示任务描述和启用开关；关闭后恢复宿主原样。',
+            control: h(Segmented, {
+              value: automationCards ? 'on' : 'off',
+              options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
+              onChange: (id) => {
+                const next = id === 'on'
+                writeAutomationCards(next)
+                setAutomationCards(next)
+              },
+            }),
+          }),
+          ),
+          settingsPage('conversation',
+          h(Row, {
             label: '代码块外观',
             desc: '代码块使用圆角、浅灰底和细边框，并切换 WorkBuddy 深浅色语法色板。',
             control: h(Segmented, {
@@ -5199,32 +5318,6 @@ html[data-dsh-wb-model-switch="off"] .dsh-wb-model-switch {
             }),
           }),
           h(Row, {
-            label: '列表动效',
-            desc: '侧栏会话与工具行悬停 0.15s 缓动淡入、按住再深一档，发送按钮按压变深；量自 WorkBuddy 动效令牌。',
-            control: h(Segmented, {
-              value: motion ? 'on' : 'off',
-              options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
-              onChange: (id) => {
-                const next = id === 'on'
-                writeMotion(next)
-                setMotion(next)
-              },
-            }),
-          }),
-          h(Row, {
-            label: '图标',
-            desc: '工具行 7 类、发送钮（纸飞机）、新建会话钮（方框笔）换成 WorkBuddy 的 lucide 图标；关掉回退 DSH 自绘图标。',
-            control: h(Segmented, {
-              value: icons ? 'on' : 'off',
-              options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
-              onChange: (id) => {
-                const next = id === 'on'
-                writeIcons(next)
-                setIcons(next)
-              },
-            }),
-          }),
-          h(Row, {
             label: '坤坤运球',
             desc: '透明底运球小人（原动图 89 帧抠图，浅深背景都融得进去）出现在三处：每条回复的时间后面（非最新轮悬停才显示）、思考行耗时后面、流式输出的文字末尾。',
             control: h(Segmented, {
@@ -5234,19 +5327,6 @@ html[data-dsh-wb-model-switch="off"] .dsh-wb-model-switch {
                 const next = id === 'on'
                 writeKunGif(next)
                 setKunGif(next)
-              },
-            }),
-          }),
-          h(Row, {
-            label: '浮层皮肤',
-            desc: '右键菜单、模型下拉、账号菜单、toast、滚动条与会话面板统一成 WorkBuddy 浅色浮层：白卡、圆角 12、软阴影、hover 5% 黑；暗色一律沿用宿主。',
-            control: h(Segmented, {
-              value: surface ? 'on' : 'off',
-              options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
-              onChange: (id) => {
-                const next = id === 'on'
-                writeSurface(next)
-                setSurface(next)
               },
             }),
           }),
@@ -5290,19 +5370,6 @@ html[data-dsh-wb-model-switch="off"] .dsh-wb-model-switch {
             }),
           }),
           h(Row, {
-            label: '自动化任务卡片',
-            desc: '自动化任务改为 WorkBuddy 定时任务的双列卡片：显示任务描述和启用开关；关闭后恢复宿主原样。',
-            control: h(Segmented, {
-              value: automationCards ? 'on' : 'off',
-              options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
-              onChange: (id) => {
-                const next = id === 'on'
-                writeAutomationCards(next)
-                setAutomationCards(next)
-              },
-            }),
-          }),
-          h(Row, {
             label: '输入框占位提示',
             desc: '空输入框里轮播 6 条 WorkBuddy 风格引导语（@ 文件、/ 命令、换行与搜索快捷键等）替代宿主固定提示；关掉回退宿主原样。新会话或刷新后生效。',
             control: h(Segmented, {
@@ -5315,6 +5382,8 @@ html[data-dsh-wb-model-switch="off"] .dsh-wb-model-switch {
               },
             }),
           }),
+          ),
+          settingsPage('components',
           h(Row, {
             label: '账号菜单外观入口',
             desc: '左下角账号菜单在「设置」下面多一条「外观」，点击弹出独立的外观设置弹窗（皮肤预览卡 + 主题色，悬停试穿、点击即生效，与设置页同款）；关掉后菜单保持宿主原样（下次弹出生效）。',
@@ -5328,7 +5397,47 @@ html[data-dsh-wb-model-switch="off"] .dsh-wb-model-switch {
               },
             }),
           }),
-          groupTitle('启动'),
+          h(Row, {
+            label: '列表动效',
+            desc: '侧栏会话与工具行悬停 0.15s 缓动淡入、按住再深一档，发送按钮按压变深；量自 WorkBuddy 动效令牌。',
+            control: h(Segmented, {
+              value: motion ? 'on' : 'off',
+              options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
+              onChange: (id) => {
+                const next = id === 'on'
+                writeMotion(next)
+                setMotion(next)
+              },
+            }),
+          }),
+          h(Row, {
+            label: '图标',
+            desc: '工具行 7 类、发送钮（纸飞机）、新建会话钮（方框笔）换成 WorkBuddy 的 lucide 图标；关掉回退 DSH 自绘图标。',
+            control: h(Segmented, {
+              value: icons ? 'on' : 'off',
+              options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
+              onChange: (id) => {
+                const next = id === 'on'
+                writeIcons(next)
+                setIcons(next)
+              },
+            }),
+          }),
+          h(Row, {
+            label: '浮层皮肤',
+            desc: '右键菜单、模型下拉、账号菜单、toast、滚动条与会话面板统一成 WorkBuddy 浅色浮层：白卡、圆角 12、软阴影、hover 5% 黑；暗色一律沿用宿主。',
+            control: h(Segmented, {
+              value: surface ? 'on' : 'off',
+              options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
+              onChange: (id) => {
+                const next = id === 'on'
+                writeSurface(next)
+                setSurface(next)
+              },
+            }),
+          }),
+          ),
+          settingsPage('startup',
           h(Row, {
             label: '启动动画',
             desc: 'DSH 启动加载时用整页 SVG 动画（品牌光场 + 星芒涟漪）替代宿主加载页；关掉回退宿主原始加载页。下次启动生效。',
@@ -5432,21 +5541,8 @@ html[data-dsh-wb-model-switch="off"] .dsh-wb-model-switch {
               }, '取消'),
             ),
           ) : null,
-          groupTitle('会话'),
-          h('button', {
-            type: 'button',
-            className: 'dsh-wb-adv-toggle' + (advanced ? ' is-open' : ''),
-            'aria-expanded': advanced ? 'true' : 'false',
-            onClick: () => {
-              const next = !advanced
-              writeAdvancedOpen(next)
-              setAdvanced(next)
-            },
-          },
-            h('span', { className: 'dsh-wb-adv-arrow', 'aria-hidden': 'true' }, '▸'),
-            '高级（配置导入导出、适配状态、控件预览）',
           ),
-          h('div', { className: 'dsh-wb-advanced' + (advanced ? ' is-open' : '') },
+          settingsPage('advanced',
           h(Row, {
             label: '恢复默认 / 导出',
             desc: exportStatus !== ''
@@ -5505,6 +5601,7 @@ html[data-dsh-wb-model-switch="off"] .dsh-wb-model-switch {
                   setAutomationCards(automationCardsEnabled())
                   setNavDock(navDockEnabled())
                   setNavMode(navDockMode())
+                  setNavLight(navDockLightEnabled())
                   setBootSplash(bootSplashEnabled())
                   setBootSvg(customBootSvg())
                   setBootSvgOpen(false)
@@ -5545,7 +5642,7 @@ html[data-dsh-wb-model-switch="off"] .dsh-wb-model-switch {
                   }
                   const IMPORT_KEYS = [
                     'enabled', 'bundled-font', 'accent', 'density', 'session-density', 'skin',
-                    'codehl', 'motion', 'icons', 'kun-gif', 'surface', 'history-nav', 'automation-cards', 'nav-dock', 'nav-dock-mode', 'nav-dock-order', 'boot-splash', 'boot-svg',
+                    'codehl', 'motion', 'icons', 'kun-gif', 'surface', 'history-nav', 'automation-cards', 'nav-dock', 'nav-dock-mode', 'nav-dock-order', 'nav-dock-light', 'boot-splash', 'boot-svg',
                   ]
                   let applied = 0
                   try {
@@ -5573,6 +5670,7 @@ html[data-dsh-wb-model-switch="off"] .dsh-wb-model-switch {
                     applyHistoryNavGate()
                     applyAutomationCardsGate()
                     applyNavDockGate()
+                    applyNavDockLightGate()
                     notifyGate()
                   } catch { /* 单个 gate 失败不影响其余 */ }
                   try {
@@ -5594,6 +5692,7 @@ html[data-dsh-wb-model-switch="off"] .dsh-wb-model-switch {
                   setHistoryNav(historyNavEnabled())
                   setNavDock(navDockEnabled())
                   setNavMode(navDockMode())
+                  setNavLight(navDockLightEnabled())
                   setBootSplash(bootSplashEnabled())
                   setBootSvg(customBootSvg())
                   setBootSvgOpen(false)
@@ -7472,6 +7571,7 @@ html[data-dsh-wb-model-switch="off"] .dsh-wb-model-switch {
     const NAV_DOCK_KEY = 'dsh-workbuddy-theme:nav-dock'
     const NAV_DOCK_MODE_KEY = 'dsh-workbuddy-theme:nav-dock-mode'
     const NAV_DOCK_ORDER_KEY = 'dsh-workbuddy-theme:nav-dock-order'
+    const NAV_DOCK_LIGHT_KEY = 'dsh-workbuddy-theme:nav-dock-light'
 
     function navDockEnabled() {
       try { return localStorage.getItem(NAV_DOCK_KEY) !== '0' } catch { return true }
@@ -7497,10 +7597,29 @@ html[data-dsh-wb-model-switch="off"] .dsh-wb-model-switch {
       applyNavDockGate()
     }
 
+    function navDockLightEnabled() {
+      try { return localStorage.getItem(NAV_DOCK_LIGHT_KEY) === '1' } catch { return false }
+    }
+
+    function writeNavDockLight(on) {
+      try {
+        if (on) localStorage.setItem(NAV_DOCK_LIGHT_KEY, '1')
+        else localStorage.removeItem(NAV_DOCK_LIGHT_KEY)
+      } catch { /* 隐私模式写不了，忽略 */ }
+      applyNavDockLightGate()
+    }
+
     function applyNavDockGate() {
       const on = isEnabled() && navDockEnabled()
       document.documentElement.setAttribute('data-dsh-wb-nav', on ? 'on' : 'off')
       document.documentElement.setAttribute('data-dsh-wb-nav-mode', navDockMode())
+      document.documentElement.setAttribute('data-dsh-wb-nav-light', on && navDockLightEnabled() ? 'on' : 'off')
+      notifyGate()
+    }
+
+    function applyNavDockLightGate() {
+      const on = isEnabled() && navDockEnabled() && navDockLightEnabled()
+      document.documentElement.setAttribute('data-dsh-wb-nav-light', on ? 'on' : 'off')
       notifyGate()
     }
 
@@ -7817,6 +7936,313 @@ html[data-dsh-wb-model-switch="off"] .dsh-wb-model-switch {
       }
     }
 
+    function installNavDockLight() {
+      const surfaces = new Map()
+      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
+      const lightColors = ['214,234,255', '232,224,255', '220,245,237', '255,255,255']
+      const resizeObserver = new ResizeObserver((records) => {
+        for (const record of records) surfaces.get(record.target)?.resize()
+      })
+
+      function createSurface(list) {
+        const layer = document.createElement('div')
+        layer.className = 'dsh-wb-nav-light-layer'
+        layer.setAttribute('aria-hidden', 'true')
+        const canvas = document.createElement('canvas')
+        canvas.className = 'dsh-wb-nav-light-canvas'
+        layer.appendChild(canvas)
+        list.prepend(layer)
+        const context = canvas.getContext('2d')
+        const particles = []
+        const points = []
+        const glow = { x: 0, y: 0, targetX: 0, targetY: 0, life: 0 }
+        let frame = 0
+        let width = 0
+        let height = 0
+        let lastTime = 0
+        let inside = false
+
+        function clear() {
+          inside = false
+          particles.length = 0
+          points.length = 0
+          glow.life = 0
+          if (frame) cancelAnimationFrame(frame)
+          frame = 0
+          context.clearRect(0, 0, width, height)
+          layer.style.setProperty('--wb-nav-light-alpha', '0')
+          for (const row of list.querySelectorAll('.wtg9ga_panelRow')) row.style.setProperty('--wb-nav-icon-light', '0')
+        }
+
+        function resize() {
+          const rect = list.getBoundingClientRect()
+          const ratio = Math.min(window.devicePixelRatio || 1, 2)
+          width = rect.width
+          height = rect.height
+          canvas.width = Math.max(1, Math.round(width * ratio))
+          canvas.height = Math.max(1, Math.round(height * ratio))
+          context.setTransform(ratio, 0, 0, ratio, 0, 0)
+          clear()
+        }
+
+        function requestFrame() {
+          if (!frame && !reducedMotion.matches && surfaces.get(list) !== undefined) frame = requestAnimationFrame(draw)
+        }
+
+        function spawnDust(x, y, dx, dy, amount) {
+          for (let index = 0; index < amount; index += 1) {
+            particles.push({
+              x: x + (Math.random() - .5) * 6 - dx * .12,
+              y: y + (Math.random() - .5) * 9 - dy * .12,
+              vx: -dx * .035 + (Math.random() - .5) * .42,
+              vy: -dy * .035 + (Math.random() - .5) * .42,
+              life: .65 + Math.random() * .35,
+              size: .35 + Math.random() * .85,
+              color: lightColors[Math.floor(Math.random() * lightColors.length)],
+              glint: Math.random() > .82,
+            })
+          }
+          if (particles.length > 140) particles.splice(0, particles.length - 140)
+        }
+
+        function addPoint(x, y, amount) {
+          if (reducedMotion.matches || width <= 0) return
+          const time = performance.now()
+          const previous = points[points.length - 1]
+          const dx = previous ? x - previous.x : 0
+          const dy = previous ? y - previous.y : 0
+          const distance = Math.hypot(dx, dy)
+          if (previous && distance < .7 && amount === 0) {
+            glow.targetX = x
+            glow.targetY = y
+            return
+          }
+          if (glow.life === 0) {
+            glow.x = x
+            glow.y = y
+          }
+          points.push({ x, y, born: time, speed: distance, hue: 205 + Math.sin(time / 530) * 65 })
+          if (points.length > 44) points.splice(0, points.length - 44)
+          glow.targetX = x
+          glow.targetY = y
+          glow.life = 1
+          if (amount > 0) spawnDust(x, y, dx, dy, amount)
+          requestFrame()
+        }
+
+        function syncSurface() {
+          const alpha = Math.min(1, glow.life)
+          layer.style.setProperty('--wb-nav-light-x', glow.x + 'px')
+          layer.style.setProperty('--wb-nav-light-y', glow.y + 'px')
+          layer.style.setProperty('--wb-nav-light-alpha', String(alpha))
+          const listRect = list.getBoundingClientRect()
+          for (const row of list.querySelectorAll('.wtg9ga_panelRow')) {
+            const rect = row.getBoundingClientRect()
+            const x = rect.left - listRect.left + rect.width / 2
+            const y = rect.top - listRect.top + rect.height / 2
+            const intensity = Math.max(0, 1 - Math.hypot(x - glow.x, y - glow.y) / 64) * alpha
+            row.style.setProperty('--wb-nav-icon-light', (intensity * .8).toFixed(3))
+          }
+        }
+
+        function drawGlow(delta) {
+          glow.x += (glow.targetX - glow.x) * Math.min(1, .22 * delta)
+          glow.y += (glow.targetY - glow.y) * Math.min(1, .22 * delta)
+          if (!inside) glow.life = Math.max(0, glow.life - .018 * delta)
+          if (glow.life > 0) {
+            const alpha = Math.min(1, glow.life)
+            const radius = Math.max(38, width * .95)
+            const gradient = context.createRadialGradient(glow.x, glow.y, 0, glow.x, glow.y, radius)
+            gradient.addColorStop(0, `rgba(255,255,255,${alpha * .46})`)
+            gradient.addColorStop(.2, `rgba(214,234,255,${alpha * .17})`)
+            gradient.addColorStop(.5, `rgba(232,224,255,${alpha * .09})`)
+            gradient.addColorStop(.78, `rgba(220,245,237,${alpha * .04})`)
+            gradient.addColorStop(1, 'rgba(220,245,237,0)')
+            context.fillStyle = gradient
+            context.fillRect(0, 0, width, height)
+            const floorAlpha = Math.max(0, 1 - Math.abs(glow.y - height) / 90) * alpha
+            if (floorAlpha > 0) {
+              context.save()
+              context.translate(glow.x, height - 2)
+              context.scale(1, .24)
+              const floor = context.createRadialGradient(0, 0, 0, 0, 0, 42)
+              floor.addColorStop(0, `rgba(232,240,255,${floorAlpha * .28})`)
+              floor.addColorStop(.48, `rgba(237,231,255,${floorAlpha * .1})`)
+              floor.addColorStop(1, 'rgba(220,245,237,0)')
+              context.fillStyle = floor
+              context.fillRect(-42, -42, 84, 84)
+              context.restore()
+            }
+          }
+          syncSurface()
+        }
+
+        function drawTrail(time) {
+          for (let index = points.length - 1; index >= 0; index -= 1) {
+            if (time - points[index].born > 760) points.splice(index, 1)
+          }
+          if (points.length < 2) return
+          const passes = [{ width: 22, alpha: .05, blur: 18 }, { width: 8, alpha: .13, blur: 10 }, { width: 1.6, alpha: .68, blur: 5 }]
+          context.lineCap = 'round'
+          context.lineJoin = 'round'
+          for (const pass of passes) {
+            for (let index = 1; index < points.length; index += 1) {
+              const point = points[index]
+              const previous = points[index - 1]
+              const age = Math.max(0, (time - point.born) / 760)
+              const alpha = Math.pow(1 - age, 2)
+              if (alpha <= 0) continue
+              context.beginPath()
+              context.strokeStyle = `hsla(${point.hue},52%,91%,${alpha * pass.alpha})`
+              context.lineWidth = pass.width * (.82 + Math.min(1, point.speed / 24) * .18)
+              context.shadowColor = `hsla(${point.hue},58%,87%,${alpha * .25})`
+              context.shadowBlur = pass.blur
+              context.moveTo(previous.x, previous.y)
+              context.lineTo(point.x, point.y)
+              context.stroke()
+            }
+          }
+          context.shadowBlur = 0
+        }
+
+        function drawDust(delta) {
+          for (let index = particles.length - 1; index >= 0; index -= 1) {
+            const particle = particles[index]
+            const drag = Math.pow(.965, delta)
+            particle.vx *= drag
+            particle.vy *= drag
+            particle.x += particle.vx * delta
+            particle.y += particle.vy * delta
+            particle.life -= .015 * delta
+            if (particle.life <= 0) {
+              particles.splice(index, 1)
+              continue
+            }
+            const alpha = Math.min(1, particle.life) * .58
+            context.beginPath()
+            context.fillStyle = `rgba(${particle.color},${alpha})`
+            context.shadowColor = `rgba(${particle.color},${alpha * .45})`
+            context.shadowBlur = 6
+            context.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2)
+            context.fill()
+            if (particle.glint) {
+              context.strokeStyle = `rgba(${particle.color},${alpha * .38})`
+              context.lineWidth = .55
+              context.beginPath()
+              context.moveTo(particle.x - 2.5, particle.y)
+              context.lineTo(particle.x + 2.5, particle.y)
+              context.moveTo(particle.x, particle.y - 2.5)
+              context.lineTo(particle.x, particle.y + 2.5)
+              context.stroke()
+            }
+          }
+          context.shadowBlur = 0
+        }
+
+        function draw(time) {
+          const delta = Math.min(2, (time - lastTime) / 16.67 || 1)
+          lastTime = time
+          context.clearRect(0, 0, width, height)
+          drawGlow(delta)
+          drawTrail(time)
+          drawDust(delta)
+          if (particles.length || points.length || glow.life > .01) frame = requestAnimationFrame(draw)
+          else {
+            frame = 0
+            context.clearRect(0, 0, width, height)
+            clear()
+          }
+        }
+
+        function pointFromEvent(event, amount) {
+          inside = true
+          const rect = list.getBoundingClientRect()
+          addPoint(event.clientX - rect.left, event.clientY - rect.top, amount)
+        }
+
+        function onEnter(event) { pointFromEvent(event, 8) }
+        function onMove(event) { pointFromEvent(event, 3) }
+        function onDown(event) { pointFromEvent(event, 14) }
+        function onLeave() {
+          inside = false
+          for (const point of points.slice(-10)) spawnDust(point.x, point.y, 0, 0, 2)
+          glow.life = Math.min(glow.life, .8)
+          requestFrame()
+        }
+        function onScroll() { layer.style.transform = `translateY(${list.scrollTop}px)` }
+
+        list.addEventListener('pointerenter', onEnter)
+        list.addEventListener('pointermove', onMove)
+        list.addEventListener('pointerdown', onDown)
+        list.addEventListener('pointerleave', onLeave)
+        list.addEventListener('scroll', onScroll, { passive: true })
+        resizeObserver.observe(list)
+        resize()
+
+        return {
+          resize,
+          clear,
+          destroy() {
+            clear()
+            resizeObserver.unobserve(list)
+            list.removeEventListener('pointerenter', onEnter)
+            list.removeEventListener('pointermove', onMove)
+            list.removeEventListener('pointerdown', onDown)
+            list.removeEventListener('pointerleave', onLeave)
+            list.removeEventListener('scroll', onScroll)
+            layer.remove()
+            for (const row of list.querySelectorAll('.wtg9ga_panelRow')) row.style.removeProperty('--wb-nav-icon-light')
+          },
+        }
+      }
+
+      function eligible(list) {
+        const root = list.closest('.wtg9ga_root')
+        return isEnabled() && navDockEnabled() && navDockLightEnabled() && root !== null
+          && !root.classList.contains('wtg9ga_collapsed') && root.getAttribute('role') !== 'dialog'
+      }
+
+      function sync() {
+        const current = new Set()
+        for (const list of document.querySelectorAll('.wtg9ga_root .wtg9ga_panelList')) {
+          if (!eligible(list)) continue
+          current.add(list)
+          if (!surfaces.has(list)) surfaces.set(list, createSurface(list))
+        }
+        for (const [list, surface] of surfaces) {
+          if (current.has(list) && list.isConnected) continue
+          surface.destroy()
+          surfaces.delete(list)
+        }
+      }
+
+      function onMotionChange() {
+        for (const surface of surfaces.values()) surface.clear()
+      }
+
+      const observer = new MutationObserver((records) => {
+        const relevant = records.some((record) => {
+          if (record.target instanceof Element && record.target.closest('.wtg9ga_root') !== null) return true
+          return [...record.addedNodes, ...record.removedNodes].some((node) => node instanceof Element
+            && (node.matches('.wtg9ga_root, .wtg9ga_panelList') || node.querySelector('.wtg9ga_root, .wtg9ga_panelList') !== null))
+        })
+        if (relevant) sync()
+      })
+      observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'role'] })
+      gateListeners.add(sync)
+      reducedMotion.addEventListener('change', onMotionChange)
+      sync()
+
+      return () => {
+        observer.disconnect()
+        resizeObserver.disconnect()
+        gateListeners.delete(sync)
+        reducedMotion.removeEventListener('change', onMotionChange)
+        for (const surface of surfaces.values()) surface.destroy()
+        surfaces.clear()
+        document.documentElement.removeAttribute('data-dsh-wb-nav-light')
+      }
+    }
     function installStructure() {
       const removeStyle = installStyle()
       const stopProbe = probe()
@@ -7986,18 +8412,6 @@ html[data-dsh-wb-model-switch="off"] .dsh-wb-model-switch {
       try {
         if (on) localStorage.removeItem(MENU_ENTRY_KEY)
         else localStorage.setItem(MENU_ENTRY_KEY, '0')
-      } catch { /* 隐私模式写不了，忽略 */ }
-    }
-
-    /** 设置页「高级」组的折叠记忆：默认收起，展开状态存本机。 */
-    const ADVANCED_KEY = 'dsh-workbuddy-theme:advanced'
-    function advancedOpen() {
-      try { return localStorage.getItem(ADVANCED_KEY) === '1' } catch { return false }
-    }
-    function writeAdvancedOpen(on) {
-      try {
-        if (on) localStorage.setItem(ADVANCED_KEY, '1')
-        else localStorage.removeItem(ADVANCED_KEY)
       } catch { /* 隐私模式写不了，忽略 */ }
     }
 
@@ -8717,6 +9131,7 @@ html[data-dsh-wb-model-switch="off"] .dsh-wb-model-switch {
           applyModelSwitchGate()
           applyAutomationCardsGate()
           applyNavDockGate()
+          applyNavDockLightGate()
           notifyGate()
         })
       }
@@ -8786,12 +9201,14 @@ html[data-dsh-wb-model-switch="off"] .dsh-wb-model-switch {
       applyModelSwitchGate()
       applyAutomationCardsGate()
       applyNavDockGate()
+      applyNavDockLightGate()
       applyTheme()
       track(installTerminalCopyHooks())
       track(installThinkingHooks())
       track(installModelSwitchHooks())
       track(installAutomationCards())
       track(installNavDock())
+      track(installNavDockLight())
       track(installScheduleSessionPins())
       track(installMenuEntryHooks())
       track(installScrollShade())
