@@ -8,7 +8,19 @@ Thumbs.db
 
 # 本地排查/出图的临时件
 .tmp-*
-scripts/tmp-*.mjs
+tmp-*
+scripts/tmp-*
+
+# 本地笔记与宿主源码副本
+.workbuddy/
+
+# familiars 的临时调试产物
+dsh-familiars/*.asar
+dsh-familiars/dress-calib.png
+
+# mockups 里的校验截图：本地核对用，不进仓库
+docs/mockups/*-check.png
+docs/mockups/dsh-real-frame.png
 
 # demo / 对照稿：本地预览用，不进仓库
 /demo.html

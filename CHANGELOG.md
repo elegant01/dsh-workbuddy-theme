@@ -3,6 +3,28 @@
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 本插件只做视觉，不以破坏性方式改变结构，因此主版本号的变化只代表「选择器策略或视觉规范的整体换代」。
 
+## 2.9.0 — 2026-12-30
+
+### 新增
+
+- **导航坞上下卡片连接**（默认分离）：上半部入口卡片与下半部设置/账号卡片之间默认以竖虚线连接，中间是常显淡灰的无边框切换图标（采用 Qoder 的 `QoderCollapseVerticalLine` / `QoderExpandVerticalLine` 同款上下双箭头，悬浮高亮）；点击后下卡片平滑移到上卡片底部，两张卡片无缝合成一张，内容中间只留一条横线（横线中间常显展开图标）；点击图标后回到侧栏底部并恢复竖虚线。设置页「布局」新增「导航坞上下合并」开关，点击图标的切换状态会持久化到 `dsh-workbuddy-theme:nav-dock-join`，并纳入配置导入导出与恢复默认。
+
+- **无工作区独立会话**：不选工作区也能直接开会话。宿主端新增 `POST /dsh-workbuddy-theme/standalone/create` 与 `/standalone/detach`，客户端在无工作区 composer 里先建独立会话再解禁输入框，并把会话登记到 `dsh.workbuddy.standalone.sessions`。该能力依赖宿主 `sessionController` 与 `workspaceRegistry`（DSH 0.4.0+），缺失时自动降级为不可用，主题其余部分不受影响。
+
+### 移除
+
+- **输入卡上方工作区目录胶囊**：移除 `conversation.input.dock` 的 `workbuddy-actions` 注册、`makeDock` 与 `.dsh-wb-actions` / `.dsh-wb-action` 样式；宿主自带的工作区选择按钮不受影响，Buddy 陪伴精灵的宠物立牌仍通过自己的 `workbuddy-perch` 注册显示。
+
+### 修复
+
+- **无工作区输入框不可点击**：宿主在会话不属于任何工作区时把 composer 标为 `disabled`，主题原来只解禁输入框、未接管切换菜单，且与独立的 `dsh-plugin-no-workspace` 重复包装同一 slot。现在由主题的 `no-workspace` 包装器统一处理「无工作区」选项与输入框解禁，会话存在时可直接输入并发送，并用 `Symbol.for` 标记与 MutationObserver 兜底避免重复包装/晚注册导致输入框再次锁死。
+- **无工作区解禁范围收紧**：仅当 composer 带有宿主 `workspacePickerOpen` 属性（真正的「无工作区」inert 姿态）时解除 `disabled`，避免误伤其他来源的禁用态；`uiWorkspace.startSession` 在显式指定 `workspaceId` 时交还宿主原实现，不再把指定工作区的新会话改成无工作区。
+
+### 变更（面向贡献者）
+
+- **源码迁移到 TypeScript**：浏览器端由 `src/*.js` 28 个拼接文件改为 `src/client/*.ts` 27 个模块，宿主端 `index.js` 迁为 `src/server/index.ts`；构建从字符串拼接换成 esbuild（`scripts/build.mjs`，支持 `--check` 校验产物与源码一致）。`index.js` / `client.js` 仍是仓库根目录的构建产物，发布前用 `npm run build` 生成。
+- **宿主服务按需获取**：`inject` 只硬依赖 `webServer`，`sessionController` / `workspaceRegistry` 改为按需 `ctx.get`，低版本宿主上主题照常加载、独立会话功能自动降级；CI 增加 `npm ci`、`npm run typecheck` 与 `npm run build -- --check`。
+
 ## 2.8.0 — 2026-12-29
 
 ### 新增

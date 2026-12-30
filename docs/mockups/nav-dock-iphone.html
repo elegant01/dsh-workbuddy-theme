@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>导航坞 · iPhone Dock 风 demo</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
+    background: #ececf0;
+    color: #1d1d1f;
+    overflow: hidden;
+  }
+
+  /* ---------- 模拟 DSH 主界面 ---------- */
+  .app { display: flex; height: 100vh; }
+  .sidebar {
+    width: 248px; flex-shrink: 0;
+    background: #f7f7f9;
+    border-right: 1px solid #e3e3e8;
+    padding: 14px 10px;
+  }
+  .sidebar h2 { font-size: 13px; font-weight: 600; color: #6e6e73; padding: 4px 10px 10px; }
+  .session {
+    padding: 9px 12px; border-radius: 8px; font-size: 13px;
+    color: #3a3a3c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .session.active { background: #e8e8ed; font-weight: 600; }
+  .session small { display: block; font-size: 11px; color: #8e8e93; font-weight: 400; margin-top: 2px; }
+
+  .main { flex: 1; display: flex; flex-direction: column; position: relative; background: #ffffff; }
+  .topbar {
+    height: 48px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 18px; border-bottom: 1px solid #ececf0;
+    font-size: 13px; font-weight: 600;
+  }
+  .topbar span { font-weight: 400; color: #8e8e93; font-size: 12px; }
+  .chat { flex: 1; padding: 22px 30px; overflow: hidden; }
+  .msg { max-width: 620px; margin-bottom: 18px; font-size: 13.5px; line-height: 1.75; }
+  .msg .who { font-size: 12px; color: #8e8e93; margin-bottom: 5px; }
+  .msg.user .bubble {
+    background: #f2f2f6; border-radius: 12px; padding: 10px 14px; display: inline-block;
+  }
+  .codeblock {
+    background: #f7f7f9; border: 1px solid #ececf0; border-radius: 10px;
+    padding: 12px 16px; font-family: Consolas, monospace; font-size: 12.5px; color: #3a3a3c;
+  }
+
+  /* ---------- iPhone Dock：左侧竖排 ---------- */
+  .dock-wrap {
+    flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    padding: 0 6px 0 10px;
+    background: #f7f7f9;
+  }
+  .dock {
+    display: flex; flex-direction: column; align-items: center; gap: 14px;
+    padding: 16px 12px;
+    border-radius: 30px;
+    background: rgba(255, 255, 255, 0.55);
+    -webkit-backdrop-filter: blur(24px) saturate(180%);
+    backdrop-filter: blur(24px) saturate(180%);
+    border: 1px solid rgba(255, 255, 255, 0.65);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.14), 0 2px 6px rgba(0, 0, 0, 0.05);
+  }
+  .dock-item {
+    position: relative; display: flex; align-items: center;
+    width: 56px; height: 56px; cursor: pointer;
+    transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1);
+    transform-origin: center center;
+  }
+  .dock-icon {
+    width: 52px; height: 52px; border-radius: 14px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,0.35), 0 2px 5px rgba(0,0,0,0.12);
+  }
+  .dock-icon svg { width: 27px; height: 27px; stroke: #fff; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .dock-item .dot {
+    position: absolute; left: -7px; top: 50%; transform: translateY(-50%);
+    width: 4px; height: 4px; border-radius: 50%; background: #6e6e73; opacity: 0;
+  }
+  .dock-item.running .dot { opacity: 1; }
+
+  /* 悬停放大态（demo 静态展示：第 4 个为悬停，相邻小放大） */
+  .dock-item.hover { transform: scale(1.28); z-index: 1; }
+  .dock-item.near { transform: scale(1.12); }
+  .dock-item .tip {
+    position: absolute; left: calc(100% + 16px); top: 50%; transform: translateY(-50%);
+    background: rgba(30, 30, 32, 0.92); color: #fff;
+    font-size: 12px; padding: 5px 10px; border-radius: 7px; white-space: nowrap;
+    opacity: 0;
+  }
+  .dock-item.hover .tip { opacity: 1; }
+
+  /* 图标配色：柔和不刺眼 */
+  .c-blue   { background: linear-gradient(145deg, #5ea3f7, #3b7de0); }
+  .c-teal   { background: linear-gradient(145deg, #5cc8be, #35a79c); }
+  .c-orange { background: linear-gradient(145deg, #f5a85c, #ec8a35); }
+  .c-purple { background: linear-gradient(145deg, #b093e8, #8f6fd4); }
+  .c-pink   { background: linear-gradient(145deg, #f192b0, #e06a90); }
+  .c-green  { background: linear-gradient(145deg, #7cc57f, #52a45a); }
+  .c-gray   { background: linear-gradient(145deg, #9a9aa2, #71717b); }
+
+  .caption {
+    position: absolute; top: 64px; right: 22px; text-align: right;
+    font-size: 12px; color: #8e8e93; line-height: 1.9;
+  }
+  .caption b { color: #3a3a3c; font-size: 13px; }
+
+  @media (max-width: 680px) {
+    .sidebar { display: none; }
+    .chat { padding: 16px; }
+    .dock { gap: 10px; padding: 12px 9px; border-radius: 24px; }
+    .dock-item { width: 44px; height: 44px; }
+    .dock-icon { width: 42px; height: 42px; border-radius: 12px; }
+    .caption { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="dock-wrap">
+    <div class="dock">
+      <div class="dock-item running">
+        <div class="tip">会话</div>
+        <div class="dock-icon c-blue"><svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-8 8H4l2-3a8 8 0 1 1 15-5z"/></svg></div>
+        <div class="dot"></div>
+      </div>
+      <div class="dock-item">
+        <div class="tip">搜索</div>
+        <div class="dock-icon c-teal"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></div>
+        <div class="dot"></div>
+      </div>
+      <div class="dock-item near">
+        <div class="tip">文件</div>
+        <div class="dock-icon c-orange"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></div>
+        <div class="dot"></div>
+      </div>
+      <div class="dock-item hover running">
+        <div class="tip">自动化任务</div>
+        <div class="dock-icon c-purple"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/></svg></div>
+        <div class="dot"></div>
+      </div>
+      <div class="dock-item near">
+        <div class="tip">桌宠</div>
+        <div class="dock-icon c-pink"><svg viewBox="0 0 24 24"><circle cx="7" cy="8" r="2"/><circle cx="17" cy="8" r="2"/><circle cx="4.5" cy="13" r="1.8"/><circle cx="19.5" cy="13" r="1.8"/><path d="M12 11c-3 0-5.5 3-5.5 5.5S9 20 12 20s5.5-1.5 5.5-3.5S15 11 12 11z"/></svg></div>
+        <div class="dot"></div>
+      </div>
+      <div class="dock-item">
+        <div class="tip">扩展</div>
+        <div class="dock-icon c-green"><svg viewBox="0 0 24 24"><path d="M10 4h4v4a2 2 0 1 0 4 0h2v6h-4a2 2 0 1 0 0 4h4v2h-6v-4a2 2 0 1 0-4 0v4H4v-6h4a2 2 0 1 0 0-4H4V4h6z"/></svg></div>
+        <div class="dot"></div>
+      </div>
+      <div class="dock-item">
+        <div class="tip">设置</div>
+        <div class="dock-icon c-gray"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></div>
+        <div class="dot"></div>
+      </div>
+    </div>
+  </div>
+  <aside class="sidebar">
+    <h2>会话</h2>
+    <div class="session active">导航坞改版讨论<small>刚刚 · 工作区 dsh-workbuddy-theme</small></div>
+    <div class="session">年报数据口径核对<small>10 分钟前</small></div>
+    <div class="session">宠物动作包渲染<small>昨天</small></div>
+    <div class="session">发布流程梳理<small>昨天</small></div>
+    <div class="session">设置页排版微调<small>周一</small></div>
+  </aside>
+  <main class="main">
+    <div class="topbar">导航坞改版讨论 <span>Kimi · 工作区</span></div>
+    <div class="chat">
+      <div class="msg user"><div class="who">我</div><div class="bubble">自定义的 dock 栏能否做成 iPhone Dock 的感觉</div></div>
+      <div class="msg"><div class="who">助手</div>
+        <div class="codeblock">dock {<br>&nbsp;&nbsp;border-radius: 30px;<br>&nbsp;&nbsp;background: rgba(255,255,255,.55);<br>&nbsp;&nbsp;backdrop-filter: blur(24px) saturate(180%);<br>}</div>
+      </div>
+    </div>
+
+    <div class="caption"><b>iPhone Dock 风 · 侧边竖排设计稿</b><br>毛玻璃托盘 · 圆角图标 · 悬停放大 + 回弹<br>保留左侧竖轨位置，tooltip 向右弹出</div>
+  </main>
+</div>
+</body>
+</html>

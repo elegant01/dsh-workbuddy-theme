@@ -38,12 +38,14 @@
 | 坤坤运球 | 透明底运球小人出现在时间后、思考耗时后、流式输出末尾，默认开 |
 | 浮层皮肤 | 输入浮层、右键菜单、toast、diff、终端块、会话面板、划词浮条统一白卡材质 |
 | 会话面板 | 0.3.0 右栏会话面板（头部、分节、活动行、计数徽标）接入同一套皮肤 |
+| 导航坞合并 | 上半入口卡片与下半设置卡片可无缝合并成一张，切换状态持久化并纳入配置导入导出 |
+| 独立会话 | 不选工作区也能直接开会话（需 DSH 0.4.0+，低版本自动降级为不可用） |
 
 每个开关独立，关掉即回宿主原样；移除样式节点即可完全还原。
 
 ## 安装
 
-要求 DSH Web GUI（桌面端）。0.3.0 起完整支持，0.2.x 上主体可用。
+要求 DSH Web GUI（桌面端）。0.3.0 起完整支持，0.2.x 上主体可用；无工作区独立会话需 0.4.0+。
 
 ```bash
 dsh plugin add dsh-workbuddy-theme
@@ -112,7 +114,6 @@ dsh plugin --profile desktop add dsh-workbuddy-theme
 - **代码 / 终端**：代码块 banner 与高亮配色，终端输出块皮肤与复制按钮；
 - **浮层**：菜单与输入浮层使用实白材质（不带磨砂），toast、diff 走同一套令牌；
 - **0.3.0 新界面**：会话右栏面板、划词浮条、输入框占位链全部接入；
-- **工作区快捷条**：输入卡上方显示当前工作区名，点击无副作用。
 
 ## 与 Buddy 陪伴精灵的关系
 
@@ -137,6 +138,7 @@ HarmonyOS Sans SC 不随 npm 包分发：
 
 - 面向 DSH Web GUI（桌面端）；TUI / headless 不受影响。
 - DSH 0.3.0：完整支持（会话面板、划词浮条、占位链、终端块双锚点）。
+- DSH 0.4.0：在 0.3.0 基础上增加无工作区独立会话支持。
 - DSH 0.2.x：主体可用；0.3.0 新增界面不存在时对应皮肤静默跳过。
 - 宿主升级改动选择器导致结构探测失败时：结构层自动停用，并在会话头与设置页显示「适配失效」告警；配色与字体不受影响。
 - 默认不发网络请求；唯一的外发是按需下载可选字体。
@@ -165,15 +167,19 @@ HarmonyOS Sans SC 不随 npm 包分发：
 ## 开发
 
 ```bash
-# 拼接 src/*.js（按文件名排序）生成 client.js
-node scripts/build-client.mjs
+npm install
+npm run typecheck
+npm run build
 
-# 回归脚本
-node scripts/regress.mjs
+# 校验提交的 JS 产物与 TypeScript 源码一致
+npm run build -- --check
+
+# 真实 DSH 页面回归（需按脚本说明开启调试端口）
+npm run regress
 ```
 
-- `index.js`：宿主端（Cordis 插件），令牌注入、字体下载路由、启动页注入、页面路由。
-- `src/`：客户端源码；`client.js` 为构建产物，**不要直接改 client.js**。
+- `src/server/index.ts`：宿主端源码（Cordis 插件），令牌注入、字体下载路由、启动页注入、页面路由。
+- `src/client/`：浏览器端 TypeScript 源码；`index.js`、`client.js` 为构建产物，**不要直接改产物**。
 - `assets/`：字体许可、装饰素材；`docs/screenshots/` 随包发布，`docs/mockups/` 等开发期文件不进包。
 - 更新日志见 [CHANGELOG.md](CHANGELOG.md)。
 

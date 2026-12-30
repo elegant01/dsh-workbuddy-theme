@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 从 WorkBuddy 本地皮肤缓存生成 client.js 里的 SKIN_PRESETS 块。
+// 从 WorkBuddy 本地皮肤缓存生成 src/client/tokens.ts 里的 SKIN_PRESETS 块。
 //
 // 用法：node scripts/build-skins.mjs [缓存目录]
 // 默认目录：~/.workbuddy/app/session/Service Worker/CacheStorage/<hash>/<cache-id>/
@@ -12,9 +12,10 @@ import { readFileSync, writeFileSync, readdirSync, existsSync, statSync } from '
 import { homedir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { execFileSync } from 'node:child_process'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
-const CLIENT = join(ROOT, 'client.js')
+const TOKENS = join(ROOT, 'src', 'client', 'tokens.ts')
 const BEGIN = '    // <dsh-workbuddy-skins:begin> 由 scripts/build-skins.mjs 生成，勿手改。'
 const END = '    // <dsh-workbuddy-skins:end>'
 
@@ -262,18 +263,19 @@ async function main() {
   const presets = [...byId.values()].sort((a, b) => a.name.localeCompare(b.name, 'zh'))
   if (presets.length === 0) throw new Error('没有在缓存里找到可用的皮肤包')
 
-  const block = BEGIN + '\n    const SKIN_PRESETS = ' + JSON.stringify(presets, null, 2).replace(/\n/g, '\n    ') + '\n' + END
-  const source = readFileSync(CLIENT, 'utf8')
+  const block = BEGIN + '\n    export const SKIN_PRESETS: SkinPreset[] = ' + JSON.stringify(presets, null, 2).replace(/\n/g, '\n    ') + '\n' + END
+  const source = readFileSync(TOKENS, 'utf8')
   let next
   if (source.includes(BEGIN)) {
     const re = new RegExp(BEGIN.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '[\\s\\S]*?' + END.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
     next = source.replace(re, block)
   } else {
     const anchor = '    /* 静态色阶'
-    if (!source.includes(anchor)) throw new Error('client.js 里找不到插入锚点')
+    if (!source.includes(anchor)) throw new Error('tokens.ts 里找不到插入锚点')
     next = source.replace(anchor, block + '\n\n' + anchor)
   }
-  writeFileSync(CLIENT, next)
+  writeFileSync(TOKENS, next)
+  execFileSync(process.execPath, [join(ROOT, 'scripts', 'build.mjs')], { stdio: 'inherit' })
   console.log(`已写入 ${presets.length} 套皮肤：` + presets.map((p) => `${p.name}(${p.id})`).join('、'))
 }
 
