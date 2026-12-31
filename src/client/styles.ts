@@ -145,6 +145,9 @@ html[data-dsh-wb-nav="on"] {
   --wb-nav-rail: 60px;
   --wb-nav-dock-top: 60px;
   --wb-nav-card-radius: 18px;
+  /* 坞行高与行距跟会话列表同节拍（标准 32+2），密度档独立配置（默认标准）。 */
+  --wb-nav-row-h: 32px;
+  --wb-nav-row-gap: 2px;
   /* 悬浮托盘：面用宿主最亮的一档 --dsw-alias-bg-layer-1（五套浅色皮肤都是纯白），
      底下的侧栏是带品牌色的 --dsw-specific-sidebar-fill —— 一白一色，卡片才真的像
      「叠在侧栏上面」，而不是把侧栏涂了一块。
@@ -172,9 +175,10 @@ html[data-dsh-wb-nav="on"] {
     0 9px 18px -3px rgba(15, 23, 42, 0.18),
     0 20px 32px -8px rgba(15, 23, 42, 0.22),
     0 34px 52px -20px rgba(15, 23, 42, 0.28);
-  /* inset 保持原卡片宽度；shift 只整体右移，避免用缩宽的方式减小工作区间距。 */
+  /* inset 保持原卡片宽度；shift 只整体平移，避免用缩宽的方式减小工作区间距。 */
   --wb-nav-card-inset: 8px;
   --wb-nav-card-shift: 6px;
+  --wb-nav-content-shift: -4px;
 }
 html[data-dsh-wb-nav="on"]:has(body[data-ds-dark-theme]) {
   /* 暗色同样只改光照，面继续取宿主自己「比底色亮一级」的 layer-1。 */
@@ -201,18 +205,15 @@ html[data-dsh-wb-nav="on"]:has(body[data-ds-dark-theme]) {
     0 20px 32px -8px rgba(0, 0, 0, 0.68),
     0 34px 52px -20px rgba(0, 0, 0, 0.74);
 }
-html[data-dsh-wb-nav="on"][data-dsh-wb-nav-mode="full"] {
-  --wb-nav-rail: 136px;
-}
+html[data-dsh-wb-nav="on"][data-dsh-wb-nav-density="compact"] { --wb-nav-row-h: 28px; }
+html[data-dsh-wb-nav="on"][data-dsh-wb-nav-density="roomy"] { --wb-nav-row-h: 40px; }
 html[data-dsh-wb-nav="on"] .wtg9ga_root:not([role="dialog"]) {
   position: relative;
   box-sizing: border-box;
   width: calc(var(--wb-nav-panel-w, 232px) + var(--wb-nav-rail)) !important;
-  padding-left: calc(var(--wb-nav-rail) + var(--dsh-sidebar-inline-padding));
+  padding-left: calc(var(--wb-nav-rail) + var(--dsh-sidebar-inline-padding) + var(--wb-nav-content-shift));
 }
-/* 收起态：宿主把这列压成 0，坞自己撑起一条窄轨，卡片仍然悬在这一列里。
-   轨宽就地覆盖成迷你值 —— 收起态统一按迷你档呈现，不再跟着完整档撑到 136px，
-   否则卡片比这一列还宽，图标看着就像被放大了。 */
+/* 收起态：宿主把这列压成 0，坞自己撑起一条窄轨，卡片仍然悬在这一列里。 */
 html[data-dsh-wb-nav="on"] .wtg9ga_root.wtg9ga_collapsed:not([role="dialog"]) {
   --wb-nav-rail: 60px;
   width: var(--wb-nav-rail) !important;
@@ -233,7 +234,7 @@ html[data-dsh-wb-nav="on"] .wtg9ga_root:not([role="dialog"]) .wtg9ga_panelList {
   margin: 0;
   padding: 4px;
   flex-direction: column;
-  gap: 5px;
+  gap: var(--wb-nav-row-gap);
   overflow-x: hidden;
   overflow-y: auto;
   border: 0;
@@ -275,7 +276,7 @@ html[data-dsh-wb-motion="on"].dsh-wb-nav-anim .mP3x-q_frame {
 /* 开坞的入场：卡片从侧栏里抬一下再落定。属性一出现就播一次，切档不会重播。 */
 html[data-dsh-wb-motion="on"][data-dsh-wb-nav="on"] .wtg9ga_root:not([role="dialog"]) .wtg9ga_panelList,
 html[data-dsh-wb-motion="on"][data-dsh-wb-nav="on"] .wtg9ga_root:not([role="dialog"]) > .wtg9ga_footArea {
-  animation: dsh-wb-nav-lift 0.32s cubic-bezier(0.22, 0.9, 0.24, 1) both;
+  animation: dsh-wb-nav-lift 0.32s cubic-bezier(0.22, 0.9, 0.24, 1) backwards;
 }
 @keyframes dsh-wb-nav-lift {
   from { opacity: 0; transform: translateY(6px) scale(0.98); }
@@ -284,12 +285,14 @@ html[data-dsh-wb-motion="on"][data-dsh-wb-nav="on"] .wtg9ga_root:not([role="dial
 /* 关坞的退场：属性还没撤、宿主样式还没接管之前，卡片先沉下去消失。
    这条必须写在 dsh-wb-nav-lift 之后 —— 两条特异性相同，靠顺序覆盖入场动画。 */
 html[data-dsh-wb-motion="on"].dsh-wb-nav-leaving .wtg9ga_root:not([role="dialog"]) .wtg9ga_panelList,
-html[data-dsh-wb-motion="on"].dsh-wb-nav-leaving .wtg9ga_root:not([role="dialog"]) > .wtg9ga_footArea {
-  animation: dsh-wb-nav-sink 0.16s ease-in both;
+html[data-dsh-wb-motion="on"].dsh-wb-nav-leaving .wtg9ga_root:not([role="dialog"]) > .wtg9ga_footArea,
+html[data-dsh-wb-motion="on"].dsh-wb-nav-leaving .wtg9ga_root:not([role="dialog"]) > .dsh-wb-nav-join {
+  /* 入场动画的严格逆放：时长、位移、缩放一致，缓动曲线取 (1-x2,1-y2,1-x1,1-y1)。 */
+  animation: dsh-wb-nav-sink 0.32s cubic-bezier(0.76, 0, 0.78, 0.1) both;
 }
 @keyframes dsh-wb-nav-sink {
   from { opacity: 1; transform: none; }
-  to { opacity: 0; transform: translateY(4px) scale(0.98); }
+  to { opacity: 0; transform: translateY(6px) scale(0.98); }
 }
 @media (prefers-reduced-motion: reduce) {
   html[data-dsh-wb-motion="on"].dsh-wb-nav-anim .wtg9ga_root,
@@ -328,22 +331,19 @@ html[data-dsh-wb-nav="on"] .wtg9ga_root:not([role="dialog"]) > .wtg9ga_footArea 
 html[data-dsh-wb-nav="on"] .wtg9ga_root:not([role="dialog"]) > .wtg9ga_footArea > .wtg9ga_footerActions:empty {
   display: none;
 }
-html[data-dsh-wb-nav="on"]:not([data-dsh-wb-nav-mode="full"]) .wtg9ga_root:not([role="dialog"]) > .wtg9ga_footArea > .wtg9ga_footerActions {
+html[data-dsh-wb-nav="on"] .wtg9ga_root:not([role="dialog"]) > .wtg9ga_footArea > .wtg9ga_footerActions {
   flex-direction: column;
-}
-html[data-dsh-wb-nav="on"][data-dsh-wb-nav-mode="full"] .wtg9ga_root:not([role="dialog"]) > .wtg9ga_footArea > .wtg9ga_footerActions {
-  justify-content: flex-end;
 }
 /* 「新版本」按钮：宿主把它渲染在设置区那一行（紧挨头像），是「14px 图标 + 版本/进度文字」的胶囊。
    迷你轨里把这一行改成竖排倒序 —— 下载图标在上、头像在下，两个都收成 36px 图标位；
    文字仍在 DOM 里，用 aria-label 和 tooltip 承载，无障碍不降级。 */
-html[data-dsh-wb-nav="on"]:not([data-dsh-wb-nav-mode="full"]) .wtg9ga_root:not([role="dialog"]) .wtg9ga_settingsArea .AnXs9G_triggerRow {
+html[data-dsh-wb-nav="on"] .wtg9ga_root:not([role="dialog"]) .wtg9ga_settingsArea .AnXs9G_triggerRow {
   flex-direction: column-reverse;
   align-items: center;
   gap: 2px;
   height: auto;
 }
-html[data-dsh-wb-nav="on"]:not([data-dsh-wb-nav-mode="full"]) .wtg9ga_root:not([role="dialog"]) .wtg9ga_settingsArea .VUhOWa_indicator {
+html[data-dsh-wb-nav="on"] .wtg9ga_root:not([role="dialog"]) .wtg9ga_settingsArea .VUhOWa_indicator {
   display: inline-flex;
   justify-content: center;
   grid-template-columns: none;
@@ -356,32 +356,32 @@ html[data-dsh-wb-nav="on"]:not([data-dsh-wb-nav-mode="full"]) .wtg9ga_root:not([
   background: transparent;
   color: var(--dsw-alias-label-secondary);
 }
-html[data-dsh-wb-nav="on"]:not([data-dsh-wb-nav-mode="full"]) .wtg9ga_root:not([role="dialog"]) .wtg9ga_settingsArea .VUhOWa_indicator > span + span {
+html[data-dsh-wb-nav="on"] .wtg9ga_root:not([role="dialog"]) .wtg9ga_settingsArea .VUhOWa_indicator > span + span {
   display: none;
 }
-html[data-dsh-wb-nav="on"]:not([data-dsh-wb-nav-mode="full"]) .wtg9ga_root:not([role="dialog"]) .wtg9ga_settingsArea .VUhOWa_indicator .VUhOWa_icon {
+html[data-dsh-wb-nav="on"] .wtg9ga_root:not([role="dialog"]) .wtg9ga_settingsArea .VUhOWa_indicator .VUhOWa_icon {
   width: 18px;
   height: 18px;
 }
 @media (hover: hover) {
-  html[data-dsh-wb-nav="on"]:not([data-dsh-wb-nav-mode="full"]) .wtg9ga_root:not([role="dialog"]) .wtg9ga_settingsArea .VUhOWa_indicator:hover {
+  html[data-dsh-wb-nav="on"] .wtg9ga_root:not([role="dialog"]) .wtg9ga_settingsArea .VUhOWa_indicator:hover {
     background-color: var(--dsw-alias-interactive-bg-hover);
     color: var(--dsw-alias-label-primary);
   }
 }
-html[data-dsh-wb-nav="on"]:not([data-dsh-wb-nav-mode="full"]) .wtg9ga_root:not([role="dialog"]) .wtg9ga_settingsArea {
+html[data-dsh-wb-nav="on"] .wtg9ga_root:not([role="dialog"]) .wtg9ga_settingsArea {
   display: flex;
   justify-content: center;
 }
-html[data-dsh-wb-nav="on"]:not([data-dsh-wb-nav-mode="full"]) .wtg9ga_root:not([role="dialog"]) .wtg9ga_settingsArea ._5Qcc8a_root,
-html[data-dsh-wb-nav="on"]:not([data-dsh-wb-nav-mode="full"]) .wtg9ga_root:not([role="dialog"]) .wtg9ga_settingsArea ._5Qcc8a_anchor,
-html[data-dsh-wb-nav="on"]:not([data-dsh-wb-nav-mode="full"]) .wtg9ga_root:not([role="dialog"]) .wtg9ga_settingsArea .AnXs9G_triggerRow {
+html[data-dsh-wb-nav="on"] .wtg9ga_root:not([role="dialog"]) .wtg9ga_settingsArea ._5Qcc8a_root,
+html[data-dsh-wb-nav="on"] .wtg9ga_root:not([role="dialog"]) .wtg9ga_settingsArea ._5Qcc8a_anchor,
+html[data-dsh-wb-nav="on"] .wtg9ga_root:not([role="dialog"]) .wtg9ga_settingsArea .AnXs9G_triggerRow {
   flex: none;
   width: 36px;
   margin: 0;
 }
-html[data-dsh-wb-nav="on"]:not([data-dsh-wb-nav-mode="full"]) .wtg9ga_root:not([role="dialog"]) .wtg9ga_settingsArea ._5Qcc8a_trigger,
-html[data-dsh-wb-nav="on"]:not([data-dsh-wb-nav-mode="full"]) .wtg9ga_root:not([role="dialog"]) .wtg9ga_settingsArea .AnXs9G_trigger {
+html[data-dsh-wb-nav="on"] .wtg9ga_root:not([role="dialog"]) .wtg9ga_settingsArea ._5Qcc8a_trigger,
+html[data-dsh-wb-nav="on"] .wtg9ga_root:not([role="dialog"]) .wtg9ga_settingsArea .AnXs9G_trigger {
   flex: none;
   justify-content: center;
   gap: 0;
@@ -390,8 +390,8 @@ html[data-dsh-wb-nav="on"]:not([data-dsh-wb-nav-mode="full"]) .wtg9ga_root:not([
   padding: 0;
   border-inline: 0;
 }
-html[data-dsh-wb-nav="on"]:not([data-dsh-wb-nav-mode="full"]) .wtg9ga_root:not([role="dialog"]) .wtg9ga_settingsArea ._5Qcc8a_label,
-html[data-dsh-wb-nav="on"]:not([data-dsh-wb-nav-mode="full"]) .wtg9ga_root:not([role="dialog"]) .wtg9ga_settingsArea .AnXs9G_triggerLabel {
+html[data-dsh-wb-nav="on"] .wtg9ga_root:not([role="dialog"]) .wtg9ga_settingsArea ._5Qcc8a_label,
+html[data-dsh-wb-nav="on"] .wtg9ga_root:not([role="dialog"]) .wtg9ga_settingsArea .AnXs9G_triggerLabel {
   display: none;
 }
 html[data-dsh-wb-nav="on"][data-dsh-wb-nav-join="on"] .wtg9ga_root:not([role="dialog"]) > .wtg9ga_footArea {
@@ -426,18 +426,20 @@ html[data-dsh-wb-nav="on"] .wtg9ga_root:not([role="dialog"]) > .dsh-wb-nav-join:
   left: 50%;
   top: 0;
   bottom: 0;
-  border-left: 1.5px dashed color-mix(in srgb, #334155 28%, transparent);
+  width: 1.5px;
+  color: color-mix(in srgb, #334155 28%, transparent);
+  background: repeating-linear-gradient(to bottom, currentColor 0 4px, transparent 4px 12px);
   pointer-events: none;
-  transition: border-left-color 0.18s ease;
+  transition: color 0.18s ease;
 }
 html[data-dsh-wb-nav="on"]:has(body[data-ds-dark-theme]) .wtg9ga_root:not([role="dialog"]) > .dsh-wb-nav-join::before {
-  border-left-color: rgba(255, 255, 255, 0.26);
+  color: rgba(255, 255, 255, 0.26);
 }
 html[data-dsh-wb-nav="on"] .wtg9ga_root:not([role="dialog"]) > .dsh-wb-nav-join:hover::before {
-  border-left-color: color-mix(in srgb, var(--wb-control-on, #0e9b6e) 42%, transparent);
+  color: color-mix(in srgb, var(--wb-control-on, #0e9b6e) 42%, transparent);
 }
 html[data-dsh-wb-nav="on"] .wtg9ga_root:not([role="dialog"]) > .dsh-wb-nav-join.is-joined::before {
-  border-left: 0;
+  display: none;
 }
 html[data-dsh-wb-nav="on"] .wtg9ga_root:not([role="dialog"]) > .dsh-wb-nav-join.is-joined::after {
   content: "";
@@ -523,6 +525,14 @@ html[data-dsh-wb-nav="on"] .wtg9ga_root:not([role="dialog"]) > .dsh-wb-nav-join.
 html[data-windows-titlebar][data-dsh-wb-nav="on"] {
   --wb-nav-dock-top: 48px;
 }
+/* Windows 迷你坞与标题栏同一套对齐：图标中线对齐 12+28/2=26px 的收起按钮；
+   卡片顶边对齐标志中线（logoRow 40px 半高 20 + brandIdentity 下移 1）。
+   右侧区域再左移 4px，坞卡右缘到 logo/新会话/工作区统一留 6px。 */
+html[data-windows-titlebar][data-dsh-wb-nav="on"] {
+  --wb-nav-dock-top: 21px;
+  --wb-nav-card-shift: -4px;
+  --wb-nav-content-shift: -14px;
+}
 html[data-dsh-wb-nav="on"] .wtg9ga_root:not([role="dialog"]) .wtg9ga_panelEntry {
   flex: none;
   border-inline: 0;
@@ -533,8 +543,8 @@ html[data-dsh-wb-nav="on"] .wtg9ga_root:not([role="dialog"]) .wtg9ga_panelEntryW
 }
 /* 收起侧栏时宿主把 wide 置为 false，.wtg9ga_panelEntryWide 这个 class 随之消失，
    普通行会回落到宿主的 .wtg9ga_collapsed .wtg9ga_panelRow（36×36），而「更多」那一行
-   仍在下面这条 38px 规则里 —— 收起后行高不一致，图标看着忽大忽小。
-   把收起态的普通行也并进同一条规则，两种状态统一 38px。 */
+   仍在下面这条行高规则里 —— 收起后行高不一致，图标看着忽大忽小。
+   把收起态的普通行也并进同一条规则，两种状态统一走 --wb-nav-row-h。 */
 html[data-dsh-wb-nav="on"] .wtg9ga_root.wtg9ga_collapsed:not([role="dialog"]) .wtg9ga_panelRow,
 html[data-dsh-wb-nav="on"] .wtg9ga_root:not([role="dialog"]) .wtg9ga_panelEntryWide .wtg9ga_panelRow,
 html[data-dsh-wb-nav="on"] .wtg9ga_root:not([role="dialog"]) .wtg9ga_moreAnchor .wtg9ga_panelRow {
@@ -543,14 +553,14 @@ html[data-dsh-wb-nav="on"] .wtg9ga_root:not([role="dialog"]) .wtg9ga_moreAnchor 
   flex-direction: row;
   align-items: center;
   width: 100%;
-  height: 38px;
-  min-height: 38px;
+  height: var(--wb-nav-row-h);
+  min-height: var(--wb-nav-row-h);
   margin: 0;
   padding: 0;
   border-inline: 0;
-  /* 宿主给面板行留了 6px 的标签间距。迷你档把标题收成 0 宽后，这半格间距仍然生效，
-     图标被顶得左偏约 3px；而收起侧栏时宿主根本不渲染标题，所以那侧反而居中。
-     这里清掉间距，完整档改用标题自身的左外边距来拉开距离。 */
+  /* 宿主给面板行留了 6px 的标签间距。标题收成 0 宽后这半格间距仍然生效，
+     图标被顶得左偏约 3px；收起侧栏时宿主根本不渲染标题，所以那侧反而居中。
+     这里清掉间距，图标保持居中。 */
   gap: 0;
 }
 html[data-dsh-wb-nav="on"] .wtg9ga_root:not([role="dialog"]) .wtg9ga_panelTrailing,
@@ -565,8 +575,7 @@ html[data-dsh-wb-nav="on"] .wtg9ga_root:not([role="dialog"]) .wtg9ga_panelGlyph 
   height: 16px;
   flex: none;
 }
-/* 标题不再用 display:none 硬切 —— 迷你档收成 0 宽 + 透明，完整档再放开，
-   两档之间才是「收回去 / 展开来」的过程，而不是整块瞬间消失。 */
+/* 标题不再用 display:none 硬切 —— 收成 0 宽 + 透明，只留 DOM 供无障碍与提示使用。 */
 html[data-dsh-wb-nav="on"] .wtg9ga_root:not([role="dialog"]) .wtg9ga_panelTitle {
   display: block;
   max-width: 0;
@@ -578,16 +587,6 @@ html[data-dsh-wb-nav="on"] .wtg9ga_root:not([role="dialog"]) .wtg9ga_panelTitle 
     max-width 0.28s var(--ds-ease-in-out, ease),
     opacity 0.2s var(--ds-ease-in-out, ease),
     margin-left 0.28s var(--ds-ease-in-out, ease);
-}
-html[data-dsh-wb-nav="on"][data-dsh-wb-nav-mode="full"] .wtg9ga_root:not([role="dialog"]) .wtg9ga_panelEntryWide .wtg9ga_panelRow,
-html[data-dsh-wb-nav="on"][data-dsh-wb-nav-mode="full"] .wtg9ga_root:not([role="dialog"]) .wtg9ga_moreAnchor .wtg9ga_panelRow {
-  justify-content: flex-start;
-  padding: 0 10px;
-}
-html[data-dsh-wb-nav="on"][data-dsh-wb-nav-mode="full"] .wtg9ga_root:not([role="dialog"]) .wtg9ga_panelTitle {
-  max-width: 200px;
-  opacity: 1;
-  margin-left: 10px;
 }
 /* 悬停：整行抬起 1px + 图标弹性放大，像从托盘上被捏起来。 */
 html[data-dsh-wb-nav="on"] .wtg9ga_root:not([role="dialog"]) .wtg9ga_panelRow {
@@ -658,6 +657,93 @@ html[data-dsh-wb-nav-light="on"] .wtg9ga_root:not([role="dialog"]) > .wtg9ga_foo
 }
 html[data-dsh-wb-nav-light="on"] .wtg9ga_root:not([role="dialog"]) > .wtg9ga_footArea svg {
   filter: drop-shadow(0 0 4px rgba(202, 216, 244, var(--wb-nav-icon-light, 0)));
+}
+/* ============ 4c. 工作区图标与颜色 ============ */
+html[data-dsh-wb-ws-appearance="on"] [data-dsh-wb-ws-native-icon] {
+  display: none;
+}
+html[data-dsh-wb-ws-appearance="on"] .dsh-wb-ws-row-icon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+html[data-dsh-wb-ws-appearance="on"] .dsh-wb-ws-row-icon > svg {
+  width: 16px;
+  height: 16px;
+}
+html[data-dsh-wb-ws-appearance="on"] .dsh-wb-ws-editor-label {
+  margin: 16px 0 6px;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  line-height: 18px;
+}
+html[data-dsh-wb-ws-appearance="on"] .dsh-wb-ws-icon-grid,
+html[data-dsh-wb-ws-appearance="on"] .dsh-wb-ws-color-grid {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+html[data-dsh-wb-ws-appearance="on"] .dsh-wb-ws-icon-choice {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  background: var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-label-secondary);
+  cursor: pointer;
+}
+html[data-dsh-wb-ws-appearance="on"] .dsh-wb-ws-icon-choice:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-primary);
+}
+html[data-dsh-wb-ws-appearance="on"] .dsh-wb-ws-icon-choice.is-on {
+  border-color: var(--dsw-alias-state-business-primary);
+  background: var(--dsw-alias-bg-layer-1);
+}
+html[data-dsh-wb-ws-appearance="on"] .dsh-wb-ws-icon-choice > svg {
+  width: 16px;
+  height: 16px;
+}
+html[data-dsh-wb-ws-appearance="on"] .dsh-wb-ws-color-choice {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  background: var(--dsw-alias-bg-layer-2);
+  cursor: pointer;
+}
+html[data-dsh-wb-ws-appearance="on"] .dsh-wb-ws-color-choice::before {
+  content: "";
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--dsh-wb-ws-color);
+}
+html[data-dsh-wb-ws-appearance="on"] .dsh-wb-ws-color-choice:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+html[data-dsh-wb-ws-appearance="on"] .dsh-wb-ws-color-choice.is-on {
+  border-color: var(--dsw-alias-state-business-primary);
+  background: var(--dsw-alias-bg-layer-1);
+}
+html[data-dsh-wb-ws-appearance="on"] .dsh-wb-ws-icon-choice:focus-visible,
+html[data-dsh-wb-ws-appearance="on"] .dsh-wb-ws-color-choice:focus-visible {
+  outline: 2px solid var(--dsw-alias-state-business-primary);
+  outline-offset: 2px;
 }
 /* ============ 5. 代码块 ============ */
 html[data-dsh-wb-codehl="on"][data-dsh-wb] [class*="_markdown"] pre {

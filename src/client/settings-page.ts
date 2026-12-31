@@ -6,7 +6,8 @@ import { ACCENT_KEY, DENSITY_KEY, SESSION_DENSITY_KEY, SKIN_KEY, accentChoice, a
 import { applyAutomationCardsGate, applyCodehlGate, applyHistoryNavGate, applyIconsGate, applyKunGifGate, applyMotionGate, applyNoWorkspaceGate, applySurfaceGate, automationCardsEnabled, codehlEnabled, contextCardEnabled, historyNavEnabled, iconsEnabled, kunGifEnabled, modelSwitchEnabled, motionEnabled, noWorkspaceEnabled, placeholderEnabled, surfaceEnabled, writeAutomationCards, writeCodehl, writeContextCard, writeHistoryNav, writeIcons, writeKunGif, writeModelSwitch, writeMotion, writeNoWorkspace, writePlaceholder, writeSurface } from './gates.js'
 import { BOOT_SPLASH_KEY, BOOT_SVG_KEY, BOOT_SVG_LIMIT, bootSplashEnabled, customBootSvg, pickBootText, validateBootSvg, writeBootSplash, writeCustomBootSvg } from './boot.js'
 import { menuEntryEnabled, writeMenuEntryEnabled } from './menu-entry.js'
-import { NAV_DOCK_KEY, NAV_DOCK_LIGHT_KEY, NAV_DOCK_MODE_KEY, NAV_DOCK_ORDER_KEY, applyNavDockGate, applyNavDockLightGate, navDockEnabled, navDockLightEnabled, navDockMode, writeNavDock, writeNavDockLight, writeNavDockMode } from './nav-dock.js'
+import { NAV_DOCK_KEY, NAV_DOCK_LIGHT_KEY, NAV_DOCK_ORDER_KEY, applyNavDockGate, applyNavDockLightGate, navDockDensity, navDockEnabled, navDockLightEnabled, writeNavDock, writeNavDockDensity, writeNavDockLight } from './nav-dock.js'
+import { applyWorkspaceAppearanceGate, workspaceAppearanceEnabled, writeWorkspaceAppearance } from './workspace-appearance.js'
 import { REPO_URL, pluginInfo } from './meta.js'
 import type { PluginMeta } from './meta.js'
 import type { ReactNS } from './host.js'
@@ -118,8 +119,9 @@ export function makeSection(React: ReactNS) {
         const [modelSwitch, setModelSwitch] = React.useState(modelSwitchEnabled)
         const [automationCards, setAutomationCards] = React.useState(automationCardsEnabled)
         const [navDock, setNavDock] = React.useState(navDockEnabled)
-        const [navMode, setNavMode] = React.useState(navDockMode)
+        const [navDensity, setNavDensity] = React.useState(navDockDensity)
         const [navLight, setNavLight] = React.useState(navDockLightEnabled)
+        const [workspaceAppearance, setWorkspaceAppearance] = React.useState(workspaceAppearanceEnabled)
         const [placeholder, setPlaceholderState] = React.useState(placeholderEnabled)
         const [menuEntry, setMenuEntry] = React.useState(menuEntryEnabled)
         const [settingsTab, setSettingsTab] = React.useState('appearance')
@@ -552,17 +554,14 @@ export function makeSection(React: ReactNS) {
             }),
           }),
           on && navDock && h(Row, {
-            label: '导航轨模式',
-            desc: navDock && on ? 'Mini 只显示图标；完整模式同时显示入口名称。收起整个侧栏时使用宿主原生收起态。' : '需先启用主题和应用导航坞。',
+            label: '导航坞图标密度',
+            desc: navDock && on ? '只调整坞内图标行的行高和行距：紧凑 28px、标准 32px、宽松 40px，不影响侧栏会话列表。' : '需先启用主题和应用导航坞。',
             control: h(Segmented, {
-              value: navMode,
-              options: [
-                { id: 'mini', label: 'Mini', disabled: !on || !navDock },
-                { id: 'full', label: '完整', disabled: !on || !navDock },
-              ],
+              value: navDensity,
+              options: [{ id: 'compact', label: '紧凑' }, { id: 'standard', label: '标准' }, { id: 'roomy', label: '宽松' }],
               onChange: (id: any) => {
-                writeNavDockMode(id)
-                setNavMode(id)
+                writeNavDockDensity(id)
+                setNavDensity(id)
               },
             }),
           }),
@@ -576,6 +575,19 @@ export function makeSection(React: ReactNS) {
                 const next = id === 'on'
                 writeNavDockLight(next)
                 setNavLight(next)
+              },
+            }),
+          }),
+          h(Row, {
+            label: '工作区图标与颜色',
+            desc: '在工作区的编辑配置里选择项目图标和颜色，保存后同步到左侧列表；关闭后恢复宿主默认文件夹图标。',
+            control: h(Segmented, {
+              value: workspaceAppearance ? 'on' : 'off',
+              options: [{ id: 'on', label: '开', disabled: !on }, { id: 'off', label: '关' }],
+              onChange: (id: any) => {
+                const next = id === 'on'
+                writeWorkspaceAppearance(next)
+                setWorkspaceAppearance(next)
               },
             }),
           }),
@@ -904,8 +916,9 @@ export function makeSection(React: ReactNS) {
                   setNoWorkspace(noWorkspaceEnabled())
                   setAutomationCards(automationCardsEnabled())
                   setNavDock(navDockEnabled())
-                  setNavMode(navDockMode())
-                   setNavLight(navDockLightEnabled())
+                  setNavDensity(navDockDensity())
+                  setNavLight(navDockLightEnabled())
+                  setWorkspaceAppearance(workspaceAppearanceEnabled())
                   setBootSplash(bootSplashEnabled())
                   setBootSvg(customBootSvg())
                   setBootSvgOpen(false)
@@ -946,14 +959,14 @@ export function makeSection(React: ReactNS) {
                   }
                   const IMPORT_KEYS = [
                     'enabled', 'bundled-font', 'accent', 'density', 'session-density', 'skin',
-                    'codehl', 'motion', 'icons', 'kun-gif', 'surface', 'history-nav', 'no-workspace', 'automation-cards', 'nav-dock', 'nav-dock-mode', 'nav-dock-order', 'nav-dock-light', 'nav-dock-join', 'boot-splash', 'boot-svg',
+                    'codehl', 'motion', 'icons', 'kun-gif', 'surface', 'history-nav', 'no-workspace', 'automation-cards', 'nav-dock', 'nav-dock-order', 'nav-dock-density', 'nav-dock-light', 'nav-dock-join', 'workspace-appearance', 'workspace-appearance-store', 'boot-splash', 'boot-svg',
                   ]
                   let applied = 0
                   try {
                     for (const key of IMPORT_KEYS) {
                       if (!Object.prototype.hasOwnProperty.call(parsed, key)) continue
                       const value = parsed[key]
-                      const limit = key === 'boot-svg' ? BOOT_SVG_LIMIT : key === 'nav-dock-order' ? 4000 : 200
+                      const limit = key === 'boot-svg' ? BOOT_SVG_LIMIT : key === 'workspace-appearance-store' ? 200000 : key === 'nav-dock-order' ? 4000 : 200
                       if (typeof value !== 'string' || value.length > limit) continue
                       if (key === 'boot-svg' && (value === '' || !validateBootSvg(value).ok)) continue
                       localStorage.setItem('dsh-workbuddy-theme:' + key, value)
@@ -976,6 +989,7 @@ export function makeSection(React: ReactNS) {
                     applyAutomationCardsGate()
                     applyNavDockGate()
                     applyNavDockLightGate()
+                    applyWorkspaceAppearanceGate()
                     notifyGate()
                   } catch { /* 单个 gate 失败不影响其余 */ }
                   try {
@@ -997,8 +1011,9 @@ export function makeSection(React: ReactNS) {
                   setHistoryNav(historyNavEnabled())
                   setNoWorkspace(noWorkspaceEnabled())
                   setNavDock(navDockEnabled())
-                  setNavMode(navDockMode())
+                  setNavDensity(navDockDensity())
                   setNavLight(navDockLightEnabled())
+                  setWorkspaceAppearance(workspaceAppearanceEnabled())
                   setBootSplash(bootSplashEnabled())
                   setBootSvg(customBootSvg())
                   setBootSvgOpen(false)

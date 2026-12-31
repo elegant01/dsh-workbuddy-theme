@@ -8,8 +8,6 @@ declare global {
   }
 }
 
-type NavDockMode = 'full' | 'mini'
-
 interface FrameLayout {
   source: string
   applied: string
@@ -50,31 +48,48 @@ interface TrailPoint {
  * 宿主已有全局面板、固定入口与页面切换；这里只把面板列重排成左轨，
  * 并补充入口排序。不要在导航项上另写页面或 fiber 操作回调。 */
 export const NAV_DOCK_KEY = 'dsh-workbuddy-theme:nav-dock'
-export const NAV_DOCK_MODE_KEY = 'dsh-workbuddy-theme:nav-dock-mode'
 export const NAV_DOCK_ORDER_KEY = 'dsh-workbuddy-theme:nav-dock-order'
 export const NAV_DOCK_LIGHT_KEY = 'dsh-workbuddy-theme:nav-dock-light'
 export const NAV_DOCK_JOIN_KEY = 'dsh-workbuddy-theme:nav-dock-join'
+export const NAV_DOCK_DENSITY_KEY = 'dsh-workbuddy-theme:nav-dock-density'
+
+export type NavDockDensity = 'compact' | 'standard' | 'roomy'
+
+export function navDockDensity(): NavDockDensity {
+  try {
+    const value = localStorage.getItem(NAV_DOCK_DENSITY_KEY)
+    return value === 'compact' || value === 'roomy' ? value : 'standard'
+  } catch { return 'standard' }
+}
+
+function syncNavDockDensity(): void {
+  const root = document.documentElement
+  const value = navDockDensity()
+  if (value === 'standard') root.removeAttribute('data-dsh-wb-nav-density')
+  else root.setAttribute('data-dsh-wb-nav-density', value)
+}
+
+export function applyNavDockDensityGate(): void {
+  syncNavDockDensity()
+  notifyGate()
+}
+
+export function writeNavDockDensity(id: string): void {
+  try {
+    if (id === 'compact' || id === 'roomy') localStorage.setItem(NAV_DOCK_DENSITY_KEY, id)
+    else localStorage.removeItem(NAV_DOCK_DENSITY_KEY)
+  } catch { /* 隐私模式写不了，忽略 */ }
+  applyNavDockDensityGate()
+}
 
 export function navDockEnabled(): boolean {
   try { return localStorage.getItem(NAV_DOCK_KEY) !== '0' } catch { return true }
-}
-
-export function navDockMode(): NavDockMode {
-  try { return localStorage.getItem(NAV_DOCK_MODE_KEY) === 'full' ? 'full' : 'mini' } catch { return 'mini' }
 }
 
 export function writeNavDock(on: boolean): void {
   try {
     if (on) localStorage.removeItem(NAV_DOCK_KEY)
     else localStorage.setItem(NAV_DOCK_KEY, '0')
-  } catch { /* 隐私模式写不了，忽略 */ }
-  applyNavDockGate()
-}
-
-export function writeNavDockMode(mode: string): void {
-  try {
-    if (mode === 'full') localStorage.setItem(NAV_DOCK_MODE_KEY, 'full')
-    else localStorage.removeItem(NAV_DOCK_MODE_KEY)
   } catch { /* 隐私模式写不了，忽略 */ }
   applyNavDockGate()
 }
@@ -112,7 +127,8 @@ function syncNavDockJoinGate(): void {
   const on = navDockJoinEligible() && navDockJoined()
   const root = document.documentElement
   const was = root.getAttribute('data-dsh-wb-nav-join')
-  if (was !== null && was !== (on ? 'on' : 'off')) pulseNavAnim()
+  // 关坞时坞已退场，这里再补几何过渡会把宿主原布局拉长着滑回来。
+  if (was !== null && was !== (on ? 'on' : 'off') && isEnabled() && navDockEnabled()) pulseNavAnim()
   root.setAttribute('data-dsh-wb-nav-join', on ? 'on' : 'off')
 }
 
@@ -130,7 +146,7 @@ function pulseNavAnim(): void {
   const root = document.documentElement
   root.classList.add('dsh-wb-nav-anim')
   // 强制刷一次样式：过渡规则和属性变更若落在同一个样式变更事件里，
-  // 浏览器取不到「变化前」的 transition，动画根本不会启动（完整→迷你尤其明显）。
+  // 浏览器取不到「变化前」的 transition，动画根本不会启动。
   void root.offsetWidth
 
   if (navAnimTimer !== null) clearTimeout(navAnimTimer)
@@ -140,25 +156,17 @@ function pulseNavAnim(): void {
   }, 340)
 }
 
-/* 侧栏收起时宿主把首列压成 0，坞只剩一条 60px 窄轨。此时无论设置里选的是哪一档，
-   一律按迷你档呈现 —— 136px 的完整档塞不进这条窄轨，卡片会溢出列外，
-   图标看着就像被放大了。 */
-function effectiveMode(): NavDockMode {
-  return document.querySelector('.wtg9ga_root.wtg9ga_collapsed:not([role="dialog"])') !== null ? 'mini' : navDockMode()
-}
-
 export function applyNavDockGate(): void {
   const on = isEnabled() && navDockEnabled()
   const root = document.documentElement
+  syncNavDockDensity()
   const was = root.getAttribute('data-dsh-wb-nav')
-  const wasMode = root.getAttribute('data-dsh-wb-nav-mode')
-  const mode = effectiveMode()
   if (navExitTimer !== null) {
     clearTimeout(navExitTimer)
     navExitTimer = null
     root.classList.remove('dsh-wb-nav-leaving')
   }
-  // 关坞时属性一撤，宿主样式立刻接管，卡片是硬切没的。所以先演 160ms 退场再撤。
+  // 关坞时属性一撤，宿主样式立刻接管，卡片是硬切没的。所以先演完 320ms 逆放入场动画再撤。
   if (was === 'on' && !on && motionEnabled() && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
     root.setAttribute('data-dsh-wb-nav-light', 'off')
     root.classList.add('dsh-wb-nav-leaving')
@@ -166,15 +174,13 @@ export function applyNavDockGate(): void {
       navExitTimer = null
       root.classList.remove('dsh-wb-nav-leaving')
       root.setAttribute('data-dsh-wb-nav', 'off')
-      root.setAttribute('data-dsh-wb-nav-mode', mode)
       root.setAttribute('data-dsh-wb-nav-light', 'off')
       notifyGate()
-    }, 160)
+    }, 320)
     return
   }
-  if (was !== null && (was !== (on ? 'on' : 'off') || wasMode !== mode)) pulseNavAnim()
+  if (was !== null && was !== (on ? 'on' : 'off')) pulseNavAnim()
   root.setAttribute('data-dsh-wb-nav', on ? 'on' : 'off')
-  root.setAttribute('data-dsh-wb-nav-mode', mode)
   root.setAttribute('data-dsh-wb-nav-light', on && navDockLightEnabled() ? 'on' : 'off')
   syncNavDockJoinGate()
   notifyGate()
@@ -248,7 +254,7 @@ export function installNavDock(): Dispose {
 
   function navDockTipLabel(row: Element): string {
     const root = row.closest('.wtg9ga_root')
-    if (!isEnabled() || !navDockEnabled() || navDockMode() !== 'mini' || root === null
+    if (!isEnabled() || !navDockEnabled() || root === null
       || root.classList.contains('wtg9ga_collapsed') || root.getAttribute('role') === 'dialog') return ''
     return row.getAttribute('aria-label') || ''
   }
@@ -322,7 +328,7 @@ export function installNavDock(): Dispose {
     // 收起态宿主把首列压成 0（Windows 标题栏模式下 collapsedWidth=0），
     // 这里直接把首列写成坞宽度，内容让位，坞本身仍然悬在侧栏那一列里。
     const collapsedRail = 60
-    const rail = collapsed ? collapsedRail : navDockMode() === 'full' ? 136 : 52
+    const rail = collapsed ? collapsedRail : 52
     const applied = (collapsed ? rail : Number(match[1]) + rail) + 'px ' + match[2]
     // 收起/展开切换会改轨宽，那一刻补一次过渡脉冲；拖侧栏时轨宽不变，不会触发。
     if (previous !== undefined && previous.rail !== rail) pulseNavAnim()
@@ -425,15 +431,7 @@ export function installNavDock(): Dispose {
   function sync(): void {
     const on = isEnabled() && navDockEnabled()
     const saved = readNavDockOrder()
-    // 收起态统一按迷你档呈现：完整档的 136px 轨宽塞不进宿主压成 0 的那一列，
-    // 卡片会溢出列外，看着就像图标被放大了。这里把「有效档位」写回属性。
-    const effective = effectiveMode()
-    if (document.documentElement.getAttribute('data-dsh-wb-nav-mode') !== effective) {
-      // 先挂过渡类并强制一次样式，再改档位属性，收起/展开时轨宽才是滑过去的。
-      pulseNavAnim()
-      document.documentElement.setAttribute('data-dsh-wb-nav-mode', effective)
-    }
-    if ((!on || navDockMode() !== 'mini') || (tipRow !== null && !tipRow.isConnected)) hideTip()
+    if (!on || (tipRow !== null && !tipRow.isConnected)) hideTip()
     for (const root of document.querySelectorAll<HTMLElement>('.wtg9ga_root')) {
       // 收起态也算命中：坞在收起时继续存在，只是宿主那侧的内容全隐藏。
       const eligible = on && root.getAttribute('role') !== 'dialog'
@@ -575,7 +573,6 @@ export function installNavDock(): Dispose {
     joinResizeObserver!.disconnect()
     hideTip()
     document.documentElement.removeAttribute('data-dsh-wb-nav')
-    document.documentElement.removeAttribute('data-dsh-wb-nav-mode')
     document.documentElement.removeAttribute('data-dsh-wb-nav-join')
     for (const { line } of joins.values()) {
       line.removeEventListener('click', onJoinClick)
@@ -601,6 +598,7 @@ export function installNavDock(): Dispose {
       frame.querySelector<HTMLElement>(':scope > .mP3x-q_handle[data-side="sidebar"]')?.style.removeProperty('transform')
     }
     frameLayouts.clear()
+    document.documentElement.removeAttribute('data-dsh-wb-nav-density')
     for (const root of document.querySelectorAll<HTMLElement>('.wtg9ga_root')) {
       root.style.removeProperty('--wb-nav-panel-w')
       root.style.removeProperty('--wb-nav-foot-top')

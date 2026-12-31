@@ -8,6 +8,7 @@ import { buildTokens, installSkinStyle } from './skin.js'
 import { densityChoice } from './appearance.js'
 import { applyAutomationCardsGate, applyCodehlGate, applyContextCardGate, applyDividerGate, applyHistoryNavGate, applyIconsGate, applyKunGifGate, applyModelSwitchGate, applyMotionGate, applyNoWorkspaceGate, applySurfaceGate } from './gates.js'
 import { applyNavDockGate, applyNavDockLightGate, installNavDock, installNavDockLight } from './nav-dock.js'
+import { applyWorkspaceAppearanceGate, installWorkspaceAppearance } from './workspace-appearance.js'
 import { bundledFontEnabled, ensureFont, fontFailureText, installFontFace, removeFontFace, verifyFontFace, writeBundledFont } from './font.js'
 import { installTerminalCopyHooks } from './terminal-copy.js'
 import { installThinkingHooks } from './thinking.js'
@@ -17,6 +18,7 @@ import { installScheduleSessionPins } from './schedule-pin.js'
 import { installMenuEntryHooks } from './menu-entry.js'
 import { installScrollShade } from './shade.js'
 import { installHistoryNav } from './history-nav.js'
+import { installRecentSessions } from './recent-sessions.js'
 import { installNoWorkspacePicker } from './no-workspace.js'
 import { LABEL, makeRow, ROW_ID } from './settings-entry.js'
 import { registerSurfaces } from './register-surfaces.js'
@@ -98,6 +100,7 @@ export function apply(ctx: HostCtx): Dispose {
           applyAutomationCardsGate()
           applyNavDockGate()
           applyNavDockLightGate()
+          applyWorkspaceAppearanceGate()
           notifyGate()
         })
       }
@@ -169,6 +172,7 @@ export function apply(ctx: HostCtx): Dispose {
       applyAutomationCardsGate()
       applyNavDockGate()
       applyNavDockLightGate()
+      applyWorkspaceAppearanceGate()
       applyTheme()
       track(installTerminalCopyHooks())
       track(installThinkingHooks())
@@ -176,6 +180,7 @@ export function apply(ctx: HostCtx): Dispose {
       track(installAutomationCards())
       track(installNavDock())
       track(installNavDockLight())
+      track(installWorkspaceAppearance())
       track(installScheduleSessionPins())
       track(installMenuEntryHooks())
       track(installScrollShade())
@@ -220,6 +225,9 @@ export function apply(ctx: HostCtx): Dispose {
 
       // 会话历史导航：右缘消息短横线 + 悬停展开的用户消息列表（WorkBuddy 同款）。
       track(installHistoryNav())
+
+      // 最近会话：Dock 开启时在工作区列表上方显示按更新时间排序的最新 10 条。
+      track(installRecentSessions(ctx, React))
 
       // 把本轮的全部清理登记交给宿主：插件被卸载 / 禁用 / 热重载时，
       // cordis 会调用 apply 的返回值。没有这一句，令牌层与结构 CSS 就会
