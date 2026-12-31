@@ -3582,6 +3582,37 @@ html[data-dsh-wb-model-switch="off"] .dsh-wb-model-switch {
   to { opacity: 1; transform: translateX(-50%) translateY(0); }
 }
 
+html[data-dsh-wb-live-reasoning="on"] [data-variant="think"][data-expanded] [data-open] > div[class*="_thinkBody"] {
+  max-height: 224px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  transform-origin: top;
+  animation: dsh-wb-live-reasoning-in 220ms cubic-bezier(.22,1,.36,1);
+}
+html[data-dsh-wb-live-reasoning="on"] [data-variant="think"][data-wb-reasoning-closing] {
+  overflow: hidden;
+  pointer-events: none;
+}
+html[data-dsh-wb-live-reasoning="on"] [data-variant="think"][data-wb-reasoning-closing] [data-open] > div[class*="_thinkBody"] {
+  opacity: 0;
+  transform: translateY(-4px);
+  transition: opacity 240ms ease, transform 280ms cubic-bezier(.4,0,.2,1);
+}
+@keyframes dsh-wb-live-reasoning-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-dsh-wb-live-reasoning="on"] [data-variant="think"][data-expanded] [data-open] > div[class*="_thinkBody"] {
+    animation: none;
+    scroll-behavior: auto;
+  }
+  html[data-dsh-wb-live-reasoning="on"] [data-variant="think"][data-wb-reasoning-closing] [data-open] > div[class*="_thinkBody"] {
+    transition: none;
+  }
+}
+
 `
 
     export function installWidgetStyle() {

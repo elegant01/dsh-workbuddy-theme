@@ -77,6 +77,19 @@ import { KUN_GIF_SRC } from './kun-gif.js'
       notifyGate()
     }
 
+    export const LIVE_REASONING_KEY = 'dsh-workbuddy-theme:live-reasoning'
+    export function liveReasoningEnabled() {
+      try { return localStorage.getItem(LIVE_REASONING_KEY) === '1' } catch { return false }
+    }
+    export function writeLiveReasoning(on: boolean) {
+      try { localStorage.setItem(LIVE_REASONING_KEY, on ? '1' : '0') } catch { /* 隐私模式写不了，忽略 */ }
+      applyLiveReasoningGate()
+    }
+    export function applyLiveReasoningGate() {
+      document.documentElement.setAttribute('data-dsh-wb-live-reasoning', isEnabled() && liveReasoningEnabled() ? 'on' : 'off')
+      notifyGate()
+    }
+
     /** 新建会话时允许选择无工作区；会话由宿主归入未分组。 */
     export const NO_WORKSPACE_KEY = 'dsh-workbuddy-theme:no-workspace'
     export function noWorkspaceEnabled() {

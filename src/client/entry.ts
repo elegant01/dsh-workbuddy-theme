@@ -6,7 +6,8 @@ import { installWidgetStyle } from './styles.js'
 import { installStructure } from './structure.js'
 import { buildTokens, installSkinStyle } from './skin.js'
 import { densityChoice } from './appearance.js'
-import { applyAutomationCardsGate, applyCodehlGate, applyContextCardGate, applyDividerGate, applyHistoryNavGate, applyIconsGate, applyKunGifGate, applyModelSwitchGate, applyMotionGate, applyNoWorkspaceGate, applySurfaceGate } from './gates.js'
+import { applyAutomationCardsGate, applyCodehlGate, applyContextCardGate, applyDividerGate, applyHistoryNavGate, applyIconsGate, applyKunGifGate, applyLiveReasoningGate, applyModelSwitchGate, applyMotionGate, applyNoWorkspaceGate, applySurfaceGate } from './gates.js'
+import { installLiveReasoning } from './live-reasoning.js'
 import { applyNavDockGate, applyNavDockLightGate, installNavDock, installNavDockLight } from './nav-dock.js'
 import { applyWorkspaceAppearanceGate, installWorkspaceAppearance } from './workspace-appearance.js'
 import { bundledFontEnabled, ensureFont, fontFailureText, installFontFace, removeFontFace, verifyFontFace, writeBundledFont } from './font.js'
@@ -94,6 +95,7 @@ export function apply(ctx: HostCtx): Dispose {
           applyKunGifGate()
           applyDividerGate()
           applyHistoryNavGate()
+          applyLiveReasoningGate()
           applyNoWorkspaceGate()
           applyContextCardGate()
           applyModelSwitchGate()
@@ -166,6 +168,7 @@ export function apply(ctx: HostCtx): Dispose {
       applyKunGifGate()
       applyDividerGate()
       applyHistoryNavGate()
+      applyLiveReasoningGate()
       applyNoWorkspaceGate()
       applyContextCardGate()
       applyModelSwitchGate()
@@ -221,6 +224,7 @@ export function apply(ctx: HostCtx): Dispose {
 
       // P2：会话行徽标 / 会话头统计 / 输入卡上方快捷条 / 独立设置页
       track(registerSurfaces(slots, React, note))
+      track(installLiveReasoning(slots, React))
       track(installNoWorkspacePicker(ctx, React))
 
       // 会话历史导航：右缘消息短横线 + 悬停展开的用户消息列表（WorkBuddy 同款）。

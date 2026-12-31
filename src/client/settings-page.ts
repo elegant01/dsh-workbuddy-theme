@@ -3,7 +3,7 @@ import { DRIFT } from './styles.js'
 import { ACCENTS, SKIN_PRESETS } from './tokens.js'
 import { FONT, FONT_DESC, FONT_OFF_DESC, bundledFontEnabled, ensureFont, fontFailureText, installFontFace, removeFontFace, verifyFontFace, writeBundledFont } from './font.js'
 import { ACCENT_KEY, DENSITY_KEY, SESSION_DENSITY_KEY, SKIN_KEY, accentChoice, applySessionListDensity, clearSkinPreview, densityChoice, endSkinPreview, previewSkin, sessionListDensityChoice, skinChoice, skinPreviewVars, writeAccent, writeDensity, writeSessionListDensity, writeSkin } from './appearance.js'
-import { applyAutomationCardsGate, applyCodehlGate, applyHistoryNavGate, applyIconsGate, applyKunGifGate, applyMotionGate, applyNoWorkspaceGate, applySurfaceGate, automationCardsEnabled, codehlEnabled, contextCardEnabled, historyNavEnabled, iconsEnabled, kunGifEnabled, modelSwitchEnabled, motionEnabled, noWorkspaceEnabled, placeholderEnabled, surfaceEnabled, writeAutomationCards, writeCodehl, writeContextCard, writeHistoryNav, writeIcons, writeKunGif, writeModelSwitch, writeMotion, writeNoWorkspace, writePlaceholder, writeSurface } from './gates.js'
+import { applyAutomationCardsGate, applyCodehlGate, applyHistoryNavGate, applyIconsGate, applyKunGifGate, applyLiveReasoningGate, applyMotionGate, applyNoWorkspaceGate, applySurfaceGate, automationCardsEnabled, codehlEnabled, contextCardEnabled, historyNavEnabled, iconsEnabled, kunGifEnabled, liveReasoningEnabled, modelSwitchEnabled, motionEnabled, noWorkspaceEnabled, placeholderEnabled, surfaceEnabled, writeAutomationCards, writeCodehl, writeContextCard, writeHistoryNav, writeIcons, writeKunGif, writeLiveReasoning, writeModelSwitch, writeMotion, writeNoWorkspace, writePlaceholder, writeSurface } from './gates.js'
 import { BOOT_SPLASH_KEY, BOOT_SVG_KEY, BOOT_SVG_LIMIT, bootSplashEnabled, customBootSvg, pickBootText, validateBootSvg, writeBootSplash, writeCustomBootSvg } from './boot.js'
 import { menuEntryEnabled, writeMenuEntryEnabled } from './menu-entry.js'
 import { NAV_DOCK_KEY, NAV_DOCK_LIGHT_KEY, NAV_DOCK_ORDER_KEY, applyNavDockGate, applyNavDockLightGate, navDockDensity, navDockEnabled, navDockLightEnabled, writeNavDock, writeNavDockDensity, writeNavDockLight } from './nav-dock.js'
@@ -114,6 +114,7 @@ export function makeSection(React: ReactNS) {
         const [codehl, setCodehl] = React.useState(codehlEnabled)
         const [surface, setSurface] = React.useState(surfaceEnabled)
         const [historyNav, setHistoryNav] = React.useState(historyNavEnabled)
+        const [liveReasoning, setLiveReasoning] = React.useState(liveReasoningEnabled)
         const [noWorkspace, setNoWorkspace] = React.useState(noWorkspaceEnabled)
         const [contextCard, setContextCard] = React.useState(contextCardEnabled)
         const [modelSwitch, setModelSwitch] = React.useState(modelSwitchEnabled)
@@ -633,6 +634,19 @@ export function makeSection(React: ReactNS) {
             }),
           }),
           h(Row, {
+            label: '思考过程',
+            desc: '模型返回思考内容时自动展开并平滑跟随最新文字，本轮结束后收起；手动展开和收起仍可使用。模型不提供思考内容时不显示。',
+            control: h(Segmented, {
+              value: liveReasoning ? 'on' : 'off',
+              options: [{ id: 'on', label: '开' }, { id: 'off', label: '关' }],
+              onChange: (id: any) => {
+                const next = id === 'on'
+                writeLiveReasoning(next)
+                setLiveReasoning(next)
+              },
+            }),
+          }),
+          h(Row, {
             label: '会话历史导航',
             desc: '增强宿主左侧自带的轮次导航：那列横线在悬停时向右展开玻璃列表，列出全部用户消息（可滚动），点击平滑跳到该条；原生单轮预览被替换，关掉恢复宿主原样。',
             control: h(Segmented, {
@@ -912,6 +926,7 @@ export function makeSection(React: ReactNS) {
                   setMotion(motionEnabled())
                   setIcons(iconsEnabled())
                   setKunGif(kunGifEnabled())
+                  setLiveReasoning(liveReasoningEnabled())
                   setSurface(true)
                   setNoWorkspace(noWorkspaceEnabled())
                   setAutomationCards(automationCardsEnabled())
@@ -959,7 +974,7 @@ export function makeSection(React: ReactNS) {
                   }
                   const IMPORT_KEYS = [
                     'enabled', 'bundled-font', 'accent', 'density', 'session-density', 'skin',
-                    'codehl', 'motion', 'icons', 'kun-gif', 'surface', 'history-nav', 'no-workspace', 'automation-cards', 'nav-dock', 'nav-dock-order', 'nav-dock-density', 'nav-dock-light', 'nav-dock-join', 'workspace-appearance', 'workspace-appearance-store', 'boot-splash', 'boot-svg',
+                    'codehl', 'motion', 'icons', 'kun-gif', 'surface', 'history-nav', 'live-reasoning', 'no-workspace', 'automation-cards', 'nav-dock', 'nav-dock-order', 'nav-dock-density', 'nav-dock-light', 'nav-dock-join', 'workspace-appearance', 'workspace-appearance-store', 'boot-splash', 'boot-svg',
                   ]
                   let applied = 0
                   try {
@@ -985,6 +1000,7 @@ export function makeSection(React: ReactNS) {
                     applyIconsGate()
                     applyKunGifGate()
                     applyHistoryNavGate()
+                    applyLiveReasoningGate()
                     applyNoWorkspaceGate()
                     applyAutomationCardsGate()
                     applyNavDockGate()
@@ -1009,6 +1025,7 @@ export function makeSection(React: ReactNS) {
                   setKunGif(kunGifEnabled())
                   setSurface(surfaceEnabled())
                   setHistoryNav(historyNavEnabled())
+                  setLiveReasoning(liveReasoningEnabled())
                   setNoWorkspace(noWorkspaceEnabled())
                   setNavDock(navDockEnabled())
                   setNavDensity(navDockDensity())

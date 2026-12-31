@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>思考过程可视化对照</title>
+<style>
+:root { color-scheme: light; --bg:#f6f7f8; --panel:#fff; --line:#e6e8eb; --text:#24272b; --secondary:#6b7078; --caption:#969ca5; --accent:#00a982; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--text); font:14px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif; }
+button { font:inherit; }
+main { width:min(1120px,calc(100% - 40px)); margin:36px auto; }
+.head { display:flex; align-items:flex-end; justify-content:space-between; gap:20px; margin-bottom:20px; }
+h1 { margin:0; font-size:22px; line-height:32px; font-weight:600; letter-spacing:0; }
+.desc { margin:4px 0 0; color:var(--secondary); font-size:13px; }
+.replay { border:1px solid #d9dde1; border-radius:6px; background:#fff; color:#34383d; padding:6px 14px; cursor:pointer; transition:background .15s,border-color .15s; }
+.header-actions { display:flex; gap:8px; flex:none; }
+.replay:hover { background:#f2f4f5; border-color:#c7cdd2; }
+.replay:active { transform:translateY(1px); }
+.replay:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.compare { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+.panel { min-width:0; overflow:hidden; background:var(--panel); border:1px solid var(--line); border-radius:8px; }
+.panel-head { display:flex; align-items:center; justify-content:space-between; height:46px; padding:0 18px; border-bottom:1px solid #eef0f2; }
+.panel-title { font-weight:600; }
+.badge { font-size:12px; color:var(--secondary); }
+.panel.enhanced .badge { color:var(--accent); }
+.conversation { min-height:496px; padding:24px 26px 30px; }
+.user { display:flex; justify-content:flex-end; margin-bottom:30px; }
+.user span { max-width:85%; padding:8px 12px; border-radius:8px; background:#f0f1f2; }
+.status-row { display:flex; align-items:center; min-height:26px; gap:7px; color:var(--secondary); font-size:13px; }
+.think-icon { display:inline-flex; width:16px; height:16px; flex:none; }
+.think-icon svg { width:14px; height:14px; }
+.chevron { margin-left:auto; color:var(--caption); transition:transform .22s ease; }
+.open .chevron { transform:rotate(180deg); }
+.running-text { color:var(--accent); }
+.running-dot { width:5px; height:5px; border-radius:50%; background:var(--accent); animation:pulse 1.4s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity:.3; } }
+.reasoning-shell { height:0; opacity:0; overflow:hidden; display:none; }
+.reasoning-viewport { max-height:224px; overflow-y:auto; padding:6px 0 4px 23px; color:#717780; font-size:13px; line-height:22px; scrollbar-width:thin; scrollbar-color:#cdd2d7 transparent; }
+.reasoning-viewport p { margin:0 0 10px; }
+.reasoning-viewport p:last-child { margin-bottom:0; }
+.cursor { display:inline-block; width:1px; height:14px; margin-left:2px; vertical-align:-2px; background:#8b929a; animation:blink .8s steps(1) infinite; }
+@keyframes blink { 50% { opacity:0; } }
+.answer { margin-top:16px; line-height:24px; opacity:0; transform:translateY(5px); transition:opacity .24s ease,transform .24s ease; }
+.answer.visible { opacity:1; transform:none; }
+.answer p { margin:0 0 10px; }
+.answer ul { margin:6px 0 0; padding-left:20px; }
+.footnote { margin:16px 2px 0; color:var(--secondary); font-size:12px; }
+@media (max-width:680px) {
+  main { width:calc(100% - 24px); margin:20px auto; }
+  .head { align-items:flex-start; }
+  h1 { font-size:19px; }
+  .desc { max-width:240px; }
+  .compare { grid-template-columns:1fr; }
+  .conversation { min-height:440px; padding:20px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  *,*::before,*::after { animation:none!important; transition:none!important; scroll-behavior:auto!important; }
+}
+</style>
+</head>
+<body>
+<main>
+  <div class="head">
+    <div>
+      <h1>思考过程可视化</h1>
+      <p class="desc">默认停在展开对照；点击“播放动画”查看实时生成，点击“收起思考”查看收尾。</p>
+    </div>
+    <div class="header-actions">
+      <button class="replay" id="toggle" type="button">收起思考</button>
+      <button class="replay" id="replay" type="button">播放动画</button>
+    </div>
+  </div>
+  <div class="compare">
+    <section class="panel">
+      <div class="panel-head"><span class="panel-title">原版</span><span class="badge">只有状态与摘要</span></div>
+      <div class="conversation">
+        <div class="user"><span>分析一下 PHP 8.3 的主要变化</span></div>
+        <div class="status-row">
+          <span class="think-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M9.5 4.5a3 3 0 0 0-5 2.2A3.5 3.5 0 0 0 3 13.4 3.5 3.5 0 0 0 6.5 18H9V5.5"/><path d="M14.5 4.5a3 3 0 0 1 5 2.2 3.5 3.5 0 0 1 1.5 6.7 3.5 3.5 0 0 1-3.5 4.6H15V5.5M9 9h6M9 14h6"/></svg></span>
+          <span id="original-status" class="running-text">深度求索中 · 1s</span>
+          <span class="running-dot" id="original-dot"></span>
+        </div>
+        <div class="answer" id="original-answer"></div>
+      </div>
+    </section>
+    <section class="panel enhanced">
+      <div class="panel-head"><span class="panel-title">开启「思考过程」</span><span class="badge">自动展开并跟随</span></div>
+      <div class="conversation">
+        <div class="user"><span>分析一下 PHP 8.3 的主要变化</span></div>
+        <div class="status-row open" id="enhanced-row">
+          <span class="think-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M9.5 4.5a3 3 0 0 0-5 2.2A3.5 3.5 0 0 0 3 13.4 3.5 3.5 0 0 0 6.5 18H9V5.5"/><path d="M14.5 4.5a3 3 0 0 1 5 2.2 3.5 3.5 0 0 1 1.5 6.7 3.5 3.5 0 0 1-3.5 4.6H15V5.5M9 9h6M9 14h6"/></svg></span>
+          <span id="enhanced-status">思考中 · 1s</span>
+          <span class="chevron" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor"><path d="m3 4.5 3 3 3-3"/></svg></span>
+        </div>
+        <div class="reasoning-shell" id="reasoning-shell">
+          <div class="reasoning-viewport" id="reasoning-viewport" aria-label="模型实时思考内容"></div>
+        </div>
+        <div class="answer" id="enhanced-answer"></div>
+      </div>
+    </section>
+  </div>
+  <p class="footnote">原版只显示状态；增强版直接显示同一段思考全文。右侧思考始终保留，点击“收起思考”可查看 280ms 收尾动画。</p>
+</main>
+<script>
+const reasoning = [
+  '先确认用户问的是 PHP 8.3 本身，而不是某个项目里名为 php83 的目录或脚本。问题目标比较明确，应该直接整理版本特性。',
+  '接下来按开发者日常最能感知的部分组织：类型系统、只读与不可变约束、匿名类、错误处理，以及升级时需要注意的兼容性。',
+  'PHP 8.3 的重点包括只读属性的进一步修改能力、类常量类型声明、动态获取类常量的新语法，以及匿名类只读化支持。',
+  '还可以补充 json_validate 这类实用函数。它只验证 JSON 是否合法，不需要先完整解码，适合在接口输入边界使用。',
+  '最后需要把“新特性列表”和“是否建议升级”分开。升级建议不能只看特性，还要检查框架版本、扩展兼容和现有弃用警告。'
+]
+const shell = document.getElementById('reasoning-shell')
+const viewport = document.getElementById('reasoning-viewport')
+const enhancedStatus = document.getElementById('enhanced-status')
+const enhancedRow = document.getElementById('enhanced-row')
+const originalStatus = document.getElementById('original-status')
+const originalDot = document.getElementById('original-dot')
+const answers = [document.getElementById('original-answer'), document.getElementById('enhanced-answer')]
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+let generation = 0
+let timers = []
+let activeAnimation = null
+let follow = true
+viewport.addEventListener('wheel', () => { follow = false }, { passive:true })
+viewport.addEventListener('pointerdown', () => { follow = false }, { passive:true })
+viewport.addEventListener('scroll', () => {
+  if (viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight < 5) follow = true
+}, { passive:true })
+function later(fn, ms) {
+  const id = generation
+  const timer = setTimeout(() => { if (id === generation) fn() }, ms)
+  timers.push(timer)
+}
+function answerHtml() {
+  return '<p>PHP 8.3 的主要变化可以归纳为：</p><ul><li>类常量支持类型声明</li><li>只读属性可在克隆时重新初始化</li><li>新增 json_validate，输入校验更直接</li><li>动态类常量获取语法更简洁</li></ul>'
+}
+function openReasoning() {
+  shell.style.display = 'block'
+  const target = Math.max(44,Math.min(224,viewport.scrollHeight))
+  if (reduced) { shell.style.height = 'auto'; shell.style.opacity = '1'; return }
+  activeAnimation?.cancel()
+  activeAnimation = shell.animate([{ height:'0px',opacity:0 },{ height:target + 'px',opacity:1 }], { duration:220,easing:'cubic-bezier(.22,1,.36,1)' })
+  activeAnimation.onfinish = () => { shell.style.height = 'auto'; shell.style.opacity = '1'; activeAnimation = null }
+}
+function closeReasoning() {
+  enhancedRow.classList.remove('open')
+  const from = shell.getBoundingClientRect().height
+  if (reduced || from < 1) { shell.style.display = 'none'; shell.style.height = '0px'; shell.style.opacity = '0'; return }
+  activeAnimation?.cancel()
+  const animation = shell.animate([{ height:from + 'px',opacity:1 },{ height:'0px',opacity:0 }], { duration:280,easing:'cubic-bezier(.4,0,.2,1)',fill:'both' })
+  activeAnimation = animation
+  let closed = false
+  const finish = () => {
+    if (closed) return
+    closed = true
+    animation.cancel()
+    shell.style.display = 'none'
+    shell.style.height = '0px'
+    shell.style.opacity = '0'
+    if (activeAnimation === animation) activeAnimation = null
+  }
+  animation.onfinish = finish
+  later(finish,340)
+}
+function replay() {
+  generation += 1
+  document.getElementById('toggle').textContent = '收起思考'
+  timers.forEach(clearTimeout)
+  timers = []
+  activeAnimation?.cancel()
+  activeAnimation = null
+  viewport.textContent = ''
+  follow = true
+  shell.style.display = 'none'
+  shell.style.height = '0px'
+  shell.style.opacity = '0'
+  enhancedRow.classList.add('open')
+  answers.forEach((answer) => { answer.classList.remove('visible'); answer.innerHTML = '' })
+  originalDot.style.display = ''
+  const started = performance.now()
+  const tick = () => {
+    const seconds = Math.max(1,Math.floor((performance.now() - started) / 1000))
+    originalStatus.textContent = '深度求索中 · ' + seconds + 's'
+    enhancedStatus.textContent = '思考中 · ' + seconds + 's'
+  }
+  tick()
+  const clock = setInterval(() => { if (generation > 0) tick() }, 500)
+  timers.push(clock)
+  later(() => {
+    openReasoning()
+    let index = 0
+    const write = () => {
+      if (index >= reasoning.length) {
+        viewport.querySelector('.cursor')?.remove()
+        enhancedStatus.textContent = '已完成分析 · 思考仍展开'
+        originalStatus.textContent = '已完成分析'
+        originalDot.style.display = 'none'
+        clearInterval(clock)
+        later(() => answers.forEach((answer) => { answer.innerHTML = answerHtml(); answer.classList.add('visible') }),250)
+        return
+      }
+      const p = document.createElement('p')
+      viewport.appendChild(p)
+      const text = reasoning[index]
+      let offset = 0
+      const append = () => {
+        offset = Math.min(text.length,offset + 3)
+        p.textContent = text.slice(0,offset)
+        if (follow) viewport.scrollTo({ top:viewport.scrollHeight,behavior:reduced ? 'auto' : 'smooth' })
+        if (offset < text.length) later(append,34)
+        else { index += 1; later(write,120) }
+      }
+      append()
+    }
+    write()
+  },250)
+}
+function showComparison() {
+  generation += 1
+  timers.forEach(clearTimeout)
+  timers = []
+  activeAnimation?.cancel()
+  activeAnimation = null
+  viewport.innerHTML = reasoning.map((text) => '<p>' + text + '</p>').join('')
+  shell.style.display = 'block'
+  shell.style.height = 'auto'
+  shell.style.opacity = '1'
+  enhancedRow.classList.add('open')
+  enhancedStatus.textContent = '思考中 · 实时展开'
+  originalStatus.textContent = '深度求索中'
+  originalDot.style.display = ''
+  answers.forEach((answer) => { answer.classList.remove('visible'); answer.innerHTML = '' })
+  document.getElementById('toggle').textContent = '收起思考'
+}
+document.getElementById('replay').addEventListener('click',replay)
+document.getElementById('toggle').addEventListener('click', () => {
+  const button = document.getElementById('toggle')
+  if (shell.style.display === 'none') {
+    enhancedRow.classList.add('open')
+    openReasoning()
+    button.textContent = '收起思考'
+  } else {
+    closeReasoning()
+    button.textContent = '展开思考'
+  }
+})
+showComparison()
+</script>
+</body>
+</html>

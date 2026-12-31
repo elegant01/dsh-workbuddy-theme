@@ -4325,6 +4325,37 @@ html[data-dsh-wb-model-switch="off"] .dsh-wb-model-switch {
   to { opacity: 1; transform: translateX(-50%) translateY(0); }
 }
 
+html[data-dsh-wb-live-reasoning="on"] [data-variant="think"][data-expanded] [data-open] > div[class*="_thinkBody"] {
+  max-height: 224px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  transform-origin: top;
+  animation: dsh-wb-live-reasoning-in 220ms cubic-bezier(.22,1,.36,1);
+}
+html[data-dsh-wb-live-reasoning="on"] [data-variant="think"][data-wb-reasoning-closing] {
+  overflow: hidden;
+  pointer-events: none;
+}
+html[data-dsh-wb-live-reasoning="on"] [data-variant="think"][data-wb-reasoning-closing] [data-open] > div[class*="_thinkBody"] {
+  opacity: 0;
+  transform: translateY(-4px);
+  transition: opacity 240ms ease, transform 280ms cubic-bezier(.4,0,.2,1);
+}
+@keyframes dsh-wb-live-reasoning-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-dsh-wb-live-reasoning="on"] [data-variant="think"][data-expanded] [data-open] > div[class*="_thinkBody"] {
+    animation: none;
+    scroll-behavior: auto;
+  }
+  html[data-dsh-wb-live-reasoning="on"] [data-variant="think"][data-wb-reasoning-closing] [data-open] > div[class*="_thinkBody"] {
+    transition: none;
+  }
+}
+
 `;
 function installWidgetStyle() {
   const existing = document.getElementById(WIDGET_STYLE_ID);
@@ -4813,6 +4844,25 @@ function applyHistoryNavGate() {
   document.documentElement.setAttribute("data-dsh-wb-history-nav", isEnabled() && historyNavEnabled() ? "on" : "off");
   notifyGate();
 }
+var LIVE_REASONING_KEY = "dsh-workbuddy-theme:live-reasoning";
+function liveReasoningEnabled() {
+  try {
+    return localStorage.getItem(LIVE_REASONING_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+function writeLiveReasoning(on) {
+  try {
+    localStorage.setItem(LIVE_REASONING_KEY, on ? "1" : "0");
+  } catch {
+  }
+  applyLiveReasoningGate();
+}
+function applyLiveReasoningGate() {
+  document.documentElement.setAttribute("data-dsh-wb-live-reasoning", isEnabled() && liveReasoningEnabled() ? "on" : "off");
+  notifyGate();
+}
 var NO_WORKSPACE_KEY = "dsh-workbuddy-theme:no-workspace";
 function noWorkspaceEnabled() {
   try {
@@ -4931,6 +4981,326 @@ function writeCodehl(on) {
   } catch {
   }
   applyCodehlGate();
+}
+
+// src/client/live-reasoning.ts
+var SLOT = "conversation.chat.node";
+var REASONING_BODY = "conversation.chat.reasoning.body";
+var MESSAGE_IMAGES = "conversation.chat.message.images";
+var REASONING_ALIAS = "dsh-workbuddy-theme.live-reasoning.body";
+var IMAGES_ALIAS = "dsh-workbuddy-theme.live-reasoning.images";
+var CHILD_ALIASES = {
+  [REASONING_BODY]: REASONING_ALIAS,
+  [MESSAGE_IMAGES]: IMAGES_ALIAS
+};
+var COLLAPSE_MS = 280;
+function reasoningRoots(nodeKey, expandedOnly = false) {
+  const selector = expandedOnly ? '[data-variant="think"][data-expanded]' : '[data-variant="think"]';
+  const roots = [];
+  for (const seat of document.querySelectorAll("[data-chat-node-key]")) {
+    if (seat.getAttribute("data-chat-node-key") !== nodeKey || seat.closest("[hidden], [inert]") !== null) continue;
+    for (const root of seat.querySelectorAll(selector)) roots.push(root);
+  }
+  return roots;
+}
+function reducedMotion() {
+  try {
+    return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  } catch {
+    return false;
+  }
+}
+function createReasoningStore(nodeKey, initiallyRunning) {
+  let running = initiallyRunning;
+  let targetRunning = initiallyRunning;
+  let revision = 0;
+  const choices = /* @__PURE__ */ new Map();
+  const listeners = /* @__PURE__ */ new Set();
+  const collapses = /* @__PURE__ */ new Set();
+  const bodyCleanups = [];
+  const managedBodies = /* @__PURE__ */ new WeakSet();
+  const autoScrollTargets = /* @__PURE__ */ new WeakMap();
+  const emit = () => {
+    revision += 1;
+    for (const listener of listeners) listener();
+  };
+  const cancelCollapses = () => {
+    for (const cancel of [...collapses]) cancel();
+  };
+  const setRunning = (next) => {
+    if (running === next) return;
+    running = next;
+    choices.clear();
+    emit();
+  };
+  const setChoice = (id, open) => {
+    choices.set(id, open);
+    emit();
+  };
+  const collapse = (roots, done) => {
+    const visible = roots.filter((root) => root.isConnected);
+    if (visible.length === 0 || reducedMotion()) {
+      done();
+      return;
+    }
+    let settled = false;
+    const animations = [];
+    let timer = 0;
+    const cleanup = () => {
+      clearTimeout(timer);
+      for (const animation of animations) {
+        try {
+          animation.cancel();
+        } catch {
+        }
+      }
+      for (const root of visible) root.removeAttribute("data-wb-reasoning-closing");
+      collapses.delete(cancel);
+    };
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      done();
+    };
+    const cancel = () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+    };
+    collapses.add(cancel);
+    for (const root of visible) {
+      const from = root.getBoundingClientRect().height;
+      const header = root.querySelector("[data-disclosure-header]");
+      const to = header?.getBoundingClientRect().height || 24;
+      if (from <= to + 1 || typeof root.animate !== "function") continue;
+      root.setAttribute("data-wb-reasoning-closing", "");
+      animations.push(root.animate([
+        { height: from + "px", opacity: 1 },
+        { height: to + "px", opacity: 0.72 }
+      ], { duration: COLLAPSE_MS, easing: "cubic-bezier(.4,0,.2,1)", fill: "both" }));
+    }
+    if (animations.length === 0) {
+      finish();
+      return;
+    }
+    Promise.all(animations.map((animation) => animation.finished.catch(() => void 0))).then(finish);
+    timer = window.setTimeout(finish, COLLAPSE_MS + 100);
+  };
+  const manageBody = (body) => {
+    if (managedBodies.has(body)) return;
+    managedBodies.add(body);
+    body.dataset.wbReasoningFollow = "1";
+    const pause = () => {
+      autoScrollTargets.delete(body);
+      body.dataset.wbReasoningFollow = "0";
+    };
+    const onScroll = () => {
+      const target = autoScrollTargets.get(body);
+      if (target !== void 0) {
+        if (Math.abs(body.scrollTop - target) > 2) return;
+        autoScrollTargets.delete(body);
+      }
+      const nearBottom = body.scrollHeight - body.scrollTop - body.clientHeight < 5;
+      body.dataset.wbReasoningFollow = nearBottom ? "1" : "0";
+    };
+    body.addEventListener("wheel", pause, { passive: true });
+    body.addEventListener("pointerdown", pause, { passive: true });
+    body.addEventListener("scroll", onScroll, { passive: true });
+    bodyCleanups.push(() => {
+      body.removeEventListener("wheel", pause);
+      body.removeEventListener("pointerdown", pause);
+      body.removeEventListener("scroll", onScroll);
+      delete body.dataset.wbReasoningFollow;
+    });
+  };
+  return {
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    getSnapshot: () => revision,
+    expanded: (id) => choices.get(id) ?? running,
+    setChoice,
+    toggle: (id, expanded) => {
+      if (!expanded) {
+        setChoice(id, true);
+        return;
+      }
+      const roots = reasoningRoots(nodeKey, true);
+      if (roots.length === 1) collapse(roots, () => setChoice(id, false));
+      else setChoice(id, false);
+    },
+    syncRunning: (next) => {
+      if (next) {
+        if (!targetRunning) cancelCollapses();
+        targetRunning = true;
+        setRunning(true);
+      } else {
+        const shouldCollapse = targetRunning;
+        targetRunning = false;
+        if (shouldCollapse && running) {
+          const roots = reasoningRoots(nodeKey, true);
+          if (roots.length === 0) setRunning(false);
+          else collapse(roots, () => setRunning(false));
+        }
+      }
+    },
+    reset: () => {
+      targetRunning = false;
+      cancelCollapses();
+      setRunning(false);
+    },
+    follow: (active) => {
+      if (!active) return;
+      for (const root of reasoningRoots(nodeKey, true)) {
+        const body = root.querySelector('[data-open] > div[class*="_thinkBody"]');
+        if (body === null) continue;
+        manageBody(body);
+        if (body.dataset.wbReasoningFollow !== "1") continue;
+        const top = body.scrollHeight;
+        if (Math.abs(body.scrollHeight - body.scrollTop - body.clientHeight) <= 1) continue;
+        autoScrollTargets.set(body, Math.max(0, body.scrollHeight - body.clientHeight));
+        body.scrollTo({ top, behavior: reducedMotion() ? "auto" : "smooth" });
+      }
+    },
+    dispose: () => {
+      cancelCollapses();
+      for (const cleanup of bodyCleanups.splice(0)) cleanup();
+      listeners.clear();
+      choices.clear();
+    }
+  };
+}
+function mirrorSingleSlot(slots, source, target) {
+  let current = null;
+  let dispose2 = () => {
+  };
+  const reconcile = () => {
+    const next = slots.entriesOfSlot(source)[0];
+    if (next === current) return;
+    dispose2();
+    current = next;
+    if (next === null || next === void 0) {
+      dispose2 = () => {
+      };
+      return;
+    }
+    const { component, options, children: _children, ...metadata } = next;
+    dispose2 = slots.register({ ...options, ...metadata, name: target }, component);
+  };
+  const unsubscribe = slots.subscribe(source, reconcile);
+  reconcile();
+  return () => {
+    unsubscribe();
+    dispose2();
+    current = null;
+  };
+}
+function installLiveReasoning(slots, React2) {
+  let officialEntry = null;
+  let Native = null;
+  let teardownReplacement = () => {
+  };
+  const reconcile = () => {
+    const nextEntry = (slots.entries(SLOT) || []).find((entry) => entry.options?.key === "assistant-step" && (entry.options?.priority ?? 0) === 0);
+    const nextNative = nextEntry?.component;
+    if (nextEntry === officialEntry && nextNative === Native) return;
+    teardownReplacement();
+    officialEntry = nextEntry ?? null;
+    Native = nextNative ?? null;
+    const renderable = typeof Native === "function" || Native !== null && typeof Native === "object" && Native.$$typeof !== void 0;
+    if (officialEntry === null || !renderable) {
+      teardownReplacement = () => {
+      };
+      return;
+    }
+    function LiveReasoningAssistant(props) {
+      const [gate, setGate] = React2.useState(() => isEnabled() && liveReasoningEnabled());
+      React2.useEffect(() => {
+        const update = () => setGate(isEnabled() && liveReasoningEnabled());
+        gateListeners.add(update);
+        return () => {
+          gateListeners.delete(update);
+        };
+      }, []);
+      const node = props?.node;
+      const nodeKey = String(node?.key ?? "");
+      const running = node?.data?.status === "running";
+      const hasReasoning = Array.isArray(node?.data?.blocks) && node.data.blocks.some((block) => block?.kind === "reasoning" && String(block.text || "").trim() !== "");
+      const active = gate && hasReasoning && props?.groupPart !== "response";
+      const store = React2.useMemo(() => createReasoningStore(nodeKey, running), [nodeKey]);
+      const nativeRenderSlot = props?.renderSlot;
+      const renderSlot = React2.useCallback((key, owner, options) => nativeRenderSlot(CHILD_ALIASES[key] ?? key, owner, options), [nativeRenderSlot]);
+      const useDisclosure = React2.useMemo(() => function useLiveReasoningDisclosure() {
+        const id = React2.useId();
+        React2.useSyncExternalStore(store.subscribe, store.getSnapshot);
+        const expanded = store.expanded(id);
+        return {
+          expanded,
+          setExpanded: (open) => store.setChoice(id, open),
+          toggle: () => store.toggle(id, expanded)
+        };
+      }, [store]);
+      React2.useLayoutEffect(() => {
+        if (!active) {
+          store.reset();
+          return;
+        }
+        store.syncRunning(running);
+      }, [active, running, store]);
+      React2.useLayoutEffect(() => {
+        store.follow(active && running);
+      });
+      React2.useEffect(() => () => store.dispose(), [store]);
+      return React2.createElement(Native, {
+        ...props,
+        renderSlot,
+        ...active ? { useDisclosure } : {}
+      });
+    }
+    const disposers = [];
+    try {
+      disposers.push(slots.register({
+        name: SLOT,
+        key: "assistant-step",
+        priority: -10,
+        locale: officialEntry.locale,
+        inject: officialEntry.inject,
+        store: officialEntry.store,
+        module: officialEntry.module,
+        registrant: "dsh-workbuddy-theme",
+        children: {
+          [REASONING_ALIAS]: officialEntry.children?.[REASONING_BODY] ?? { kind: "single", scope: "session" },
+          [IMAGES_ALIAS]: officialEntry.children?.[MESSAGE_IMAGES] ?? { kind: "single", scope: "session" }
+        }
+      }, LiveReasoningAssistant));
+      disposers.push(mirrorSingleSlot(slots, REASONING_BODY, REASONING_ALIAS));
+      disposers.push(mirrorSingleSlot(slots, MESSAGE_IMAGES, IMAGES_ALIAS));
+      teardownReplacement = () => {
+        for (const dispose2 of disposers.splice(0).reverse()) dispose2();
+      };
+    } catch (error) {
+      for (const dispose2 of disposers.splice(0).reverse()) dispose2();
+      teardownReplacement = () => {
+      };
+      console.warn("[dsh-workbuddy-theme] \u601D\u8003\u8FC7\u7A0B\u69FD\u4F4D\u63A5\u7BA1\u5931\u8D25\uFF0C\u5DF2\u56DE\u843D\u5BBF\u4E3B\uFF1A", error);
+    }
+  };
+  const off = slots.inject(SLOT, () => {
+    reconcile();
+    const unsubscribe = slots.subscribe(SLOT, reconcile);
+    return () => {
+      unsubscribe();
+      teardownReplacement();
+    };
+  });
+  return () => {
+    off();
+    teardownReplacement();
+  };
 }
 
 // src/client/nav-dock.ts
@@ -5464,7 +5834,7 @@ function installNavDock() {
 }
 function installNavDockLight() {
   const surfaces = /* @__PURE__ */ new Map();
-  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const reducedMotion2 = window.matchMedia("(prefers-reduced-motion: reduce)");
   const lightColors = ["214,234,255", "232,224,255", "220,245,237", "255,255,255"];
   const resizeObserver = new ResizeObserver((records) => {
     for (const record of records) surfaces.get(record.target)?.resize();
@@ -5509,7 +5879,7 @@ function installNavDockLight() {
       clear();
     }
     function requestFrame() {
-      if (!frame && !reducedMotion.matches && surfaces.get(list) !== void 0) frame = requestAnimationFrame(draw);
+      if (!frame && !reducedMotion2.matches && surfaces.get(list) !== void 0) frame = requestAnimationFrame(draw);
     }
     function spawnDust(x, y, dx, dy, amount) {
       for (let index = 0; index < amount; index += 1) {
@@ -5527,7 +5897,7 @@ function installNavDockLight() {
       if (particles.length > 140) particles.splice(0, particles.length - 140);
     }
     function addPoint(x, y, amount) {
-      if (reducedMotion.matches || width <= 0) return;
+      if (reducedMotion2.matches || width <= 0) return;
       const time = performance.now();
       const previous = points[points.length - 1];
       const dx = previous ? x - previous.x : 0;
@@ -5754,13 +6124,13 @@ function installNavDockLight() {
   });
   observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "role"] });
   gateListeners.add(sync);
-  reducedMotion.addEventListener("change", onMotionChange);
+  reducedMotion2.addEventListener("change", onMotionChange);
   sync();
   return () => {
     observer.disconnect();
     resizeObserver.disconnect();
     gateListeners.delete(sync);
-    reducedMotion.removeEventListener("change", onMotionChange);
+    reducedMotion2.removeEventListener("change", onMotionChange);
     for (const surface of surfaces.values()) surface.destroy();
     surfaces.clear();
     document.documentElement.removeAttribute("data-dsh-wb-nav-light");
@@ -9464,6 +9834,7 @@ function makeSection(React2) {
     const [codehl, setCodehl] = React2.useState(codehlEnabled);
     const [surface, setSurface] = React2.useState(surfaceEnabled);
     const [historyNav, setHistoryNav] = React2.useState(historyNavEnabled);
+    const [liveReasoning, setLiveReasoning] = React2.useState(liveReasoningEnabled);
     const [noWorkspace, setNoWorkspace] = React2.useState(noWorkspaceEnabled);
     const [contextCard, setContextCard] = React2.useState(contextCardEnabled);
     const [modelSwitch, setModelSwitch] = React2.useState(modelSwitchEnabled);
@@ -10015,6 +10386,19 @@ function makeSection(React2) {
           })
         }),
         h(Row, {
+          label: "\u601D\u8003\u8FC7\u7A0B",
+          desc: "\u6A21\u578B\u8FD4\u56DE\u601D\u8003\u5185\u5BB9\u65F6\u81EA\u52A8\u5C55\u5F00\u5E76\u5E73\u6ED1\u8DDF\u968F\u6700\u65B0\u6587\u5B57\uFF0C\u672C\u8F6E\u7ED3\u675F\u540E\u6536\u8D77\uFF1B\u624B\u52A8\u5C55\u5F00\u548C\u6536\u8D77\u4ECD\u53EF\u4F7F\u7528\u3002\u6A21\u578B\u4E0D\u63D0\u4F9B\u601D\u8003\u5185\u5BB9\u65F6\u4E0D\u663E\u793A\u3002",
+          control: h(Segmented, {
+            value: liveReasoning ? "on" : "off",
+            options: [{ id: "on", label: "\u5F00" }, { id: "off", label: "\u5173" }],
+            onChange: (id) => {
+              const next = id === "on";
+              writeLiveReasoning(next);
+              setLiveReasoning(next);
+            }
+          })
+        }),
+        h(Row, {
           label: "\u4F1A\u8BDD\u5386\u53F2\u5BFC\u822A",
           desc: "\u589E\u5F3A\u5BBF\u4E3B\u5DE6\u4FA7\u81EA\u5E26\u7684\u8F6E\u6B21\u5BFC\u822A\uFF1A\u90A3\u5217\u6A2A\u7EBF\u5728\u60AC\u505C\u65F6\u5411\u53F3\u5C55\u5F00\u73BB\u7483\u5217\u8868\uFF0C\u5217\u51FA\u5168\u90E8\u7528\u6237\u6D88\u606F\uFF08\u53EF\u6EDA\u52A8\uFF09\uFF0C\u70B9\u51FB\u5E73\u6ED1\u8DF3\u5230\u8BE5\u6761\uFF1B\u539F\u751F\u5355\u8F6E\u9884\u89C8\u88AB\u66FF\u6362\uFF0C\u5173\u6389\u6062\u590D\u5BBF\u4E3B\u539F\u6837\u3002",
           control: h(Segmented, {
@@ -10306,6 +10690,7 @@ function makeSection(React2) {
                 setMotion(motionEnabled());
                 setIcons(iconsEnabled());
                 setKunGif(kunGifEnabled());
+                setLiveReasoning(liveReasoningEnabled());
                 setSurface(true);
                 setNoWorkspace(noWorkspaceEnabled());
                 setAutomationCards(automationCardsEnabled());
@@ -10378,6 +10763,7 @@ function makeSection(React2) {
                   "kun-gif",
                   "surface",
                   "history-nav",
+                  "live-reasoning",
                   "no-workspace",
                   "automation-cards",
                   "nav-dock",
@@ -10428,6 +10814,7 @@ function makeSection(React2) {
                   applyIconsGate();
                   applyKunGifGate();
                   applyHistoryNavGate();
+                  applyLiveReasoningGate();
                   applyNoWorkspaceGate();
                   applyAutomationCardsGate();
                   applyNavDockGate();
@@ -10454,6 +10841,7 @@ function makeSection(React2) {
                 setKunGif(kunGifEnabled());
                 setSurface(surfaceEnabled());
                 setHistoryNav(historyNavEnabled());
+                setLiveReasoning(liveReasoningEnabled());
                 setNoWorkspace(noWorkspaceEnabled());
                 setNavDock(navDockEnabled());
                 setNavDensity(navDockDensity());
@@ -10621,6 +11009,7 @@ function apply(ctx) {
       applyKunGifGate();
       applyDividerGate();
       applyHistoryNavGate();
+      applyLiveReasoningGate();
       applyNoWorkspaceGate();
       applyContextCardGate();
       applyModelSwitchGate();
@@ -10686,6 +11075,7 @@ function apply(ctx) {
   applyKunGifGate();
   applyDividerGate();
   applyHistoryNavGate();
+  applyLiveReasoningGate();
   applyNoWorkspaceGate();
   applyContextCardGate();
   applyModelSwitchGate();
@@ -10727,6 +11117,7 @@ function apply(ctx) {
   }
   track(registerRow());
   track(registerSurfaces(slots, React, note));
+  track(installLiveReasoning(slots, React));
   track(installNoWorkspacePicker(ctx, React));
   track(installHistoryNav());
   track(installRecentSessions(ctx, React));

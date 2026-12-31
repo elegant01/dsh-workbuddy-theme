@@ -3,6 +3,19 @@
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 本插件只做视觉，不以破坏性方式改变结构，因此主版本号的变化只代表「选择器策略或视觉规范的整体换代」。
 
+## 2.11.0 — 2026-12-31
+
+### 新增
+
+- **思考过程可视化**（默认关闭）：模型返回 `reasoning` 内容时自动展开原生思考行，流式文字平滑跟随，结束后收起；保留手动展开/收起，系统开启减少动态效果时自动取消动画。设置页「对话」新增「思考过程」开关，配置键 `dsh-workbuddy-theme:live-reasoning` 已纳入导入、导出与恢复默认。
+- **原生槽位桥接**：通过 `conversation.chat.node` 的 `assistant-step` 低优先级替换接管展开状态，并镜像宿主 `conversation.chat.reasoning.body` 与 `conversation.chat.message.images`；原生 Markdown、正文、图片、工具与执行链保持复用，增强条目异常时由宿主官方渲染器回落。
+- **对照 Demo**：`docs/mockups/live-reasoning-demo.html` 提供固定左右对照、实时生成播放和手动收起动画，便于验收交互目标。
+
+### 验证
+
+- `npm run typecheck` 与 `npm run build` 通过。
+- Chromium 定向冒烟覆盖低优先级替换、子槽位镜像、流式跟随、自动/手动收起、恢复生成、卸载清理和减少动态效果，共 43 项断言通过。
+
 ## 2.10.0 — 2026-12-31
 
 ### 新增
